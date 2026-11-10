@@ -26,6 +26,7 @@ import linkSvg from "../../node_modules/@tabler/icons/icons/outline/link.svg?raw
 import arrowSvg from "../../node_modules/@tabler/icons/icons/filled/navigation.svg?raw";
 import roadSvg from "../../node_modules/@tabler/icons/icons/outline/road.svg?raw";
 import destSvg from "../../node_modules/@tabler/icons/icons/filled/map-pin.svg?raw";
+import whatsappSvg from "../../node_modules/@tabler/icons/icons/outline/brand-whatsapp.svg?raw";
 
 type Child = Node | string | number | null | undefined | false | Child[];
 type Attrs = Record<string, unknown> & { class?: string; style?: string };
@@ -118,6 +119,7 @@ export const icon = {
   arrow: tabler(arrowSvg), // "Démarrer": the navigation arrowhead, like a maps app's Start
   road: tabler(roadSvg),
   dest: tabler(destSvg, "icon icon-dest"), // where you're going: a filled pin
+  whatsapp: tabler(whatsappSvg),
 };
 
 

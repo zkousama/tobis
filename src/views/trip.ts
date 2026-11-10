@@ -6,7 +6,7 @@ import { visible } from "../ui/colour.ts";
 import { fareFor, fmtDH, hasCard } from "../fares.ts";
 import { net, nm, render, state } from "../app/state.ts";
 import { go } from "../app/nav.ts";
-import { startTime } from "../app/plan.ts";
+import { rideRefs, startTime, tripHash } from "../app/plan.ts";
 import { clock } from "./tripopts.ts";
 import { departFor } from "../depart.ts";
 import { cardNote, header, journeyFare, legChips, lineNotices, stopLine, variantOf } from "./common.ts";
@@ -30,6 +30,14 @@ function tripSpan(j: Journey) {
   if (w.mode === "arrive") return { minutes: Math.round(j.seconds / 60), text: t("whenSummaryArrive", clock(new Date(w.at))) };
   const d = departFor(net, j, startTime());
   return { minutes: Math.max(1, Math.round((d.arrive.getTime() - d.leave.getTime()) / 60000)), text: `${clock(d.leave)} – ${clock(d.arrive)}` };
+}
+
+/** WhatsApp with a message ready: where the trip goes, and a link that opens the same trip in Tobis. */
+function whatsappUrl(j: Journey) {
+  const link = `${location.origin}${location.pathname}${tripHash(state.from!, state.to!, rideRefs(j))}`;
+  const to = nm(state.to?.label);
+  const text = state.from?.kind === "me" ? t("shareTripTo", to) : t("shareTrip", nm(state.from?.label), to);
+  return `https://wa.me/?text=${encodeURIComponent(`${text}\n${link}`)}`;
 }
 
 export function tripBody(index: number) {
@@ -147,7 +155,12 @@ export function tripBody(index: number) {
       h("span", { class: "muted" }, `${tripSpan(j).text} · ${fmtDistance(j.walkMetres)} ${t("walkMin")}${fare ? ` · ≈ ${fmtDH(fare)}` : ""}`),
     ),
     // Start sits under the summary, as in a maps app: seen at once, and never floating over the steps.
-    h("div", { class: "trip-start" }, h("button", { class: "btn btn-primary", onclick: () => go({ name: "ride", index }) }, icon.arrow(), t("startTrip"))),
+    h(
+      "div",
+      { class: "trip-start" },
+      h("button", { class: "btn btn-primary", onclick: () => go({ name: "ride", index }) }, icon.arrow(), t("startTrip")),
+      h("a", { class: "share-wa", href: whatsappUrl(j), target: "_blank", rel: "noopener" }, icon.whatsapp(), h("span", null, t("shareWhatsApp"))),
+    ),
     h("ol", { class: "timeline" }, steps),
     h("p", { class: "fine" }, t("estimates")),
   );

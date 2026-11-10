@@ -1,3 +1,4 @@
+import type { Journey } from "../router.ts";
 import { dist, type LngLat } from "../geo.ts";
 import { t } from "../i18n.ts";
 import { expandShortUrl, parseInput, tidyName, type Parsed } from "../geoinput.ts";
@@ -265,11 +266,14 @@ export function setAvoided(refs: string[]) {
   } catch {}
 }
 
-// ---------- shareable links: #from=lon,lat&to=lon,lat ----------
+// ---------- shareable links: #from=lon,lat&to=lon,lat, and &lines=8B,BHNS for one trip ----------
+export function tripHash(from: Endpoint, to: Endpoint, lines: string[] = []) {
+  const enc = (e: Endpoint) => `${e.ll[0].toFixed(5)},${e.ll[1].toFixed(5)}${e.kind !== "map" && e.kind !== "me" ? `,${encodeURIComponent(nm(e.label))}` : ""}`;
+  return `#from=${enc(from)}&to=${enc(to)}${lines.length ? `&lines=${lines.join(",")}` : ""}`;
+}
 export function writeHash() {
   if (!state.from || !state.to) return;
-  const enc = (e: Endpoint) => `${e.ll[0].toFixed(5)},${e.ll[1].toFixed(5)}${e.kind !== "map" && e.kind !== "me" ? `,${encodeURIComponent(nm(e.label))}` : ""}`;
-  const hash = `#from=${enc(state.from)}&to=${enc(state.to)}`;
+  const hash = tripHash(state.from, state.to);
   history.replaceState(null, "", hash);
   try {
     localStorage.setItem("lastTrip", JSON.stringify({ hash, at: Date.now() }));
@@ -301,5 +305,11 @@ export function restoreFromHash() {
     state.from = from;
     state.to = to;
     plan();
+    // A trip someone sent: open the option on the same lines, when there's one at this hour.
+    const lines = p.get("lines");
+    const i = lines ? state.journeys.findIndex((j) => rideRefs(j).join(",") === lines) : -1;
+    if (i >= 0) go({ name: "trip", index: i });
   }
 }
+/** The lines a trip rides, in order. */
+export const rideRefs = (j: Journey) => j.legs.flatMap((l) => (l.kind === "ride" ? [net.lines[l.line].ref] : []));

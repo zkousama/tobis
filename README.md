@@ -48,6 +48,7 @@ It updates itself the next time it opens with signal.
 - Walk to the stop you choose, or get off where you want. When no bus is close by, it looks further and says how far the first stop is.
 - Each stop lists its lines, with the Trambus's next passages (estimated from its first departure and frequency).
 - Remembers the trips you make often and puts them on the home screen.
+- Sends a trip on WhatsApp: the message carries a link that opens the same trip, on the same lines, in Tobis.
 - Finds neighbourhoods, streets, stops, pharmacies, clinics and shops offline, misspellings included. For a place it doesn't know, share or paste a Google Maps link, or type a plus code.
 - Ride mode follows you along the line with GPS, counts the stops left and buzzes before yours.
 - Says when a trip needs the Trambus card (10 DH the first time, then you top it up), and can leave the Trambus out.

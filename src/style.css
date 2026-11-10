@@ -1850,10 +1850,10 @@ button.option:hover {
   color: currentColor;
 }
 /* "Démarrer": the navigation arrowhead tilted to go forward, as maps apps draw it. */
-.trip-start .icon svg {
+.trip-start .btn .icon svg {
   transform: rotate(45deg);
 }
-[dir="rtl"] .trip-start .icon svg {
+[dir="rtl"] .trip-start .btn .icon svg {
   transform: rotate(-45deg);
 }
 /* Direction tabs on a line: arrow and destination side by side, centred on the text. */
@@ -1894,6 +1894,18 @@ button.option:hover {
 .trip-start {
   display: grid;
   margin: 2px 0 14px;
+}
+/* "Envoyer sur WhatsApp": under Start, quieter than it, the same trip for someone else. */
+.share-wa {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 4px;
+  color: var(--ink-2);
+  font-weight: 600;
+  text-decoration: none;
 }
 /* A long place name ends in "…" in its field rather than being cut mid-word. */
 .field-input {

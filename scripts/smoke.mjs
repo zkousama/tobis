@@ -520,6 +520,26 @@ async function runProfile(P) {
     await clearPrefs();
   });
 
+  await step("trip: 'Envoyer sur WhatsApp' sends a link that opens the same trip", async () => {
+    await clearPrefs();
+    await open(SITE + "?wa" + TRIP);
+    await tripOptions();
+    await click(".option");
+    await until("the trip", () => document.querySelector(".share-wa") && document.querySelector(".tl-board .badge"));
+    const sent = await run(() => ({ href: document.querySelector(".share-wa").href, lines: [...document.querySelectorAll(".tl-board .badge")].map((b) => b.textContent.trim()) }));
+    ok(sent.href.startsWith("https://wa.me/?text="), `the button goes to ${sent.href}`);
+    const [said, link] = decodeURIComponent(sent.href.slice("https://wa.me/?text=".length)).split("\n");
+    ok(said === "Trajet en bus de Talborjt à Dcheira, sur Tobis :", `the message says "${said}"`);
+    ok(link?.startsWith(SITE + "#from=") && /&to=.*&lines=[\w,]+$/.test(link), `the link is ${link}`);
+    await audit("trip with the WhatsApp button");
+    // Opened by whoever gets it: the same trip, on the same lines.
+    await open(link.replace("/#", "/?wa2#"));
+    await until("the trip it opened", () => document.querySelector(".sheet.view-trip .tl-board .badge"));
+    const got = await run(() => ({ lines: [...document.querySelectorAll(".tl-board .badge")].map((b) => b.textContent.trim()), ends: [...document.querySelectorAll(".tl-place strong")].map((s) => s.textContent.trim()) }));
+    ok(got.lines.join() === sent.lines.join(), `opened on ${got.lines.join()}, sent on ${sent.lines.join()}`);
+    ok(got.ends.join(" > ") === "Talborjt > Dcheira", `opened ${got.ends.join(" > ")}`);
+  });
+
   await step("another stop: get on and get off where I choose, then undo", async () => {
     await open(SITE + "?pick" + TRIP);
     await tripOptions();
