@@ -79,7 +79,7 @@ export function summarise(rows) {
 }
 
 // The same length and every character, without stopping at the first difference.
-function sameKey(a, b) {
+export function sameKey(a, b) {
   if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
   let d = 0;
   for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);

@@ -7,7 +7,7 @@ import { go } from "../app/nav.ts";
 import { catchBusHere, plan, setEndpoint } from "../app/plan.ts";
 import { nextPasses } from "../passes.ts";
 import { clock } from "./tripopts.ts";
-import { header, lineNotices, linesAt, provenanceLine, stopLine } from "./common.ts";
+import { header, lineNotices, linesAt, provenanceLine, reportButton, stopLine } from "./common.ts";
 
 export function linesBody() {
   return h(
@@ -135,6 +135,7 @@ export function stopBody(si: number) {
         );
       }),
     ),
+    h("p", { class: "fine provenance" }, reportButton({ s: String(s.id) }, nm(s.n) || t("stop"))),
   );
 }
 

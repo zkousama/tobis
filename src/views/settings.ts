@@ -101,7 +101,7 @@ export function aboutBody() {
       " · ",
       h("a", { href: "https://protomaps.com", target: "_blank", rel: "noopener" }, "Protomaps"),
     ),
-    h("a", { class: "gh-link", href: reportUrl(), target: "_blank", rel: "noopener" }, icon.flag(), h("span", null, t("reportError"))),
+    h("p", { class: "report-elsewhere" }, icon.flag(), h("span", null, `${t("reportFromApp")} `, h("a", { href: reportUrl(), target: "_blank", rel: "noopener" }, t("reportOnGithub")), ".")),
     h(
       "a",
       { class: "gh-link", href: "https://github.com/zkousama/tobis", target: "_blank", rel: "noopener" },

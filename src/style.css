@@ -2044,3 +2044,130 @@ button.option:hover {
 .provenance {
   margin-top: 12px;
 }
+/* "Signaler une erreur": a sheet over the screen, from the bottom on a phone, in the middle on a desktop. */
+dialog.report {
+  width: 100%;
+  max-width: 480px;
+  max-height: 92dvh;
+  margin: auto auto 0;
+  padding: 10px 16px calc(env(safe-area-inset-bottom) + 16px);
+  border: 0;
+  border-radius: 16px 16px 0 0;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+dialog.report::backdrop {
+  background: rgba(16, 24, 32, 0.45);
+}
+@media (min-width: 900px) {
+  dialog.report {
+    margin: auto;
+    padding: 16px 20px 20px;
+    border-radius: 14px;
+  }
+}
+.report-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.report-title {
+  flex: 1;
+  min-width: 0;
+  padding-top: 8px;
+}
+.report-title h2 {
+  font-size: 1.125rem;
+  font-weight: 650;
+  line-height: 1.25;
+}
+.report-head .icon-btn {
+  margin-inline-end: -8px;
+  color: var(--muted);
+}
+.report-form fieldset {
+  min-width: 0;
+  margin: 0 0 14px;
+  padding: 0;
+  border: 0;
+}
+.report-form legend {
+  padding: 0;
+  margin-bottom: 6px;
+}
+.report-choices {
+  display: grid;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+.report-choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+.report-choice + .report-choice {
+  border-top: 1px solid var(--rule);
+}
+.report-choice input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+/* The choice made: the radio's dot, and the words in bold (not by colour alone). */
+.report-choice:has(input:checked) {
+  font-weight: 600;
+}
+.report-text {
+  display: block;
+  width: 100%;
+  min-height: 4.75em;
+  margin: 6px 0 14px;
+  padding: 10px 12px;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  resize: vertical;
+}
+.report-text:focus {
+  outline: 0;
+  border-color: var(--accent);
+  background: var(--surface);
+}
+.report-text::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.report-form .btn {
+  width: 100%;
+}
+.report-form .btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+  filter: none;
+}
+.report-form .fine {
+  margin-top: 10px;
+  text-align: center;
+}
+/* Settings: where to report now, and GitHub for those who'd rather write there. */
+.report-elsewhere {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 6px;
+  color: var(--ink-2);
+}
+.report-elsewhere .icon {
+  margin-top: 1px;
+}

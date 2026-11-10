@@ -8,6 +8,7 @@ import { bmap, current, net, nm, state } from "../app/state.ts";
 import { back } from "../app/nav.ts";
 import { startTime } from "../app/plan.ts";
 import { departFor } from "../depart.ts";
+import { openReport } from "./report.ts";
 
 // Pieces several screens share.
 export function header(title: Node | string, sub?: Node | string | null) {
@@ -171,17 +172,17 @@ export function lineNotices(l: Pick<Line, "ref" | "notices">, brief = false) {
 }
 
 /** "Data: ALSA site, 2026-11-03" and a way to say something's wrong. */
-export function provenanceLine(l: { ref: string; sources?: { name: string; date: string }[] }) {
+export function provenanceLine(l: Pick<Line, "ref" | "brt" | "sources">) {
   const src = l.sources?.map((s) => `${s.name} (${s.date})`).join(", ");
-  return h(
-    "p",
-    { class: "fine provenance" },
-    src ? `${t("lineDataFrom", src)} · ` : "",
-    h("a", { href: reportUrl(l.ref), target: "_blank", rel: "noopener" }, t("reportError")),
-  );
+  return h("p", { class: "fine provenance" }, src ? `${t("lineDataFrom", src)} · ` : "", reportButton({ l: l.ref }, l.brt ? t("brt") : `${t("lineWord")} ${l.ref}`));
 }
 
-/** A prefilled GitHub issue (the "data correction" form), so a rider can say what changed. */
+/** "Signaler une erreur" about a line or a stop: opens the report sheet, in the app. */
+export function reportButton(about: { l: string } | { s: string }, what: string) {
+  return h("button", { class: "link report-open", type: "button", "aria-haspopup": "dialog", onclick: () => openReport(about, what) }, t("reportError"));
+}
+
+/** A prefilled GitHub issue (the "data correction" form), for those who'd rather write there. */
 export function reportUrl(ref?: string) {
   const q = new URLSearchParams({ template: "data-correction.yml", title: ref ? `Line ${ref}: ` : "Data: ", ...(ref ? { line: ref } : {}) });
   return `https://github.com/zkousama/tobis/issues/new?${q}`;

@@ -20,6 +20,16 @@ export function back() {
 }
 addEventListener("popstate", () => {
   historyDepth = Math.max(1, historyDepth - 1);
+  if (overlayLeaving) {
+    overlayLeaving = false;
+    return;
+  }
+  if (overlay) {
+    const close = overlay;
+    overlay = undefined;
+    close();
+    return;
+  }
   if (sheetEntry) {
     sheetEntry = false;
     setSheet("half");
@@ -52,8 +62,24 @@ export function userOpenedSheet() {
   history.pushState({ app: true, sheet: true }, "");
   historyDepth++;
 }
+// A sheet over the screen (the report form) is a step too: Back closes it and leaves the screen as it was.
+let overlay: (() => void) | undefined;
+let overlayLeaving = false;
+export function overlayOpened(close: () => void) {
+  overlay = close;
+  history.pushState({ app: true, overlay: true }, "");
+  historyDepth++;
+}
+/** The sheet closed by itself (✕, Escape, sent): take its step off the history. */
+export function overlayClosed() {
+  if (!overlay) return;
+  overlay = undefined;
+  overlayLeaving = true;
+  history.back();
+}
 export { current };
 
 addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && state.stack.length > 1) back();
+  // With a sheet open, Escape is the sheet's: it closes it, and the screen stays.
+  if (e.key === "Escape" && state.stack.length > 1 && !overlay) back();
 });

@@ -86,14 +86,24 @@ async function runProfile(P) {
   const { targetId } = await send("Target.createTarget", { url: "about:blank", browserContextId });
   const { sessionId: s } = await send("Target.attachToTarget", { targetId, flatten: true });
   const problems = [];
+  const reported = []; // reports the app sent, as the endpoint received them
   const onEvent = (m) => {
     if (m.sessionId !== s) return;
+    if (m.method === "Fetch.requestPaused") {
+      const body = m.params.request.postData ?? (m.params.request.postDataEntries ?? []).map((e) => Buffer.from(e.bytes ?? "", "base64").toString()).join("");
+      const items = JSON.parse(body || "{}").items ?? [];
+      reported.push(...items);
+      const answer = Buffer.from(JSON.stringify({ kept: items.length, dropped: 0 })).toString("base64");
+      send("Fetch.fulfillRequest", { requestId: m.params.requestId, responseCode: 200, responseHeaders: [{ name: "content-type", value: "application/json" }], body: answer }, s).catch(() => {});
+    }
     if (m.method === "Runtime.exceptionThrown") problems.push(`exception: ${m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text}`);
     if (m.method === "Runtime.consoleAPICalled" && m.params.type === "error") problems.push(`console.error: ${m.params.args.map((a) => a.value ?? a.description).join(" ")}`);
     if (m.method === "Log.entryAdded" && m.params.entry.level === "error" && !/favicon|api\/expand/.test(m.params.entry.url ?? "")) problems.push(`log: ${m.params.entry.text} ${m.params.entry.url ?? ""}`);
   };
   listeners.push(onEvent);
   for (const d of ["Page", "Runtime", "Log", "Network"]) await send(`${d}.enable`, {}, s);
+  // The local server has no /api/reports (a Pages Function): reports are answered here, and kept to check.
+  await send("Fetch.enable", { patterns: [{ urlPattern: "*/api/reports*", requestStage: "Request" }] }, s);
   await send(
     "Page.addScriptToEvaluateOnNewDocument",
     {
@@ -728,7 +738,7 @@ async function runProfile(P) {
     ok(/Tracé approximatif/.test(await text(".tip-unconfirmed")), "line 8B doesn't say its route is approximate");
     ok(/Hay Harrouchi/.test(await text(".tip-unconfirmed")), "line 8B doesn't name the stops not placed");
     ok(/ALSA Facebook/.test(await text(".provenance")), "no data source on line 8B");
-    ok(await run(() => /template=data-correction/.test(document.querySelector(".provenance a")?.href ?? "")), "no report link on line 8B");
+    ok(/Signaler une erreur/.test(await text(".provenance .report-open")), "no report button on line 8B");
     await run(() => (history.back(), true));
     await until("the lines list again", () => !document.querySelector(".line") && document.querySelectorAll(".sheet-body .row").length > 30);
     await pick("2");
@@ -756,6 +766,73 @@ async function runProfile(P) {
       await key("Escape");
       await until("Escape goes back", () => !document.querySelector(".line") && document.querySelectorAll(".sheet-body .row").length > 30);
     }
+  });
+
+  const openLine = async (ref) => {
+    await click(".sheet-body .row", "Toutes les lignes");
+    await until("the lines list", () => document.querySelectorAll(".sheet-body .row").length > 30);
+    await run((r) => ([...document.querySelectorAll(".sheet-body .row")].find((x) => x.querySelector(".badge")?.textContent.trim() === r).click(), true), ref);
+    await until(`line ${ref}`, () => document.querySelector(".line"));
+  };
+  const openReportSheet = async (where) => {
+    await click(`${where} .report-open`);
+    await until("the report sheet", () => document.querySelector("dialog.report[open]"));
+  };
+  const sendReport = async (choice, sentence) => {
+    await click("dialog.report .report-choice", choice);
+    if (sentence)
+      await run((v) => {
+        const tx = document.querySelector("dialog.report textarea");
+        tx.value = v;
+        tx.dispatchEvent(new Event("input", { bubbles: true }));
+        return true;
+      }, sentence);
+    await click("dialog.report [type=submit]");
+    await until("the thank-you", () => /^Merci, c'est noté\.$/.test(document.querySelector(".toast.show")?.textContent ?? ""), 5000);
+  };
+  const reportSent = async (n) => {
+    for (let i = 0; reported.length < n && i < 50; i++) await sleep(100);
+    ok(reported.length === n, `the endpoint has ${reported.length} report(s), expected ${n}`);
+    return reported.at(-1);
+  };
+
+  await step("report a mistake from a line and from a stop: four choices, a sentence, sent with no account, thanks", async () => {
+    await open(SITE + "?report");
+    await openLine("32");
+    ok(await run(() => !document.querySelector(".line a[href*='github.com']")), "the line still sends riders to GitHub");
+    await openReportSheet(".provenance");
+    const choices = await text("dialog.report .report-choice");
+    ok(choices === "Le bus n'est pas passé | L'arrêt a bougé | Le trajet est faux | Autre", `the choices are "${choices}"`);
+    ok(/Ligne 32/.test(await text("dialog.report .report-title")), "the sheet doesn't say which line");
+    ok(await run(() => document.querySelector("dialog.report [type=submit]").disabled), "Send works before anything is chosen");
+    ok(await run(() => document.querySelector("dialog.report textarea").maxLength === 500), "the sentence isn't capped at 500 characters");
+    await audit("report sheet");
+    const n = reported.length;
+    await sendReport("Le bus n'est pas passé", "Pas de bus depuis 40 min");
+    await until("the sheet closed once sent", () => !document.querySelector("dialog.report"), 5000);
+    await sleep(400);
+    ok(await run(() => !!document.querySelector(".line")), "sending the report left the line");
+    const r = await reportSent(n + 1);
+    ok(Object.keys(r).sort().join() === "av,d,k,l,t" && r.k === "missed" && r.l === "32" && r.t === "Pas de bus depuis 40 min" && /^\d{4}-\d\d-\d\d$/.test(r.d) && /^[0-9a-f]{7}$/.test(r.av), `sent ${JSON.stringify(r)}`);
+    ok(await run(() => localStorage.getItem("reports") === null), "the report still waits on the phone after it was sent");
+    // Back, and Escape, close the sheet and leave the line where it was.
+    await openReportSheet(".provenance");
+    await run(() => (history.back(), true));
+    await until("the sheet closed by Back", () => !document.querySelector("dialog.report"));
+    await openReportSheet(".provenance");
+    await key("Escape");
+    await until("the sheet closed by Escape", () => !document.querySelector("dialog.report"));
+    await sleep(400);
+    ok(await run(() => !!document.querySelector(".line")), "closing the sheet left the line");
+    // A stop: its id, no line, and no sentence when none was written.
+    await click(".line .row");
+    await until("a stop", () => document.querySelector(".stop .report-open"));
+    const name = await run(() => document.querySelector(".stop .view-title h2").textContent.trim());
+    await openReportSheet(".stop");
+    ok((await text("dialog.report .report-title")).includes(name), `the sheet doesn't name the stop (${name})`);
+    await sendReport("L'arrêt a bougé");
+    const st = await reportSent(n + 2);
+    ok(Object.keys(st).sort().join() === "av,d,k,s" && st.k === "moved" && /^\d+$/.test(st.s), `sent ${JSON.stringify(st)}`);
   });
 
   await step("a stop: 'Prendre un bus ici' walks you there and plans from it", async () => {
@@ -853,7 +930,8 @@ async function runProfile(P) {
     await until("settings", () => document.querySelector(".setting-list"));
     ok(/Version [0-9a-f]{7}/.test(await text(".sheet-body .fine")), "no version line");
     ok(await run(() => !![...document.querySelectorAll(".gh-link")].find((a) => a.href === "https://github.com/zkousama/tobis")?.querySelector("svg")), "no GitHub link with its mark");
-    ok(await run(() => [...document.querySelectorAll(".gh-link")].some((a) => a.href.includes("template=data-correction.yml"))), "no 'Signaler une erreur' link");
+    // Reports are made in the app now; GitHub stays here only, for those who'd rather write there.
+    ok(await run(() => [...document.querySelectorAll(".report-elsewhere a")].some((a) => a.href.includes("template=data-correction.yml") && /ou sur GitHub/.test(a.textContent))), "no 'ou sur GitHub' link");
     // Sharing ride times is the rider's choice: the switch is there, and off until they turn it on.
     ok(await run(() => [...document.querySelectorAll(".setting-row")].find((b) => /Partager mes temps/.test(b.textContent))?.getAttribute("aria-checked") === "false"), "the ride-times switch is missing or on by default");
     await shot("settings");
@@ -963,6 +1041,24 @@ async function runProfile(P) {
       throw new Error(`no 'needs internet' message; shown: ${await run(() => JSON.stringify({ onLineAtTap: window.__onLineAtClick, messages: window.__flashes }))}`);
     });
     await send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }, s);
+  });
+
+  await step("offline: a report waits on the phone, and goes when the signal is back", async () => {
+    await open(SITE + "?reportoffline");
+    await openLine("32");
+    await send("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }, s);
+    await until("no signal", () => !navigator.onLine, 5000);
+    const n = reported.length;
+    await openReportSheet(".provenance");
+    await sendReport("Le trajet est faux", "Il passe par la rue du marché");
+    const q = await run(() => JSON.parse(localStorage.getItem("reports") ?? "[]"));
+    ok(q.length === 1 && q[0].k === "route" && q[0].l === "32" && q[0].t === "Il passe par la rue du marché", `waiting on the phone: ${JSON.stringify(q)}`);
+    await sleep(500);
+    ok(reported.length === n, "a report went out with no signal");
+    await send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }, s);
+    await until("the queue sent", () => localStorage.getItem("reports") === null, 10000);
+    const r = await reportSent(n + 1);
+    ok(r.k === "route" && r.t === "Il passe par la rue du marché", `sent ${JSON.stringify(r)}`);
   });
 
   listeners.splice(listeners.indexOf(onEvent), 1);
