@@ -1219,6 +1219,19 @@ button:active,
 .ride-alert .muted {
   color: var(--on-alert);
 }
+/* Asked once, on arriving: share ride times? */
+.ride-ask {
+  margin: 4px 0 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--rule);
+}
+.ride-ask-q {
+  margin: 0;
+  font-weight: 650;
+}
+.ride-ask .fine {
+  margin: 4px 0 0;
+}
 
 /* ---------- help ---------- */
 .help-section {

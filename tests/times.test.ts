@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { LegTimer } from "../src/triptimes.ts";
+import { LegTimer, asked, setSharing, sharing, shouldAsk } from "../src/triptimes.ts";
 // @ts-expect-error: a plain .js Pages Function
 import { clean, summarise, onRequestPost, onRequestGet } from "../functions/api/times.js";
 
@@ -77,4 +77,21 @@ test("without a database the endpoint says so, and the app keeps its queue", asy
 test("with no key set on the site, nobody can read the summary", async () => {
   const res = await onRequestGet({ request: new Request("https://x/api/times", { headers: { authorization: "Bearer " } }), env: { DB: {} } });
   assert.equal(res.status, 401);
+});
+
+test("the rider is asked once, sharing stays off until they say yes, and a choice in Settings counts", () => {
+  const store = new Map<string, string>();
+  Object.assign(globalThis, {
+    localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, String(v)), removeItem: (k: string) => store.delete(k) },
+  });
+  assert.equal(shouldAsk(), true);
+  asked();
+  assert.equal(shouldAsk(), false);
+  assert.equal(sharing(), false);
+  store.clear();
+  setSharing(true);
+  assert.equal(sharing(), true);
+  assert.equal(shouldAsk(), false);
+  setSharing(false);
+  assert.equal(shouldAsk(), false);
 });

@@ -27,6 +27,7 @@ export type TimeRecord = Hop | Wait;
 
 const KEY = "tripTimes";
 const ON = "shareTimes";
+const ASKED = "shareTimesAsked";
 const MAX_QUEUE = 500;
 const ENDPOINT = "/api/times";
 
@@ -37,7 +38,21 @@ export function sharing(): boolean {
     return false;
   }
 }
+/** Once, after a finished ride: ask the rider to share, unless they already chose in Settings. */
+export function shouldAsk(): boolean {
+  try {
+    return !sharing() && !localStorage.getItem(ASKED);
+  } catch {
+    return false;
+  }
+}
+export function asked() {
+  try {
+    localStorage.setItem(ASKED, "1");
+  } catch {}
+}
 export function setSharing(on: boolean) {
+  asked();
   try {
     if (on) localStorage.setItem(ON, "1");
     else {

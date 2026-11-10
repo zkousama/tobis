@@ -658,6 +658,17 @@ async function runProfile(P) {
       ok(said.at(-1) === "Vous y êtes.", `last announcement: ${said.at(-1)}`);
       ok(new Set(said).size === said.length, `something was said twice: ${said.join(" | ")}`);
     }
+    // The first finished ride asks, once, to share ride times; nothing is shared before "Oui".
+    await until("the question after the ride", () => document.querySelector(".ride-ask .btn"));
+    const asking = await run(() => ({ q: document.querySelector(".ride-ask-q").textContent, buttons: [...document.querySelectorAll(".ride-ask .btn")].map((b) => b.textContent.trim()), on: localStorage.getItem("shareTimes") }));
+    ok(asking.q === "Partager vos temps de trajet pour améliorer les estimations ?", `asked "${asking.q}"`);
+    ok(asking.buttons.join() === "Oui,Non", `buttons ${asking.buttons.join()}`);
+    ok(asking.on === null, "ride times are shared before the rider said yes");
+    await audit("ride, the question after it");
+    await run(() => ([...document.querySelectorAll(".ride-ask .btn")].find((b) => b.textContent.trim() === "Oui").click(), true));
+    await until("the answer noted", () => document.querySelector(".ride-ask [role=status]")?.textContent === "Merci. Modifiable dans les Réglages.");
+    ok(await run(() => localStorage.getItem("shareTimes") === "1" && localStorage.getItem("shareTimesAsked") === "1"), "'Oui' didn't turn on sharing");
+    await run(() => (localStorage.removeItem("shareTimes"), true));
     await clearPrefs();
     await where(...TALBORJT);
   });
@@ -707,6 +718,7 @@ async function runProfile(P) {
     for (let m = v.along[a] + 50; m <= v.along[b] + 120; m += 50) await step(at(m), (50 / 6) * 1000);
     await step(DCHEIRA, 30_000);
     await until("arrived", () => /Arriv/.test(document.querySelector(".ride-body").textContent), 8000);
+    ok(await run(() => !document.querySelector(".ride-ask")), "asked again to share ride times");
     const q = await run(() => JSON.parse(localStorage.getItem("tripTimes") ?? "[]"));
     const hops = q.filter((r) => r.k === "hop"), wait = q.find((r) => r.k === "wait");
     ok(hops.length >= Math.min(2, b - a), `${hops.length} stop-to-stop times for ${b - a} stops: ${JSON.stringify(q).slice(0, 300)}`);

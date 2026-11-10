@@ -3,6 +3,7 @@ import { fmtDistance, t } from "../i18n.ts";
 import { h, icon, lineBadge } from "../ui/dom.ts";
 import { canSpeak, say, setSpeaking, speaking } from "../speak.ts";
 import { RideTracker } from "../ride.ts";
+import { asked, flush, setSharing, shouldAsk } from "../triptimes.ts";
 import { bmap, net, nm, ride, setRide, state } from "../app/state.ts";
 import { back } from "../app/nav.ts";
 import { variantOf } from "./common.ts";
@@ -25,6 +26,27 @@ export function rideBody(index: number) {
   };
   drawVoice();
   box.append(body, h("p", { class: "fine" }, t("rideKeepOpen")), h("div", { class: "actions" }, canSpeak() ? voiceBtn : null, h("button", { class: "btn", onclick: back }, t("stopTrip"))));
+  // Once ever, on arriving after a bus: would the rider share ride times? Off unless they say yes.
+  let asking = false;
+  const askToShare = () => {
+    if (asking || !shouldAsk() || !j.legs.some((l) => l.kind === "ride")) return;
+    asking = true;
+    asked();
+    const card = h("div", { class: "ride-ask" });
+    const answer = (yes: boolean) => {
+      if (yes) {
+        setSharing(true);
+        void flush();
+      }
+      card.replaceChildren(h("p", { class: "fine", role: "status" }, t(yes ? "askShareYes" : "askShareNo")));
+    };
+    card.append(
+      h("p", { class: "ride-ask-q" }, t("askShare")),
+      h("p", { class: "fine" }, t("shareTimesNote")),
+      h("div", { class: "actions two" }, h("button", { class: "btn", type: "button", onclick: () => answer(true) }, t("yes")), h("button", { class: "btn", type: "button", onclick: () => answer(false) }, t("no"))),
+    );
+    body.after(card);
+  };
   // What was last said, so each announcement is made once.
   let said = "";
   const announce = (key: string, text: string) => {
@@ -41,6 +63,7 @@ export function rideBody(index: number) {
     else if (!leg) {
       announce("arrived", t("sayArrived"));
       main = h("div", { class: "sign" }, h("div", { class: "sign-row" }, h("span", { class: "sign-text" }, t("arrive"))));
+      askToShare();
     }
     else if (leg.kind === "walk") {
       const next = j.legs[u.leg + 1] as RideLeg | undefined;
