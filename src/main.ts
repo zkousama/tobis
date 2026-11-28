@@ -15,7 +15,7 @@ import { previewTrip } from "./views/common.ts";
 import { planner, searchBody } from "./views/search.ts";
 import { homeBody } from "./views/home.ts";
 import { resultsBody } from "./views/results.ts";
-import { pickStopBody } from "./views/tripopts.ts";
+import { pickStopBody, tripPanelOpen } from "./views/tripopts.ts";
 import { tripBody } from "./views/trip.ts";
 import { rideBody } from "./views/ride.ts";
 import { flush as flushTimes } from "./triptimes.ts";
@@ -117,7 +117,8 @@ function render() {
       sheetBody.append(planner("search", v.field), searchBody(v.field));
       break;
     case "results":
-      setSheet("half");
+      // Changing the time or the options keeps their panel open, and the room it was given.
+      setSheet(tripPanelOpen() ? "full" : "half");
       sheetBody.append(planner("results"), resultsBody());
       if (state.journeys[0]) previewTrip(0);
       else bmap?.setPins(state.from?.ll, state.to?.ll);

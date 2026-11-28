@@ -5,8 +5,9 @@ import { fmtMinutes, getLang, t } from "../i18n.ts";
 import { DETOUR, WALK_SPEED } from "../router.ts";
 import { h, icon, lineBadge } from "../ui/dom.ts";
 import { net, nm, render, router, state } from "../app/state.ts";
+import { setSheet } from "../app/nav.ts";
 import { avoidedLines, plan, setAvoided, setMode, skipBrt, skipBus } from "../app/plan.ts";
-import { header, linesAt, segmented, settingToggle } from "./common.ts";
+import { header, linesAt, segmented } from "./common.ts";
 import { getPrefs, prefsChanged, routeOf, routePrefs, savePrefs, type RoutePref } from "../app/prefs.ts";
 import { DEFAULT_VOT } from "../compare.ts";
 
@@ -33,32 +34,36 @@ export function optionsCount() {
 }
 
 let openPanel: "when" | "options" | null = null;
-// The choice being made in the time panel. It lives here, not in the panel, so a redraw
-// (the street graph arriving, a replan) doesn't throw away a half-made choice.
-let draft: { mode: "now" | "depart" | "arrive"; at: string } | null = null;
+let avoidOpen = false; // the grid of lines to avoid, folded until asked for
+export const tripPanelOpen = () => openPanel !== null;
 
 export function tripControls() {
   const whenPanel = h("div", { class: "trip-panel", hidden: openPanel !== "when" }, whenBody());
   const optPanel = h("div", { class: "trip-panel", hidden: openPanel !== "options" }, optionsBody());
-  const chip = (which: "when" | "options", ic: HTMLElement, label: string, on: boolean) => {
-    const b = h(
+  const toggle = (which: "when" | "options" | null) => {
+    openPanel = which;
+    whenPanel.hidden = openPanel !== "when";
+    optPanel.hidden = openPanel !== "options";
+    row.querySelectorAll<HTMLElement>(".trip-chip[aria-expanded]").forEach((c) => c.setAttribute("aria-expanded", c.dataset.panel === openPanel ? "true" : "false"));
+  };
+  closePanel = () => (toggle(null), setSheet("half"));
+  const chip = (which: "when" | "options", ic: HTMLElement, label: string, on: boolean) =>
+    h(
       "button",
       {
         class: `chip-toggle trip-chip${on ? " on" : ""}`,
+        "data-panel": which,
         "aria-expanded": openPanel === which ? "true" : "false",
         onclick: () => {
-          openPanel = openPanel === which ? null : which;
-          whenPanel.hidden = openPanel !== "when";
-          optPanel.hidden = openPanel !== "options";
-          row.querySelectorAll<HTMLElement>(".trip-chip").forEach((c) => c.setAttribute("aria-expanded", c === b && openPanel ? "true" : "false"));
+          toggle(openPanel === which ? null : which);
+          // On a phone, room for the panel and the trips it changes, which update as you choose.
+          setSheet(openPanel ? "full" : "half");
         },
       },
       ic,
       h("span", null, label),
       icon.chevron(),
     );
-    return b;
-  };
   const n = optionsCount();
   const picked = [
     state.boardStop !== undefined ? pickedChip(t("boardAt", nm(net.stops[state.boardStop].n)), () => (state.boardStop = undefined)) : null,
@@ -73,6 +78,7 @@ export function tripControls() {
   );
   return h("div", { class: "trip-controls" }, row, whenPanel, optPanel);
 }
+let closePanel = () => {};
 
 // A stop the rider chose, with a cross to let the app choose again.
 function pickedChip(label: string, clear: () => void) {
@@ -92,43 +98,60 @@ function pickedChip(label: string, clear: () => void) {
   );
 }
 
-// One field for day and time, like a maps app: iPhone shows its date-and-time wheels,
-// Android its date then time pickers, a computer a calendar.
-const localValue = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}T${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+// The panel's last line: "Fermer", and what else belongs there (reset).
+const panelEnd = (...extra: (HTMLElement | null)[]) =>
+  h("div", { class: "panel-end" }, ...extra, h("button", { class: "link", type: "button", onclick: () => closePanel() }, t("close")));
+
+/**
+ * When: now, leave at, or arrive by, as in every maps app. A time picked changes the trips at once (no
+ * "Apply"): a big time with a quarter of an hour either side, and the day as a choice of three.
+ */
 function whenBody() {
   const w = state.when;
-  const base = w.mode === "now" ? roundUp(new Date()) : new Date(w.at);
-  draft ??= { mode: w.mode, at: localValue(base) };
-  const d = draft;
-  let mode = d.mode;
-  const when = h("input", {
-    type: "datetime-local",
-    class: "time-input",
-    "aria-label": t("dayAndTime"),
-    value: d.at,
-    min: localValue(dayStart(new Date())),
-    step: 300,
-    oninput: () => (d.at = when.value),
-  });
-  // What the field holds, in words ("Demain · 07:30"), since the field's own text depends on the phone's settings.
-  const said = h("p", { class: "when-said", "aria-live": "polite" });
-  const sayIt = () => {
-    const v = when.value ? new Date(when.value) : null;
-    said.textContent = v && !isNaN(v.getTime()) ? `${dayLabel(v)} · ${clock(v)}` : "";
-  };
-  when.addEventListener("input", sayIt);
-  sayIt();
-  const pickers = h("div", { class: "when-pick", hidden: mode === "now" }, h("div", { class: "when-time" }, when, h("button", { class: "btn btn-small btn-primary", onclick: () => apply() }, t("apply"))), said);
-  const apply = () => {
-    if (mode === "now") state.when = { mode: "now" };
-    else {
-      const v = new Date(when.value || localValue(base));
-      state.when = { mode, at: isNaN(v.getTime()) ? base.getTime() : v.getTime() };
-    }
-    openPanel = null;
-    draft = null;
+  const at = w.mode === "now" ? roundUp(new Date()) : new Date(w.at);
+  const set = (mode: "now" | "depart" | "arrive", d: Date) => {
+    state.when = mode === "now" ? { mode: "now" } : { mode, at: d.getTime() };
+    openPanel = mode === "now" ? null : "when";
     plan();
   };
+  const mode = w.mode;
+  const later = mode !== "now";
+  const step = (min: number) => () => set(mode, new Date(at.getTime() + min * 60_000));
+  const hhmm = `${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`;
+  const time = h("input", {
+    type: "time",
+    class: "time-input",
+    "aria-label": t("time"),
+    value: hhmm,
+    step: 300,
+    // "change", not "input": the phone's wheels send it once, when they close.
+    onchange: () => {
+      const [hh, mm] = time.value.split(":").map(Number);
+      if (Number.isNaN(hh) || Number.isNaN(mm)) return;
+      const d = new Date(at);
+      d.setHours(hh, mm, 0, 0);
+      set(mode, d);
+    },
+  });
+  const today = dayStart(new Date());
+  const days = [0, 1, 2].map((k) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + k));
+  const dayChips = days.map((d) => {
+    const on = dayStart(at).getTime() === d.getTime();
+    return h(
+      "button",
+      {
+        class: `chip-toggle day-chip${on ? " on" : ""}`,
+        type: "button",
+        "aria-pressed": on ? "true" : "false",
+        onclick: () => {
+          const x = new Date(at);
+          x.setFullYear(d.getFullYear(), d.getMonth(), d.getDate());
+          set(mode, x);
+        },
+      },
+      dayLabel(d),
+    );
+  });
   return h(
     "div",
     null,
@@ -139,31 +162,61 @@ function whenBody() {
         { id: "arrive", label: t("whenArrive") },
       ],
       mode,
-      (id) => {
-        mode = id;
-        d.mode = id;
-        if (id === "now") return apply();
-        pickers.hidden = false;
-        // Re-mark the segments without rebuilding the panel (keeps the chosen day and time).
-        pickers.parentElement?.querySelectorAll<HTMLElement>(".segmented button").forEach((b, i) => {
-          const on = ["now", "depart", "arrive"][i] === id;
-          b.classList.toggle("on", on);
-          b.setAttribute("aria-pressed", on ? "true" : "false");
-        });
-      },
+      (id) => set(id, at),
     ),
-    pickers,
-    h("p", { class: "fine" }, t("whenNote")),
+    later
+      ? h(
+          "div",
+          { class: "when-pick" },
+          h(
+            "div",
+            { class: "when-time" },
+            h("button", { class: "step-btn", type: "button", "aria-label": t("earlier"), onclick: step(-15) }, "−15"),
+            time,
+            h("button", { class: "step-btn", type: "button", "aria-label": t("later15"), onclick: step(15) }, "+15"),
+          ),
+          h("div", { class: "day-chips" }, dayChips),
+          h("p", { class: "fine" }, t("whenNote")),
+        )
+      : null,
+    panelEnd(),
   );
 }
 const roundUp = (d: Date) => new Date(Math.ceil(d.getTime() / 300_000) * 300_000);
 
+/** Options: which route (one of three), which ways to travel (both on by default), lines to leave out (folded). */
 function optionsBody() {
   const avoided = new Set(avoidedLines());
   const replanSoon = () => {
     openPanel = "options";
     plan();
   };
+  const route = routeOf(getPrefs());
+  const radio = (id: RoutePref, label: string) =>
+    h(
+      "button",
+      {
+        class: "radio-row",
+        type: "button",
+        role: "radio",
+        "aria-checked": route === id ? "true" : "false",
+        onclick: () => {
+          savePrefs({ ...getPrefs(), ...routePrefs(id) });
+          openPanel = "options";
+          render();
+        },
+      },
+      h("span", { class: "radio-dot", "aria-hidden": "true" }),
+      h("span", null, label),
+    );
+  const mode = (label: string, ic: HTMLElement | null, on: boolean, flip: () => void) =>
+    h(
+      "button",
+      { class: `chip-toggle mode-chip${on ? " on" : ""}`, type: "button", "aria-pressed": on ? "true" : "false", onclick: () => (flip(), replanSoon()) },
+      h("span", { class: "tick", "aria-hidden": "true" }, icon.check()),
+      ic,
+      h("span", null, label),
+    );
   const lineButtons = net.lines
     .filter((l) => !l.taxi)
     .map((l) =>
@@ -184,49 +237,57 @@ function optionsBody() {
         avoided.has(l.ref) ? h("span", { class: "avoid-x", "aria-hidden": "true" }, icon.close()) : null,
       ),
     );
+  const avoidedNow = net.lines.filter((l) => avoided.has(l.ref)).map((l) => (l.brt ? t("brt") : l.ref));
+  const grid = h("div", { class: "avoid-more", hidden: !avoidOpen }, h("p", { class: "fine" }, t("avoidLinesHint")), h("div", { class: "avoid-grid" }, lineButtons));
+  const avoidRow = h(
+    "button",
+    {
+      class: "avoid-toggle",
+      type: "button",
+      "aria-expanded": avoidOpen ? "true" : "false",
+      onclick: () => {
+        avoidOpen = !avoidOpen;
+        grid.hidden = !avoidOpen;
+        avoidRow.setAttribute("aria-expanded", avoidOpen ? "true" : "false");
+      },
+    },
+    h("span", { class: "avoid-title" }, t("avoidLinesTitle")),
+    h("span", { class: "avoid-sum" }, avoidedNow.length ? avoidedNow.join(", ") : t("noneAvoided")),
+    icon.chevron(),
+  );
   return h(
     "div",
     null,
     h("h3", { class: "section-title label" }, t("routeTitle")),
-    segmented<RoutePref>(
-      [
-        { id: "best", label: t("routeBest") },
-        { id: "changes", label: t("routeChanges") },
-        { id: "walk", label: t("routeWalk") },
-      ],
-      routeOf(getPrefs()),
-      (id) => {
-        savePrefs({ ...getPrefs(), ...routePrefs(id) });
-        openPanel = "options";
-        render();
-      },
-    ),
+    h("div", { class: "radio-group", role: "radiogroup", "aria-label": t("routeTitle") }, radio("best", t("routeBest")), radio("changes", t("routeChanges")), radio("walk", t("routeWalk"))),
     h("h3", { class: "section-title label" }, t("modes")),
     h(
       "div",
-      { class: "setting-list" },
-      settingToggle(t("modeBus"), () => !skipBus(), () => (setMode("skipBus", !skipBus()), replanSoon())),
-      settingToggle(t("brt"), () => !skipBrt(), () => (setMode("skipBrt", !skipBrt()), replanSoon())),
+      { class: "mode-chips" },
+      mode(t("modeBus"), icon.bus(), !skipBus(), () => setMode("skipBus", !skipBus())),
+      mode(t("brt"), null, !skipBrt(), () => setMode("skipBrt", !skipBrt())),
     ),
-    h("h3", { class: "section-title label" }, t("avoidLinesTitle")),
-    h("p", { class: "fine" }, t("avoidLinesHint")),
-    h("div", { class: "avoid-grid" }, lineButtons),
-    optionsCount()
-      ? h(
-          "button",
-          {
-            class: "link",
-            onclick: () => {
-              setAvoided([]);
-              setMode("skipBrt", false);
-              setMode("skipBus", false);
-              savePrefs({ vot: DEFAULT_VOT, ...routePrefs("best") });
-              replanSoon();
+    avoidRow,
+    grid,
+    panelEnd(
+      optionsCount()
+        ? h(
+            "button",
+            {
+              class: "link link-quiet",
+              type: "button",
+              onclick: () => {
+                setAvoided([]);
+                setMode("skipBrt", false);
+                setMode("skipBus", false);
+                savePrefs({ vot: DEFAULT_VOT, ...routePrefs("best") });
+                replanSoon();
+              },
             },
-          },
-          t("resetOptions"),
-        )
-      : null,
+            t("resetOptions"),
+          )
+        : null,
+    ),
   );
 }
 

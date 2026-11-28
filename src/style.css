@@ -1764,25 +1764,157 @@ button.option:hover {
   background: var(--surface);
 }
 .trip-panel .segmented button {
-  white-space: normal;
-  line-height: 1.2;
+  min-height: 44px;
+  white-space: nowrap;
   text-align: center;
+  font-size: 0.9375rem;
 }
+/* The choice that's on is filled: seen at a glance, in sun, without reading. */
+.trip-panel .segmented .on {
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: none;
+}
+/* The time is the thing to read: big, with a quarter of an hour either side. */
 .when-time {
-  display: flex;
+  display: grid;
+  grid-template-columns: 56px 1fr 56px;
   gap: 8px;
   align-items: center;
+  margin-top: 4px;
 }
 .time-input {
-  flex: 1;
   min-width: 0;
-  min-height: 44px;
-  padding: 0 12px;
+  min-height: 56px;
+  padding: 0 8px;
   border: 1px solid var(--rule);
   border-radius: 10px;
   background: var(--surface);
   color: var(--ink);
-  font: 600 1rem var(--font);
+  font: 700 1.75rem var(--font);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.time-input::-webkit-calendar-picker-indicator {
+  display: none;
+}
+.step-btn {
+  min-height: 56px;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font: 600 0.9375rem var(--font);
+  font-variant-numeric: tabular-nums;
+}
+.day-chips,
+.mode-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 2px;
+}
+.day-chip,
+.mode-chip {
+  background: var(--surface);
+  font-size: 0.9375rem;
+}
+.trip-panel .fine {
+  margin: 8px 0 0;
+}
+/* Route: one of three, as a list with round marks (a choice of one, read top to bottom). */
+.radio-group {
+  display: grid;
+  margin-bottom: 4px;
+  border-radius: 10px;
+  background: var(--surface);
+}
+.radio-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 14px;
+  color: var(--ink);
+  font-size: 0.9375rem;
+  text-align: start;
+}
+.radio-row + .radio-row {
+  border-top: 1px solid var(--rule);
+}
+.radio-dot {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid var(--muted);
+}
+.radio-row[aria-checked="true"] {
+  font-weight: 650;
+}
+.radio-row[aria-checked="true"] .radio-dot {
+  border-color: var(--accent);
+}
+.radio-row[aria-checked="true"] .radio-dot::after {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+/* Lines to avoid: one row with what's avoided; the grid opens only when asked for. */
+.avoid-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 12px;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  text-align: start;
+}
+.avoid-title {
+  font-size: 0.9375rem;
+}
+.avoid-sum {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: end;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.avoid-toggle .icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+.avoid-toggle[aria-expanded="true"] .icon {
+  transform: rotate(90deg);
+}
+.panel-end {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 16px;
+  margin-top: 8px;
+}
+.panel-end .link {
+  min-height: 44px;
+  align-self: center;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.link-quiet {
+  margin-inline-end: auto;
+  color: var(--ink-2);
 }
 .avoid-grid {
   display: flex;

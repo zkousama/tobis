@@ -399,10 +399,10 @@ async function runProfile(P) {
     ok(!(await run(() => !!document.querySelector(".pref-slider"))), "the time-vs-money slider is back");
     await shot("results-prefs");
     await audit("results, Options open");
-    await click(".trip-panel .segmented button", "Moins de marche");
-    await until("'Moins de marche' chosen", () => [...document.querySelectorAll(".trip-panel .segmented button")].some((b) => /Moins de marche/.test(b.textContent) && b.getAttribute("aria-pressed") === "true"));
-    await click(".trip-panel .segmented button", "Moins de changements");
-    await until("'Moins de changements' chosen", () => [...document.querySelectorAll(".trip-panel .segmented button")].some((b) => /Moins de changements/.test(b.textContent) && b.getAttribute("aria-pressed") === "true"));
+    await click(".trip-panel .radio-row", "Moins de marche");
+    await until("'Moins de marche' chosen", () => [...document.querySelectorAll(".trip-panel .radio-row")].some((b) => /Moins de marche/.test(b.textContent) && b.getAttribute("aria-checked") === "true"));
+    await click(".trip-panel .radio-row", "Moins de changements");
+    await until("'Moins de changements' chosen", () => [...document.querySelectorAll(".trip-panel .radio-row")].some((b) => /Moins de changements/.test(b.textContent) && b.getAttribute("aria-checked") === "true"));
     await until("counted in Options", () => /Options · 1/.test(document.querySelector(".trip-chips").textContent));
     await run(() => ([...document.querySelectorAll(".trip-chip")][1].click(), true));
     const [a, b] = await run(() => [document.querySelector(".field-from input").value, document.querySelector(".field-to input").value]);
@@ -418,16 +418,17 @@ async function runProfile(P) {
     await until("the message", () => /même endroit/.test(document.querySelector(".sheet-body").textContent));
   });
 
+  // Leave at / arrive by, tomorrow, at that time: each tap changes the trips at once (no "Apply").
   const setWhen = async (seg, time) => {
-    await click(".trip-chip", "");
-    await run((seg) => ([...document.querySelectorAll(".trip-panel .segmented button")][seg].click(), true), seg);
+    await run(() => (document.querySelector('.trip-chip[data-panel="when"][aria-expanded="false"]')?.click(), true));
+    await run((seg) => ([...document.querySelectorAll(".trip-panel:not([hidden]) .segmented button")][seg].click(), true), seg);
+    await until("the time field", () => document.querySelector(".trip-panel:not([hidden]) .time-input"));
+    await run(() => ([...document.querySelectorAll(".trip-panel:not([hidden]) .day-chip")][1].click(), true));
+    await until("tomorrow chosen", () => document.querySelectorAll(".trip-panel:not([hidden]) .day-chip")[1]?.getAttribute("aria-pressed") === "true");
     await run((time) => {
-      // Tomorrow at that time, in the one day-and-time field.
-      const d = new Date(Date.now() + 86400_000);
-      const t = document.querySelector(".time-input");
-      t.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}T${time}`;
-      t.dispatchEvent(new Event("input", { bubbles: true }));
-      document.querySelector(".when-time button").click();
+      const t = document.querySelector(".trip-panel:not([hidden]) .time-input");
+      t.value = time;
+      t.dispatchEvent(new Event("change", { bubbles: true }));
       return true;
     }, time);
   };
@@ -447,8 +448,8 @@ async function runProfile(P) {
     ok(/Départ.*07:30.*Demain/.test(await text(".trip-chip")), `chip says "${await text(".trip-chip")}"`);
     await setWhen(2, "08:00");
     await until("leave-before times", () => document.querySelector(".opt-clock") && [...document.querySelectorAll(".opt-clock")].every((e) => /Partez avant/.test(e.textContent)));
-    await click(".trip-chip", "");
-    await run(() => ([...document.querySelectorAll(".trip-panel .segmented button")][0].click(), true));
+    await run(() => (document.querySelector('.trip-chip[data-panel="when"][aria-expanded="false"]')?.click(), true));
+    await run(() => ([...document.querySelectorAll(".trip-panel:not([hidden]) .segmented button")][0].click(), true));
     await until("back to now", () => /Partir maintenant/.test(document.querySelector(".trip-chip").textContent));
   });
 
@@ -483,18 +484,21 @@ async function runProfile(P) {
     await open(SITE + "?opts" + TRIP);
     await tripOptions();
     await run(() => ([...document.querySelectorAll(".trip-chip")][1].click(), true));
-    await click(".trip-panel .setting-row", "Bus");
+    await click(".trip-panel .mode-chip", "Bus");
     await until("replanned", () => /Options · 1/.test(document.querySelector(".trip-chips").textContent));
     for (const lines of await optionLines()) for (const l of lines) ok(l === "Trambus", `a bus (${l}) with buses off`);
-    await click(".trip-panel .setting-row", "Bus");
+    await click(".trip-panel .mode-chip", "Bus");
     await until("buses back", () => !/Options · /.test(document.querySelector(".trip-chips").textContent));
-    await click(".trip-panel .setting-row", "Trambus");
+    await click(".trip-panel .mode-chip", "Trambus");
     await until("replanned", () => /Options · 1/.test(document.querySelector(".trip-chips").textContent));
     ok(!(await optionLines()).flat().includes("Trambus"), "Trambus still offered");
     const bus = (await optionLines()).flat().find((l) => l !== "Trambus");
     ok(bus, "no bus line to avoid");
+    ok(await run(() => document.querySelector(".avoid-more").hidden), "the lines to avoid aren't folded at first");
+    await click(".trip-panel .avoid-toggle", "");
     await run((bus) => ([...document.querySelectorAll(".avoid-line")].find((b) => b.textContent.trim() === bus).click(), true), bus);
     await until("replanned", () => /Options · 2/.test(document.querySelector(".trip-chips").textContent));
+    ok(new RegExp(`\\b${bus}\\b`).test(await text(".avoid-sum")), "the folded row doesn't say which line is avoided");
     ok(!(await optionLines()).flat().includes(bus), `line ${bus} still offered`);
     await click(".trip-panel .link", "initialiser");
     await until("options reset", () => !/Options · /.test(document.querySelector(".trip-chips").textContent));
