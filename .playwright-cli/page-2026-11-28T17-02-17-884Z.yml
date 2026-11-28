@@ -1,0 +1,59 @@
+- generic [ref=e2]:
+  - region "Carte" [ref=e3]:
+    - region "Map" [ref=e4]
+  - banner [ref=e5]:
+    - button "Menu" [ref=e6] [cursor=pointer]
+  - button "Ma position" [ref=e11] [cursor=pointer]
+  - main [ref=e17]:
+    - button "Agrandir ou réduire le panneau" [ref=e18] [cursor=pointer]
+    - generic [ref=e19]:
+      - textbox "Arrivée" [ref=e27]:
+        - /placeholder: Où allez-vous ?
+      - generic [ref=e28]:
+        - list [ref=e29]:
+          - listitem [ref=e30]:
+            - button "Partir d'où je suis" [ref=e31] [cursor=pointer]
+        - generic [ref=e40]:
+          - heading "Vos trajets" [level=3] [ref=e41]
+          - list [ref=e42]:
+            - listitem [ref=e43]:
+              - button "Dcheira Depuis là où je suis" [ref=e44] [cursor=pointer]:
+                - generic [ref=e53]:
+                  - generic [ref=e54]: Dcheira
+                  - generic [ref=e55]: Depuis là où je suis
+            - listitem [ref=e60]:
+              - button "Dcheira Depuis Talborjt" [ref=e61] [cursor=pointer]:
+                - generic [ref=e70]:
+                  - generic [ref=e71]: Dcheira
+                  - generic [ref=e72]: Depuis Talborjt
+            - listitem [ref=e77]:
+              - button "Cabinet Dr. Latifa Hadrane Depuis Talborjt" [ref=e78] [cursor=pointer]:
+                - generic [ref=e87]:
+                  - generic [ref=e88]: Cabinet Dr. Latifa Hadrane
+                  - generic [ref=e89]: Depuis Talborjt
+        - generic [ref=e94]:
+          - heading "Récents" [level=3] [ref=e95]
+          - list [ref=e96]:
+            - listitem [ref=e97]:
+              - button "Pharmacie Al Mouna Pharmacie · Battoire" [ref=e98] [cursor=pointer]:
+                - generic [ref=e105]:
+                  - generic [ref=e106]: Pharmacie Al Mouna
+                  - generic [ref=e107]: Pharmacie · Battoire
+        - generic [ref=e108]:
+          - heading "Lignes" [level=3] [ref=e109]
+          - list [ref=e110]:
+            - listitem [ref=e111]:
+              - button "Trambus Port – El Hajeb toutes les 8 min" [ref=e112] [cursor=pointer]:
+                - generic [ref=e113]: Trambus
+                - generic [ref=e114]:
+                  - generic [ref=e115]: Port – El Hajeb
+                  - generic [ref=e116]: toutes les 8 min
+            - listitem [ref=e121]:
+              - button "Toutes les lignes 43 lignes" [ref=e122] [cursor=pointer]:
+                - generic [ref=e131]:
+                  - generic [ref=e132]: Toutes les lignes
+                  - generic [ref=e133]: 43 lignes
+        - button "? Comment ça marche ?" [ref=e138] [cursor=pointer]:
+          - generic [ref=e139]: "?"
+          - text: Comment ça marche ?
+  - status

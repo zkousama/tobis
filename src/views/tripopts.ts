@@ -168,12 +168,13 @@ function whenBody() {
       ? h(
           "div",
           { class: "when-pick" },
+          // One box, as in a maps app: ‹ a quarter of an hour earlier, the time, › a quarter later.
           h(
             "div",
             { class: "when-time" },
-            h("button", { class: "step-btn", type: "button", "aria-label": t("earlier"), onclick: step(-15) }, "−15"),
+            h("button", { class: "step-btn", type: "button", "aria-label": t("earlier"), onclick: step(-15) }, icon.back()),
             time,
-            h("button", { class: "step-btn", type: "button", "aria-label": t("later15"), onclick: step(15) }, "+15"),
+            h("button", { class: "step-btn", type: "button", "aria-label": t("later15"), onclick: step(15) }, icon.chevron()),
           ),
           h("div", { class: "day-chips" }, dayChips),
           h("p", { class: "fine" }, t("whenNote")),
