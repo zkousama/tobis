@@ -986,6 +986,9 @@ button:active,
   background: var(--accent-soft);
   color: var(--accent);
 }
+.actions.ride-actions {
+  grid-template-columns: auto 1fr;
+}
 .actions.two {
   grid-template-columns: 1fr 1fr;
   position: static;
@@ -1223,6 +1226,15 @@ button:active,
 .ride-alert .muted {
   color: var(--on-alert);
 }
+.ride-alert + div {
+  margin-top: 12px;
+}
+.btn-on-alert {
+  margin-top: 8px;
+  background: var(--on-alert);
+  color: var(--alert);
+  border-color: transparent;
+}
 /* Asked once, on arriving: share ride times? */
 .ride-ask {
   margin: 4px 0 0;
@@ -1400,26 +1412,29 @@ button:active,
 .maplibregl-ctrl-attrib {
   font-family: var(--font);
 }
-/* #app raises these above MapLibre's own stylesheet, which loads later. */
+/* #app raises these above MapLibre's own stylesheet, which loads later. On a phone the launch credit
+   sits at the top, across from the menu: the bottom of the map has the locate button and the messages. */
 #app .maplibregl-ctrl-bottom-right {
-  bottom: calc(var(--sheet-half) + 10px);
+  top: calc(env(safe-area-inset-top, 0px) + 6px); /* + the control's own 10px margin: level with the menu */
+  bottom: auto;
+  left: 12px;
+  right: auto;
 }
-#app:has(.sheet[data-size="peek"]) .maplibregl-ctrl-bottom-right {
-  bottom: calc(var(--sheet-peek) + 10px);
+[dir="rtl"] #app .maplibregl-ctrl-bottom-right {
+  left: auto;
+  right: 12px;
 }
 #app:has(.sheet[data-size="full"]) .maplibregl-ctrl-bottom-right {
   display: none;
-  /* the map is covered; the credit would sit under the menu button */
-}
-/* Clear of the locate button, which sits on the same side in French and English. */
-[dir="ltr"] #app .maplibregl-ctrl-bottom-right {
-  right: 62px;
 }
 @media (min-width: 900px) {
   #app .maplibregl-ctrl-bottom-right,
+  [dir="rtl"] #app .maplibregl-ctrl-bottom-right,
   #app:has(.sheet[data-size]) .maplibregl-ctrl-bottom-right {
     display: block;
+    top: auto;
     bottom: 0;
+    left: auto;
     right: 0;
   }
 }
@@ -1520,7 +1535,6 @@ button.option:hover {
 }
 .option.best {
   border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
 }
 .opt-top {
   display: grid;
@@ -1542,9 +1556,10 @@ button.option:hover {
   font-size: 0.8125rem;
   font-weight: 600;
   color: var(--accent);
-  background: var(--accent-soft);
-  border-radius: 999px;
-  padding: 1px 8px;
+}
+.opt-tag + .opt-tag::before {
+  content: "· ";
+  color: var(--muted);
 }
 .mode-name {
   display: inline-flex;
@@ -1854,7 +1869,6 @@ button.option:hover {
 }
 /* Opened, the credit's links must not run under the (i) button. */
 
-/* Desktop too: the credit sits left of the locate button, which otherwise covers its (i). */
 @media (min-width: 900px) {
   [dir="ltr"] #app:has(.sheet[data-size]) .maplibregl-ctrl-bottom-right {
     right: 62px;

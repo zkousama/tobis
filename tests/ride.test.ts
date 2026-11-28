@@ -56,3 +56,49 @@ test("ride mode follows the trip: walk, ride, the buzz before the stop, arrival"
   u = updates.at(-1)!;
   assert.equal(j.legs[u.leg]?.kind ?? "arrived", "walk");
 });
+
+test("ride mode: still on the bus past your stop says so, then guides you on foot", () => {
+  const n = net();
+  const origin: LngLat = [-9.6201, 30.4012];
+  const dest: LngLat = [-9.5899, 30.4012]; // just past S6
+  const [j] = new Router(n).plan(origin, dest);
+  const updates: RideUpdate[] = [];
+  const tr = new RideTracker(n, j, (u) => updates.push(u));
+  let t = 0;
+  // A bus at ~9 m/s: 0.0005° of longitude (about 48 m) every 5 s.
+  const bus = (from: number, to: number) => {
+    for (let lng = from; lng <= to + 1e-9; lng += 0.0005) tr.update([lng, 30.4], 10, (t += 5000));
+  };
+  tr.update(origin, 10, (t += 5000));
+  bus(-9.615, -9.59); // rides up to S6
+  assert.equal(updates.at(-1)!.stopsLeft, 0);
+  assert.equal(updates.at(-1)!.warn, undefined);
+  bus(-9.5895, -9.586); // and on: the bus passed S6 with the rider on it
+  let u = updates.at(-1)!;
+  assert.equal(u.warn, "passed");
+  assert.equal(j.legs[u.leg].kind, "ride");
+  // Off at the next stop, walking (1 m/s) for half a minute: walking again, no warning.
+  for (let k = 0; k < 8; k++) tr.update([-9.586 - k * 0.00005, 30.4], 10, (t += 5000));
+  u = updates.at(-1)!;
+  assert.equal(u.warn, undefined);
+  assert.equal(j.legs[u.leg]?.kind ?? "arrived", "walk");
+});
+
+test("ride mode: riding away from the stop on another road says it's not this bus", () => {
+  const n = net();
+  const origin: LngLat = [-9.6201, 30.4012];
+  const dest: LngLat = [-9.5899, 30.4012];
+  const [j] = new Router(n).plan(origin, dest);
+  const ride = j.legs.find((l): l is RideLeg => l.kind === "ride")!;
+  const board = n.stops[n.lines[0].variants[0].stops[ride.board]].ll;
+  const updates: RideUpdate[] = [];
+  const tr = new RideTracker(n, j, (u) => updates.push(u));
+  let t = 0;
+  tr.update(board, 10, (t += 5000)); // at the stop
+  tr.update(board, 10, (t += 60_000)); // waited a minute
+  // A bus heading north, away from the line, at ~9 m/s.
+  for (let k = 1; k <= 8; k++) tr.update([board[0], board[1] + k * 0.0004], 10, (t += 5000));
+  const u = updates.at(-1)!;
+  assert.equal(u.warn, "wrong");
+  assert.equal(j.legs[u.leg].kind, "walk", "still waiting for the right bus");
+});

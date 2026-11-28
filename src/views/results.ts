@@ -129,8 +129,8 @@ export function compareBlock(extraNote: Node | null = null) {
         optionRow(
           o,
           i === 0,
-          // The top option just says so; the others say what they're best at.
-          [...(unsure(o) ? [t("nightUnsure")] : []), ...(i === 0 ? [t("recommended")] : [nearTie(ranked[0], o, prefs) && t("nearTie"), win.fast === o && t("prioFast"), win.cheap === o && t("prioCheap"), win.walk === o && t("prioWalk")])].filter(Boolean) as string[],
+          // The top option needs no label (it's first); the others say what they're best at.
+          [...(unsure(o) ? [t("nightUnsure")] : []), ...(i === 0 ? [] : [nearTie(ranked[0], o, prefs) && t("nearTie"), win.fast === o && t("prioFast"), win.cheap === o && t("prioCheap"), win.walk === o && t("prioWalk")])].filter(Boolean) as string[],
           longest,
           i === 0 ? null : tradeText(ranked[0], o),
           cardTimes(o),

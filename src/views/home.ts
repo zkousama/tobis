@@ -5,7 +5,6 @@ import { canInstall, install } from "../app/install.ts";
 import { go } from "../app/nav.ts";
 import { locate } from "../app/location.ts";
 import { planUsual, recents, setEndpoint, usualTrips } from "../app/plan.ts";
-import { dataNote } from "./common.ts";
 
 export function homeBody() {
   const rec = recents();
@@ -106,6 +105,5 @@ export function homeBody() {
       ),
     ),
     h("button", { class: "cta", onclick: () => go({ name: "help" }) }, h("span", { class: "plus" }, "?"), t("helpLink")),
-    dataNote(),
   );
 }

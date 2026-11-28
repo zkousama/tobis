@@ -27,7 +27,7 @@ export function dataNote() {
     "p",
     { class: "fine" },
     h("a", { href: "https://www.openstreetmap.org/copyright", target: "_blank", rel: "noopener" }, "© OpenStreetMap"),
-    ` · Protomaps · Overture. ${t("dataFrom")} ${d ? d.toLocaleDateString(lang) : "?"}. ${t("estimates")}`,
+    ` · Protomaps · Overture. ${t("dataFrom")} ${d ? d.toLocaleDateString(lang, { day: "numeric", month: "short", year: "numeric" }) : "?"}. ${t("estimates")}`,
   );
 }
 

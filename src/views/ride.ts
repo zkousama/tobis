@@ -4,7 +4,8 @@ import { h, icon, lineBadge } from "../ui/dom.ts";
 import { canSpeak, say, setSpeaking, speaking } from "../speak.ts";
 import { RideTracker } from "../ride.ts";
 import { asked, flush, setSharing, shouldAsk } from "../triptimes.ts";
-import { bmap, net, nm, ride, setRide, state, vTo } from "../app/state.ts";
+import { bmap, meEndpoint, net, nm, ride, setRide, state, vTo } from "../app/state.ts";
+import { plan } from "../app/plan.ts";
 import { back } from "../app/nav.ts";
 import { variantOf } from "./common.ts";
 import { heading } from "./trip.ts";
@@ -26,7 +27,7 @@ export function rideBody(index: number) {
     if (speaking()) say(t("voiceOn"));
   };
   drawVoice();
-  box.append(body, h("p", { class: "fine" }, t("rideKeepOpen")), h("div", { class: "actions" }, canSpeak() ? voiceBtn : null, h("button", { class: "btn", onclick: back }, t("stopTrip"))));
+  box.append(body, h("p", { class: "fine" }, t("rideKeepOpen")), h("div", { class: canSpeak() ? "actions ride-actions" : "actions" }, canSpeak() ? voiceBtn : null, h("button", { class: "btn", onclick: back }, t("stopTrip"))));
   // Once ever, on arriving after a bus: would the rider share ride times? Off unless they say yes.
   let asking = false;
   const askToShare = () => {
@@ -121,6 +122,23 @@ export function rideBody(index: number) {
             : h("p", { class: "ride-big" }, h("span", { class: "num" }, String(left)), h("small", null, t("stopsLeft"))),
           h("p", null, `${t("getOff")} `, h("strong", { class: "marked" }, nm(net.stops[v.stops[leg.alight]].n))),
         ),
+      );
+    }
+    // Passed the stop, or not on this bus: said first, with a way out from where the rider is.
+    if (u.warn && u.me) {
+      const me = u.me;
+      announce(`warn:${u.warn}:${u.leg}`, t(u.warn === "passed" ? "sayPassed" : "sayWrong"));
+      main = h(
+        "div",
+        null,
+        h(
+          "div",
+          { class: "ride-alert", role: "alert" },
+          h("p", { class: "ride-big" }, t(u.warn === "passed" ? "warnPassed" : "warnWrong")),
+          h("p", null, t("warnGetOff")),
+          h("button", { class: "btn btn-on-alert", type: "button", onclick: () => ((state.from = meEndpoint(me)), plan()) }, t("replanHere")),
+        ),
+        main,
       );
     }
     body.replaceChildren(main);
