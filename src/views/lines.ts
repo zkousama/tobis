@@ -2,7 +2,7 @@ import type { LngLat } from "../geo.ts";
 import { fmtDistance, fmtMinutes, fmtStops, t } from "../i18n.ts";
 import { h, icon, lineBadge } from "../ui/dom.ts";
 import { fmtDH } from "../fares.ts";
-import { net, nm, phrase, render, router, state, type Endpoint } from "../app/state.ts";
+import { net, nm, phrase, render, router, state, type Endpoint, vEnds, vTo } from "../app/state.ts";
 import { go } from "../app/nav.ts";
 import { catchBusHere, plan, setEndpoint } from "../app/plan.ts";
 import { nextPasses } from "../passes.ts";
@@ -28,7 +28,7 @@ export function linesBody() {
             "button",
             { class: "row", onclick: () => go({ name: "line", line: li, variant: 0 }) },
             lineBadge(l.ref, l.colour),
-            h("span", { class: "row-main" }, h("span", null, `${v.from} – ${v.to}`), !routable ? h("small", { class: "muted" }, t("pathOnly")) : h("small", { class: "muted" }, fare ?? t("fareUnknown"))),
+            h("span", { class: "row-main" }, h("span", null, vEnds(v)), !routable ? h("small", { class: "muted" }, t("pathOnly")) : h("small", { class: "muted" }, fare ?? t("fareUnknown"))),
             icon.chevron(),
           ),
         );
@@ -57,10 +57,10 @@ export function lineBody(li: number, vi: number) {
                   render();
                 },
                 // Screen readers hear "direction Taghazout"; the eye sees the arrow.
-                "aria-label": `${t("towards")} ${x.to}`,
+                "aria-label": `${t("towards")} ${vTo(x)}`,
               },
               icon.toward(),
-              h("span", null, x.to),
+              h("span", null, vTo(x)),
             ),
           ),
         )
@@ -72,7 +72,7 @@ export function lineBody(li: number, vi: number) {
   return h(
     "div",
     { class: "line" },
-    header(h("span", { class: "head-line" }, lineBadge(l.ref, l.colour, "lg"), h("span", null, `${v.from} – ${v.to}`)), facts),
+    header(h("span", { class: "head-line" }, lineBadge(l.ref, l.colour, "lg"), h("span", null, vEnds(v))), facts),
     dirs,
     lineNotices(l),
     v.inferred ? h("p", { class: "fine", style: "margin:0 0 8px" }, t("orderInferred")) : null,
@@ -133,7 +133,7 @@ export function stopBody(si: number) {
             "button",
             { class: "row", onclick: () => go({ name: "line", line: li, variant: vi }) },
             lineBadge(l.ref, l.colour),
-            h("span", { class: "row-main" }, h("span", null, `${t("towards")} ${v.to}`), when),
+            h("span", { class: "row-main" }, h("span", null, `${t("towards")} ${vTo(v)}`), when),
             icon.chevron(),
           ),
         );

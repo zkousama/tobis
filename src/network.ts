@@ -38,6 +38,7 @@ export interface Variant {
   breaks?: number[]; // k: the section from stops[k] to stops[k+1] isn't trusted
   inferred?: "opposite" | "chain"; // stop order rebuilt because OSM's was scrambled
   zones?: number[]; // fare zone of each stop, for lines priced by zone
+  ar?: { from?: string; to?: string }; // the ends in Arabic script, when known
 }
 
 export type LineFare =

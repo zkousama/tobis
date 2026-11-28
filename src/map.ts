@@ -525,7 +525,10 @@ export class BusMap {
     }
   }
 
-  /** The credit shows in full at launch, then folds to its (i) button after 5 s or on the first touch (OSMF attribution guidelines allow this). */
+  /**
+   * The credit shows in full at launch, then fades away after 5 s or at the first touch anywhere, leaving no
+   * button on a small screen (the OSMF attribution guidelines allow this). It stays in Settings.
+   */
   private foldCredit() {
     const el = this.map.getContainer().querySelector(".maplibregl-ctrl-attrib.maplibregl-compact");
     if (!el) return;
@@ -533,11 +536,12 @@ export class BusMap {
     const fold = () => {
       if (done) return;
       done = true;
-      el.classList.remove("maplibregl-compact-show");
-      el.removeAttribute("open");
+      el.classList.add("credit-gone");
     };
     setTimeout(fold, 5000);
     this.map.once("movestart", fold);
+    // Any touch, on the map or the panel, means the rider is busy: it goes then too.
+    document.addEventListener("pointerdown", fold, { once: true, capture: true });
   }
 
   flyTo(ll: LngLat, zoom = 16) {

@@ -4,7 +4,7 @@ import { fmtDistance, fmtMinutes, fmtStops, getLang, t } from "../i18n.ts";
 import { h, icon, lineBadge } from "../ui/dom.ts";
 import { visible } from "../ui/colour.ts";
 import { fareFor, fmtDH, hasCard } from "../fares.ts";
-import { net, nm, render, state } from "../app/state.ts";
+import { net, nm, render, state, vTo } from "../app/state.ts";
 import { go } from "../app/nav.ts";
 import { rideRefs, startTime, tripHash } from "../app/plan.ts";
 import { clock } from "./tripopts.ts";
@@ -106,7 +106,7 @@ export function tripBody(index: number) {
           h("strong", { class: "tl-stop-name" }, nm(net.stops[boardStop].n)),
           stopLine(boardStop),
           firstRide ? h("button", { class: "link tl-other", onclick: () => go({ name: "pickStop", which: "board" }) }, t("otherStop")) : null,
-          h("div", { class: "tl-board" }, `${line.taxi ? t("takeTaxi") : t("stepTake")} `, lineBadge(line.ref, line.colour), ` ${t("towards")} `, h("strong", null, v.to)),
+          h("div", { class: "tl-board" }, `${line.taxi ? t("takeTaxi") : t("stepTake")} `, lineBadge(line.ref, line.colour), ` ${t("towards")} `, h("strong", null, vTo(v))),
           note(icon.clock(), waitNote),
           lineNotices(line, true),
         ),

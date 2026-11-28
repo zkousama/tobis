@@ -62,6 +62,11 @@ export const search = () => (searchIndex ??= new SearchIndex(net));
 export let ride: RideTracker | undefined;
 
 // A label made from an app phrase is translated each time it's shown, so switching language updates it.
+/** A direction's ends as the rider reads them: in Arabic script for Darija, when known. */
+export const vTo = (v: { to: string; ar?: { to?: string } }) => (getLang() === "ar" && v.ar?.to) || v.to;
+/** "From – to" in one script: Arabic only when both ends have it, never half and half. */
+export const vEnds = (v: { from: string; to: string; ar?: { from?: string; to?: string } }) =>
+  getLang() === "ar" && v.ar?.from && v.ar.to ? `${v.ar.from} – ${v.ar.to}` : `${v.from} – ${v.to}`;
 export const nm = (n: Names | string | undefined) => (typeof n === "string" ? n : n?.k ? t(n.k as Key) : n ? nameOf(n, getLang()) : "");
 /** A label for an app phrase, e.g. "my location". */
 export const phrase = (k: Key): Names => ({ d: t(k), k });

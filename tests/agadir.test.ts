@@ -317,3 +317,12 @@ test("lines with announced hours: 34 runs 6:30 to 20:30, and from 21:00 lines wi
   const late = router.plan(amskroud, tikiouine, { at: at(21) });
   assert.ok(!late.some((j) => refs(j).includes("34")), `line 34 offered at 21:00: ${late.map((j) => refs(j).join("+")).join(", ")}`);
 });
+
+test("Darija screens: names in Arabic script come whole from a source, never half Latin", { skip: !have }, () => {
+  const brt = net.lines.find((l) => l.brt)!;
+  const named = (d: string) => net.stops.find((s) => s.n.d === d)?.n.ar;
+  assert.equal(named("Al Moukaouama"), "المقاومة");
+  assert.equal(named("Bensergao Centre"), "مركز بنسركاو");
+  assert.ok(brt.variants.some((v) => v.ar?.to === "الحاجب"));
+  for (const s of net.stops) if (s.n.ar) assert.doesNotMatch(s.n.ar, /[A-Za-z]/, s.n.d);
+});

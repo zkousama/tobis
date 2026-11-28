@@ -4,7 +4,7 @@ import { h, icon, lineBadge } from "../ui/dom.ts";
 import { canSpeak, say, setSpeaking, speaking } from "../speak.ts";
 import { RideTracker } from "../ride.ts";
 import { asked, flush, setSharing, shouldAsk } from "../triptimes.ts";
-import { bmap, net, nm, ride, setRide, state } from "../app/state.ts";
+import { bmap, net, nm, ride, setRide, state, vTo } from "../app/state.ts";
 import { back } from "../app/nav.ts";
 import { variantOf } from "./common.ts";
 import { heading } from "./trip.ts";
@@ -70,7 +70,7 @@ export function rideBody(index: number) {
       const next = j.legs[u.leg + 1] as RideLeg | undefined;
       if (next && u.remaining !== undefined && u.remaining < 40) {
         const nl = net.lines[next.line];
-        announce(`board:${u.leg}`, t("sayBoard", nl.brt ? t("brt") : `${t("lineWord")} ${nl.ref}`, variantOf(next).to));
+        announce(`board:${u.leg}`, t("sayBoard", nl.brt ? t("brt") : `${t("lineWord")} ${nl.ref}`, vTo(variantOf(next))));
       }
       main = h(
         "div",
@@ -90,7 +90,7 @@ export function rideBody(index: number) {
           ? h(
               "div",
               { class: "sign" },
-              h("div", { class: "sign-row" }, lineBadge(net.lines[next.line].ref, net.lines[next.line].colour, "lg"), h("span", { class: "sign-text" }, variantOf(next).to)),
+              h("div", { class: "sign-row" }, lineBadge(net.lines[next.line].ref, net.lines[next.line].colour, "lg"), h("span", { class: "sign-text" }, vTo(variantOf(next)))),
               u.remaining !== undefined && u.remaining < 40 ? h("div", { class: "sign-sub" }, t("boardHere")) : null,
             )
           : null,
@@ -110,7 +110,7 @@ export function rideBody(index: number) {
         h(
           "div",
           { class: "sign" },
-          h("div", { class: "sign-row" }, lineBadge(line.ref, line.colour, "lg"), h("span", { class: "sign-text" }, v.to)),
+          h("div", { class: "sign-row" }, lineBadge(line.ref, line.colour, "lg"), h("span", { class: "sign-text" }, vTo(v))),
           u.nextStop !== undefined ? h("div", { class: "sign-sub" }, `${t("nextIs")} · ${nm(net.stops[u.nextStop].n)}`) : null,
         ),
         h(

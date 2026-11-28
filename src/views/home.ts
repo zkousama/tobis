@@ -1,6 +1,6 @@
 import { t } from "../i18n.ts";
 import { h, icon, lineBadge } from "../ui/dom.ts";
-import { net, nm, offlineMB, render, state } from "../app/state.ts";
+import { net, nm, offlineMB, render, state, vEnds } from "../app/state.ts";
 import { canInstall, install } from "../app/install.ts";
 import { go } from "../app/nav.ts";
 import { locate } from "../app/location.ts";
@@ -98,7 +98,7 @@ export function homeBody() {
         { class: "list" },
         brtLine
           ? row(() => go({ name: "line", line: brt, variant: 0 }), lineBadge("BHNS", brtLine.colour), [
-              h("span", null, `${brtLine.variants[0].from} – ${brtLine.variants[0].to}`),
+              h("span", null, vEnds(brtLine.variants[0])),
               brtLine.headway ? h("small", { class: "muted" }, t("noteWait", brtLine.headway)) : null,
             ])
           : null,

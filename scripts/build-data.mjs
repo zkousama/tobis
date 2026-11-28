@@ -2,6 +2,7 @@
 // the compact network the app routes on.
 // Usage: node scripts/build-data.mjs agadir
 import { readFile, writeFile, mkdir, access, rm } from "node:fs/promises";
+import fs from "node:fs";
 import { RoadGraph } from "./roadgraph.mjs";
 import { deliberate, report as councilReport } from "./council.mjs";
 import { rideClock } from "../src/router.ts";
@@ -1126,6 +1127,20 @@ for (const s of stops) {
     for (const v of l.variants) Object.assign(v, { from: endName(fixName(v.from, known)), to: endName(fixName(v.to, known)) });
     l.name = l.name.split(" – ").map((x) => endName(x)).join(" – ");
   }
+  // Arabic script for the Darija screens, where a source gives it (scripts/arabic-names.ts); the
+  // others stay in Latin script.
+  const ar = fs.existsSync(`cities/${city}-names-ar.json`) ? JSON.parse(fs.readFileSync(`cities/${city}-names-ar.json`, "utf8")) : {};
+  const arOf = (name) => ar[name];
+  let given = 0;
+  for (const st of stops) if (!st.n.ar && ar[st.n.d]) { st.n.ar = ar[st.n.d]; given++; }
+  for (const l of lines) {
+    if (l.taxi) continue;
+    for (const v of l.variants) {
+      const from = arOf(v.from), to = arOf(v.to);
+      if (from || to) v.ar = { ...(from ? { from } : {}), ...(to ? { to } : {}) };
+    }
+  }
+  if (given) console.log(`${given} stop names in Arabic script`);
 }
 
 // Stops that no line uses can't be routed through; keep only used ones.

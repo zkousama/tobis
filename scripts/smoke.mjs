@@ -1019,7 +1019,7 @@ async function runProfile(P) {
     }
   });
 
-  await step("map: credit folds, stop labels stay on the map", async () => {
+  await step("map: the credit shows, then goes; stop labels stay on the map", async () => {
     await run(() => (localStorage.setItem("skipBrt", "1"), true));
     await open(SITE + "?map" + TRIP);
     await tripOptions();
@@ -1033,7 +1033,10 @@ async function runProfile(P) {
         .map(({ t, r }) => `${t} (${Math.round(r.left)}–${Math.round(r.right)} of ${Math.round(box.width)})`);
     });
     ok(!out.length, `stop label off the map: ${out.join(", ")}`);
-    await until("the credit folded", () => !document.querySelector(".maplibregl-ctrl-attrib.maplibregl-compact-show"), 9000);
+    await until("the credit gone, no (i) left", () => {
+      const c = document.querySelector(".maplibregl-ctrl-attrib");
+      return c && getComputedStyle(c).visibility === "hidden" && !document.querySelector(".maplibregl-ctrl-attrib-button:not([hidden])")?.getClientRects().length;
+    }, 9000);
     await clearPrefs();
   });
 

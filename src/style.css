@@ -2244,28 +2244,33 @@ dialog.report::backdrop {
   min-height: 32px;
   font-size: 0.8125rem;
 }
-/* The credit: closed, one white 44px circle with its (i); open, a 44px pill with the (i) at its end. */
+/* The credit: a slim pill at launch, with no (i) button; it fades away after 5 s or the first touch. */
 #app .maplibregl-ctrl-attrib.maplibregl-compact {
-  min-height: 44px;
-  padding: 0 44px 0 0;
-  border-radius: 22px;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 16px;
   display: flex;
   align-items: center;
+  transition: opacity 0.4s;
 }
-/* Open, it's a slim pill (it mustn't hide the map, the rider's dot included): its (i) is 32px there. */
-#app .maplibregl-ctrl-attrib.maplibregl-compact-show {
-  min-height: 32px;
-  padding: 0 46px 0 12px;
-  border-radius: 16px;
+#app .maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-button {
+  display: none;
 }
-#app .maplibregl-ctrl-attrib.maplibregl-compact-show .maplibregl-ctrl-attrib-button {
-  width: 32px;
-  height: 32px;
-  min-width: 32px;
-  min-height: 32px;
+#app .maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-inner {
+  display: block;
 }
-#app .maplibregl-ctrl-attrib.maplibregl-compact-show a {
+#app .maplibregl-ctrl-attrib.maplibregl-compact a {
   min-height: 24px;
+}
+#app .maplibregl-ctrl-attrib.credit-gone {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.4s, visibility 0s 0.4s;
+}
+@media (prefers-reduced-motion: reduce) {
+  #app .maplibregl-ctrl-attrib.maplibregl-compact, #app .maplibregl-ctrl-attrib.credit-gone {
+    transition: none;
+  }
 }
 /* Dark: the credit follows the theme instead of glaring white. */
 @media (prefers-color-scheme: dark) {
@@ -2289,12 +2294,6 @@ dialog.report::backdrop {
 }
 :root[data-theme="dark"] #app .maplibregl-ctrl-attrib-button {
   filter: invert(1);
-}
-#app .maplibregl-ctrl-attrib-button {
-  width: 44px;
-  height: 44px;
-  border-radius: 22px;
-  background-color: transparent;
 }
 .maplibregl-ctrl-attrib-inner {
   font-size: 0.8125rem;
