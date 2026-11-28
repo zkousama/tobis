@@ -170,7 +170,7 @@ small {
 }
 .fine {
   margin-top: 20px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--muted);
 }
 .label {
@@ -422,9 +422,9 @@ small {
 .field-clear {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
-  margin-inline-end: -6px;
+  width: 44px;
+  height: 44px;
+  margin-inline-end: -12px;
   border-radius: 50%;
   color: var(--muted);
   flex: none;
@@ -442,7 +442,7 @@ small {
   line-height: 1.15;
 }
 .field-label {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--muted);
 }
 .dot {
@@ -525,10 +525,14 @@ small {
   display: flex;
   flex-direction: column;
 }
+/* A long name wraps to a second line; only past two is it cut. */
 .row-main > span {
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
 }
 .row > .icon {
   color: var(--muted);
@@ -590,8 +594,8 @@ button:active,
 }
 .badge-sm {
   min-width: 26px;
-  height: 21px;
-  font-size: 0.75rem;
+  height: 22px;
+  font-size: 0.8125rem;
   border-radius: 5px;
   padding: 0 5px;
 }
@@ -709,12 +713,12 @@ button:active,
   margin-inline-start: 2px;
 }
 .ticket-fare {
-  font-size: 0.7812rem;
+  font-size: 0.8125rem;
   color: var(--ink-2);
 }
 /* The Trambus card: what it costs once, and "I have it". */
 .ticket-card {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--muted);
 }
 .journey-sub {
@@ -1451,8 +1455,10 @@ button:active,
   .btn-small {
     height: 44px;
   }
+  /* 44px to grab, the bar where it was: the extra height overlaps the panel's top padding. */
   .sheet-handle {
-    height: 36px;
+    height: 44px;
+    margin-bottom: -8px;
   }
   .sheet-handle::after {
     top: 12px;
@@ -1472,7 +1478,7 @@ button:active,
   gap: 6px;
   flex-wrap: wrap;
   margin: 2px 0 6px;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--muted);
 }
 .bar-legend .key {
@@ -1533,7 +1539,7 @@ button.option:hover {
   gap: 4px;
 }
 .opt-tag {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--accent);
   background: var(--accent-soft);
@@ -1552,7 +1558,7 @@ button.option:hover {
   color: var(--ink-2);
 }
 .ticket-range {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -1643,7 +1649,7 @@ button.option:hover {
   display: inline-flex;
 }
 .opt-trade {
-  font-size: 0.7812rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--ink-2);
 }
@@ -1664,6 +1670,10 @@ button.option:hover {
 .btn {
   min-height: 3rem;
   padding-block: 0.4rem;
+}
+/* The menu pill: a full 44px to tap, whatever its text size. */
+.map-btn {
+  min-height: 44px;
 }
 @media (max-width: 899px) {
   .topbar,
@@ -1833,15 +1843,17 @@ button.option:hover {
   width: 18px;
   height: 18px;
 }
-/* The map credit's (i) button: at least 24px to hit (WCAG 2.2 target size); MapLibre's is 24 on phones, smaller on desktop. */
+/* The map credit's (i) button: 44px to hit, the drawn circle stays small. */
 .maplibregl-ctrl-attrib-button {
-  min-width: 28px;
-  min-height: 28px;
+  min-width: 44px;
+  min-height: 44px;
+  background-size: 24px 24px;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-color: transparent;
 }
 /* Opened, the credit's links must not run under the (i) button. */
-#app .maplibregl-ctrl-bottom-right > .maplibregl-ctrl-attrib.maplibregl-compact-show {
-  padding-right: 36px;
-}
+
 /* Desktop too: the credit sits left of the locate button, which otherwise covers its (i). */
 @media (min-width: 900px) {
   [dir="ltr"] #app:has(.sheet[data-size]) .maplibregl-ctrl-bottom-right {
@@ -1898,11 +1910,13 @@ button.option:hover {
   font-weight: 500;
   opacity: 0.8;
 }
-/* "Autre arrêt" is a small link: give it a full 24px target (WCAG 2.2). */
+/* "Autre arrêt": a small link with a full 44px to tap; the extra height overlaps the gap around it. */
 .tl-other {
   display: inline-flex;
   align-items: center;
-  min-height: 28px;
+  min-height: 44px;
+  margin-block: -8px;
+  padding-inline-end: 12px;
 }
 .trip-start {
   display: grid;
@@ -1962,6 +1976,21 @@ button.option:hover {
   gap: 12px;
   min-width: 0;
 }
+/* Under the duration, the worst case; under the price, the Trambus card when it's due. */
+.option .ticket-time,
+.option .ticket-fare {
+  text-align: end;
+  flex: none;
+}
+.option .ticket-range,
+.option .fare-card {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--muted);
+}
 .option .opt-clock {
   font-size: 1rem;
   font-weight: 700;
@@ -2018,7 +2047,7 @@ button.option:hover {
   font-weight: 700;
 }
 .route-callout small {
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--ink-2);
 }
 .route-callout.on {
@@ -2195,4 +2224,78 @@ dialog.report::backdrop {
 }
 .report-elsewhere .icon {
   margin-top: 1px;
+}
+
+/* Headings focused by script (a sheet opening on its title) need no ring. */
+[tabindex="-1"]:focus {
+  outline: none;
+}
+
+/* A line's summary: its shape on one line, its price on the next. */
+.facts {
+  display: grid;
+  gap: 2px;
+}
+
+/* The map credit's links, when open: 44px to tap (OpenStreetMap's credit stays readable and reachable). */
+.maplibregl-ctrl-attrib a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  font-size: 0.8125rem;
+}
+/* The credit: closed, one white 44px circle with its (i); open, a 44px pill with the (i) at its end. */
+#app .maplibregl-ctrl-attrib.maplibregl-compact {
+  min-height: 44px;
+  padding: 0 44px 0 0;
+  border-radius: 22px;
+  display: flex;
+  align-items: center;
+}
+/* Open, it's a slim pill (it mustn't hide the map, the rider's dot included): its (i) is 32px there. */
+#app .maplibregl-ctrl-attrib.maplibregl-compact-show {
+  min-height: 32px;
+  padding: 0 46px 0 12px;
+  border-radius: 16px;
+}
+#app .maplibregl-ctrl-attrib.maplibregl-compact-show .maplibregl-ctrl-attrib-button {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
+}
+#app .maplibregl-ctrl-attrib.maplibregl-compact-show a {
+  min-height: 24px;
+}
+/* Dark: the credit follows the theme instead of glaring white. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) #app .maplibregl-ctrl-attrib {
+    background-color: var(--surface);
+    color: var(--ink-2);
+  }
+  :root:not([data-theme="light"]) #app .maplibregl-ctrl-attrib a {
+    color: var(--ink-2);
+  }
+  :root:not([data-theme="light"]) #app .maplibregl-ctrl-attrib-button {
+    filter: invert(1);
+  }
+}
+:root[data-theme="dark"] #app .maplibregl-ctrl-attrib {
+  background-color: var(--surface);
+  color: var(--ink-2);
+}
+:root[data-theme="dark"] #app .maplibregl-ctrl-attrib a {
+  color: var(--ink-2);
+}
+:root[data-theme="dark"] #app .maplibregl-ctrl-attrib-button {
+  filter: invert(1);
+}
+#app .maplibregl-ctrl-attrib-button {
+  width: 44px;
+  height: 44px;
+  border-radius: 22px;
+  background-color: transparent;
+}
+.maplibregl-ctrl-attrib-inner {
+  font-size: 0.8125rem;
 }

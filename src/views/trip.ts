@@ -119,7 +119,7 @@ export function tripBody(index: number) {
           "div",
           { class: "tl-main" },
           h("span", null, `${fmtStops(leg.alight - leg.board)} · ${fmtMinutes(leg.seconds)}`),
-          fare ? h("small", { class: "muted" }, `${t("fare")} ≈ ${fmtDH(fare.normal)}${line.taxi ? ` ${t("perSeat")}` : ""}${fare.card && fare.card !== fare.normal ? `, ${fmtDH(fare.card)} ${t("withCard")}` : ""}`) : null,
+          fare ? h("small", { class: "muted" }, `${t("fare")} ${line.taxi ? "≈ " : ""}${fmtDH(fare.normal)}${line.taxi ? ` ${t("perSeat")}` : ""}${fare.card && fare.card !== fare.normal ? `, ${fmtDH(fare.card)} ${t("withCard")}` : ""}`) : null,
           fare?.firstCard && !hasCard(line.ref) ? cardNote(line.ref, fare.firstCard, fare.normal, render) : null,
           toggle,
           list,
@@ -151,8 +151,8 @@ export function tripBody(index: number) {
       "div",
       { class: "trip-summary" },
       // The same times as the trip's card: leave – arrive, the walk timed to the first bus where its line has times.
-      h("span", { class: "journey-time" }, `≈ ${fmtMinutes(tripSpan(j).minutes * 60)}`),
-      h("span", { class: "muted" }, `${tripSpan(j).text} · ${fmtDistance(j.walkMetres)} ${t("walkMin")}${fare ? ` · ≈ ${fmtDH(fare)}` : ""}`),
+      h("span", { class: "journey-time" }, fmtMinutes(tripSpan(j).minutes * 60)),
+      h("span", { class: "muted" }, `${tripSpan(j).text} · ${fmtDistance(j.walkMetres)} ${t("walkMin")}${fare ? ` · ${fmtDH(fare)}` : ""}`),
     ),
     // Start sits under the summary, as in a maps app: seen at once, and never floating over the steps.
     h(

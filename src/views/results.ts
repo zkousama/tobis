@@ -191,23 +191,23 @@ export function optionRow(o: Option, first: boolean, tags: string[], _longest: n
     : o.cost.high === 0
       ? t("free")
       : o.cost.low === o.cost.high
-        ? `≈ ${fmtDH(o.cost.low)}${o.perCar ? ` ${t("perCar")}` : ""}`
-        : `≈ ⁦${o.cost.low}–${o.cost.high} DH⁩`;
+        ? // A bus or Trambus fare is published: no "about". A taxi's is an estimate.
+          `${o.kind === "transit" || o.kind === "walk" ? "" : "≈ "}${fmtDH(o.cost.low)}${o.perCar ? ` ${t("perCar")}` : ""}`
+        : `≈ ⁦${o.cost.low}–${o.cost.high} DH⁩`;
   const hi = Math.max(1, Math.round(o.range[1] / 60));
   const body = [
     tags.length ? h("div", { class: "opt-tags" }, tags.map((x) => h("span", { class: `opt-tag${x === t("nightUnsure") ? " opt-tag-warn" : ""}` }, x))) : null,
-    h("div", { class: "opt-row" }, h("span", { class: "opt-clock" }, when.times), h("span", { class: "ticket-time" }, String(when.minutes), h("small", null, t("min")))),
-    h("div", { class: "opt-row" }, head, h("span", { class: "ticket-fare" }, price)),
+    // Times on the left; on the right the duration, and under it how long it can take at worst.
+    h(
+      "div",
+      { class: "opt-row" },
+      h("span", { class: "opt-clock" }, when.times),
+      h("span", { class: "ticket-time" }, String(when.minutes), h("small", null, t("min")), hi > when.minutes + 1 ? h("span", { class: "ticket-range", title: t("rangeTitle") }, t("upTo", `\u2066${hi}\u2069 ${t("min")}`)) : null),
+    ),
+    // The lines on the left; the price on the right, and under it the Trambus card when it's due.
+    h("div", { class: "opt-row" }, head, h("span", { class: "ticket-fare" }, price, cardDue(j) ? h("span", { class: "fare-card" }, t("cardPlus", fmtDH(cardDue(j)!))) : null)),
     when.catchLine ? h("p", { class: "opt-catch" }, when.catchLine) : null,
-    when.walkLine || hi > when.minutes + 1 || cardDue(j)
-      ? h(
-          "p",
-          { class: "opt-meta" },
-          when.walkLine ? h("span", null, icon.walk(), when.walkLine) : null,
-          hi > when.minutes + 1 ? h("span", { title: t("rangeTitle") }, t("upTo", `\u2066${hi}\u2069 ${t("min")}`)) : null,
-          cardDue(j) ? h("span", null, t("cardPlus", fmtDH(cardDue(j)!))) : null,
-        )
-      : null,
+    when.walkLine ? h("p", { class: "opt-meta" }, h("span", null, icon.walk(), when.walkLine)) : null,
     trade ? h("p", { class: "opt-trade" }, trade) : null,
   ];
   if (o.journey === undefined) return h("div", { class: `option${first ? " best" : ""}` }, body);

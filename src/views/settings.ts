@@ -41,7 +41,7 @@ export function trambusSettings(): Node[] {
         },
       ),
     ),
-    f?.firstCard ? h("p", { class: "fine" }, t("cardFirst", fmtDH(f.firstCard), fmtDH(f.normal))) : null,
+    f?.firstCard ? h("p", { class: "fine" }, t("cardFirst", fmtDH(f.firstCard + f.normal), fmtDH(f.normal))) : null,
   ].filter(Boolean) as Node[];
 }
 

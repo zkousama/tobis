@@ -84,7 +84,7 @@ export function cardNote(ref: string, first: number, ride: number, onChange: () 
   return h(
     "div",
     { class: "card-note" },
-    h("p", null, t("cardFirst", fmtDH(first), fmtDH(ride))),
+    h("p", null, t("cardFirst", fmtDH(first + ride), fmtDH(ride))),
     h(
       "button",
       {
@@ -113,7 +113,10 @@ export function previewTrip(i: number) {
     if (!x.rides) return;
     const d = departFor(net, x, startTime());
     const minutes = Math.max(1, Math.round((d.arrive.getTime() - d.leave.getTime()) / 60000));
-    const lines = x.legs.filter((l): l is RideLeg => l.kind === "ride").map((l) => (net.lines[l.line].brt ? t("brt") : net.lines[l.line].ref)).join(" › ");
+    // "Ligne 3", "Lignes 3 › 5", "Trambus › 8B": a bare number on a map says nothing.
+    const rides = x.legs.filter((l): l is RideLeg => l.kind === "ride").map((l) => net.lines[l.line]);
+    const named = rides.map((l) => (l.brt ? t("brt") : l.ref)).join(" › ");
+    const lines = rides.some((l) => l.brt) ? named : `${rides.length > 1 ? t("lines") : t("lineWord")} ${named}`;
     bmap?.callout(x, `${minutes} ${t("min")}`, lines, k === i, () => chooseTrip(k));
   });
   markChosen(i);
@@ -127,9 +130,14 @@ function markChosen(k: number) {
   document.querySelectorAll<HTMLElement>(".option[data-j]").forEach((el) => el.classList.toggle("chosen", el.dataset.j === String(k)));
 }
 
-export function stopLine(stop: number) {
+/**
+ * Where a stop is: its neighbourhood, and with `landmark` the nearest place to look for (where the
+ * rider has to find the stop itself: its own screen, where to board or get off). In a list of
+ * stops the landmark is left out: it's nearly always a pharmacy, and it repeats on every row.
+ */
+export function stopLine(stop: number, landmark = true) {
   const s = net.stops[stop];
-  const near = s.near !== undefined ? net.places[s.near] : undefined;
+  const near = landmark && s.near !== undefined ? net.places[s.near] : undefined;
   const area = s.area !== undefined ? net.places[s.area] : undefined;
   const bits = [near ? `${t("near")} ${nm(near.n)}` : null, area ? nm(area.n) : null].filter(Boolean);
   return bits.length ? h("small", { class: "muted" }, bits.join(" · ")) : null;

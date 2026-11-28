@@ -279,6 +279,7 @@ Announced change (ALSA Facebook, 2026-10-12) and no feed changed this after it.
 Announced change (Amalway Facebook, 2026-05-06) and no feed changed this after it.
 
 - for: Amalway Facebook (operator-announcement, 2026-05-06) <https://www.facebook.com/61563512425769/posts/122191987238450414>
+- against: rider (rider, 2026-11-28): a rider's own use; the hour and a half isn't sure → `"Trambus: 10 DH the first time (the card and a trip), then topped up at the station machines, as many trips as you like; a ticket may be reused within about an hour, perhaps an hour and a half"`
 
 ## network:bustickets: apply → `"new buses: the Ikhlass card isn't valid; buy the ticket from the driver"`
 

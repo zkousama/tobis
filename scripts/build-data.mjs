@@ -5,6 +5,7 @@ import { readFile, writeFile, mkdir, access, rm } from "node:fs/promises";
 import { RoadGraph } from "./roadgraph.mjs";
 import { deliberate, report as councilReport } from "./council.mjs";
 import { rideClock } from "../src/router.ts";
+import { endName, fixName, nameKey } from "./names.mjs";
 
 const city = process.argv[2] ?? "agadir";
 const cfg = JSON.parse(await readFile(`cities/${city}.json`, "utf8"));
@@ -1109,6 +1110,22 @@ for (const s of stops) {
   }
   if (near) s.near = places.indexOf(near);
   if (area) s.area = places.indexOf(area);
+}
+
+// Names as riders read them (scripts/names.mjs): one spelling per place, accents, no ALSA markers.
+// The operator's own spelling stays searchable (`alt`).
+{
+  const known = new Set(stops.map((st) => nameKey(st.n.d ?? "")));
+  for (const st of stops) {
+    const fixed = fixName(st.n.d, known);
+    if (fixed && fixed !== st.n.d) st.n = { ...st.n, d: fixed, alt: st.n.d };
+  }
+  for (const l of lines) {
+    if (l.taxi) continue;
+    l.name = fixName(l.name, known);
+    for (const v of l.variants) Object.assign(v, { from: endName(fixName(v.from, known)), to: endName(fixName(v.to, known)) });
+    l.name = l.name.split(" – ").map((x) => endName(x)).join(" – ");
+  }
 }
 
 // Stops that no line uses can't be routed through; keep only used ones.

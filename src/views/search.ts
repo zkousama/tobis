@@ -209,7 +209,23 @@ export function updateSearch(field: "from" | "to", q: string) {
   cantFind.classList.toggle("tip-strong", !hits.length);
 }
 
-export const KIND_ICON: Record<string, () => HTMLElement> = { street: icon.road };
+// What kind of place each result is, at a glance: a district isn't a shop.
+export const KIND_ICON: Record<string, () => HTMLElement> = {
+  street: icon.road,
+  town: icon.kTown,
+  area: icon.kArea,
+  school: icon.kSchool,
+  health: icon.kHealth,
+  food: icon.kFood,
+  hotel: icon.kHotel,
+  bank: icon.kBank,
+  gov: icon.kTown,
+  worship: icon.kWorship,
+  airport: icon.kAirport,
+  station: icon.stop,
+  leisure: icon.kLeisure,
+  poi: icon.kPoi,
+};
 export function hitRow(hit: Hit, field: "from" | "to", near: LngLat) {
   if (hit.kind === "line") {
     const l = net.lines[hit.index];

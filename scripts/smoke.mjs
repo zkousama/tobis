@@ -369,7 +369,7 @@ async function runProfile(P) {
     const n = await tripOptions();
     ok(n >= 2, `only ${n} option(s)`);
     ok(/Recommandé/.test(await text(".option:first-child .opt-tags")), "first option isn't 'Recommandé'");
-    ok(/carte/.test(await text(".option .opt-meta")), "no card cost on the Trambus option");
+    ok(/carte/.test(await text(".option .fare-card")), "no card cost under the Trambus option's price");
     // Line badges stay compact pills (a broken shared style once made them tall blobs).
     const tall = await run(() => Math.max(...[...document.querySelectorAll(".option .badge")].map((b) => b.getBoundingClientRect().height)));
     ok(tall <= 40, `a line badge is ${Math.round(tall)}px tall`);

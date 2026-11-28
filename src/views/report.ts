@@ -36,7 +36,7 @@ export function openReport(about: { l: string } | { s: string }, what: string) {
     h(
       "div",
       { class: "report-head" },
-      h("div", { class: "report-title" }, h("h2", { id: "report-title" }, t("reportError")), h("p", { class: "muted" }, what)),
+      h("div", { class: "report-title" }, h("h2", { id: "report-title", tabindex: "-1" }, t("reportError")), h("p", { class: "muted" }, what)),
       h("button", { class: "icon-btn", type: "button", "aria-label": t("close"), onclick: () => dialog.close() }, icon.close()),
     ),
     h(
@@ -65,5 +65,7 @@ export function openReport(about: { l: string } | { s: string }, what: string) {
   });
   document.body.append(dialog);
   dialog.showModal();
+  // Open on the title, not with a focus ring on the close button: the first thing read is what this is.
+  (dialog.querySelector("#report-title") as HTMLElement | null)?.focus();
   overlayOpened(() => dialog.close());
 }

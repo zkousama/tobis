@@ -18,6 +18,18 @@ import checkSvg from "../../node_modules/@tabler/icons/icons/outline/check.svg?r
 import globeSvg from "../../node_modules/@tabler/icons/icons/outline/world.svg?raw";
 import infoSvg from "../../node_modules/@tabler/icons/icons/outline/info-circle.svg?raw";
 import flagSvg from "../../node_modules/@tabler/icons/icons/outline/flag.svg?raw";
+// Kinds of place, for search results.
+import kTownSvg from "../../node_modules/@tabler/icons/icons/outline/building-community.svg?raw";
+import kAreaSvg from "../../node_modules/@tabler/icons/icons/outline/home.svg?raw";
+import kSchoolSvg from "../../node_modules/@tabler/icons/icons/outline/school.svg?raw";
+import kHealthSvg from "../../node_modules/@tabler/icons/icons/outline/first-aid-kit.svg?raw";
+import kFoodSvg from "../../node_modules/@tabler/icons/icons/outline/tools-kitchen-2.svg?raw";
+import kHotelSvg from "../../node_modules/@tabler/icons/icons/outline/bed.svg?raw";
+import kBankSvg from "../../node_modules/@tabler/icons/icons/outline/building-bank.svg?raw";
+import kWorshipSvg from "../../node_modules/@tabler/icons/icons/outline/building-mosque.svg?raw";
+import kAirportSvg from "../../node_modules/@tabler/icons/icons/outline/plane.svg?raw";
+import kLeisureSvg from "../../node_modules/@tabler/icons/icons/outline/trees.svg?raw";
+import kPoiSvg from "../../node_modules/@tabler/icons/icons/outline/map-pin.svg?raw";
 import volumeSvg from "../../node_modules/@tabler/icons/icons/outline/volume.svg?raw";
 import volumeOffSvg from "../../node_modules/@tabler/icons/icons/outline/volume-off.svg?raw";
 import carSvg from "../../node_modules/@tabler/icons/icons/outline/car.svg?raw";
@@ -112,6 +124,18 @@ export const icon = {
   info: tabler(infoSvg),
   flag: tabler(flagSvg),
   volume: tabler(volumeSvg),
+  kTown: tabler(kTownSvg),
+  kArea: tabler(kAreaSvg),
+  kSchool: tabler(kSchoolSvg),
+  kHealth: tabler(kHealthSvg),
+  kFood: tabler(kFoodSvg),
+  kHotel: tabler(kHotelSvg),
+  kBank: tabler(kBankSvg),
+  kWorship: tabler(kWorshipSvg),
+  kAirport: tabler(kAirportSvg),
+  kLeisure: tabler(kLeisureSvg),
+  kPoi: tabler(kPoiSvg),
+
   volumeOff: tabler(volumeOffSvg),
   car: tabler(carSvg),
   bell: tabler(bellSvg),

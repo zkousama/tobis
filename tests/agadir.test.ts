@@ -248,7 +248,7 @@ test("routes ALSA announced but its site doesn't show are drawn, and say so", { 
   const names = (ref: string) => new Set(line(ref)!.variants.flatMap((v) => v.stops.map((i) => net.stops[i].n.d)));
   // New lines: 8B ends at the Trambus's Port station (the transfer), 342 at Amskroud and Tikiouine.
   assert.ok(names("8B").has("Port") && names("8B").has("Taddart 1"));
-  assert.ok(names("342").has("Cité des Métiers") && names("342").has("Terminus Amskroud poste"));
+  assert.ok(names("342").has("Cité des Métiers") && names("342").has("Terminus Amskroud Poste"));
   // Extensions to the CHU, and line 31's new way through Anza (its old loop by the coast is gone).
   for (const ref of ["1", "6"]) assert.ok(line(ref)!.variants.every((v) => v.stops.some((i) => net.stops[i].n.d === "Terminus CHU")), `line ${ref}`);
   assert.ok(names("31").has("Souk Anza") && !names("31").has("Les Huileries Souss"));
@@ -311,7 +311,7 @@ test("lines with announced hours: 34 runs 6:30 to 20:30, and from 21:00 lines wi
   assert.equal(isNight(at(21, 30)), false); // the "it's late" note still waits for 22:00
   // From Douar Tinfoul (only line 34 stops there) to Tikiouine: in the day line 34, at 21:00 not.
   const amskroud = net.stops.find((s) => s.n.d === "Douar Tinfoul")!.ll;
-  const tikiouine = net.stops.find((s) => s.n.d === "Rn1 Souk Tikiouine")!.ll;
+  const tikiouine = net.stops.find((s) => s.n.d === "RN1 Souk Tikiouine")!.ll;
   const day = router.plan(amskroud, tikiouine, { at: at(10) });
   assert.ok(day.some((j) => refs(j).includes("34")), "line 34 runs in the day");
   const late = router.plan(amskroud, tikiouine, { at: at(21) });

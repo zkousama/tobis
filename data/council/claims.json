@@ -811,6 +811,16 @@
         "url": "https://www.facebook.com/61563512425769/posts/122159684246450414",
         "posted": "2025-07-14T15:30:49.000Z"
       }
+    },
+    {
+      "fact": "network:trambustickets",
+      "value": "Trambus: 10 DH the first time (the card and a trip), then topped up at the station machines, as many trips as you like; a ticket may be reused within about an hour, perhaps an hour and a half",
+      "note": "a rider's own use; the hour and a half isn't sure",
+      "source": {
+        "type": "rider",
+        "name": "rider",
+        "date": "2026-11-28"
+      }
     }
   ],
   "ignored": [

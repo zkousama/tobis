@@ -379,7 +379,7 @@ export class BusMap {
     // Keep clear of everything else on the map: stop labels, the start and end pins, the panel, the
     // buttons and the credit. A callout half hidden is one a finger can't tap.
     const obstacles = [
-      ...this.map.getContainer().querySelectorAll(".stop-badge span, .pin, .maplibregl-ctrl"),
+      ...this.map.getContainer().querySelectorAll(".stop-badge span, .pin, .maplibregl-ctrl, .me-dot"),
       ...document.querySelectorAll("#app > .sheet, #app > .topbar, #app > .fab"),
     ];
     const placed: DOMRect[] = obstacles.map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.height);
@@ -570,7 +570,9 @@ export class BusMap {
     const sheetH = sheet && !wide ? Math.min(sheet.getBoundingClientRect().height, innerHeight * 0.6) : 0;
     return {
       top: (top && !wide ? top.getBoundingClientRect().bottom : 0) + 60,
-      bottom: sheetH + 40,
+      // Above the panel and the buttons on the map's bottom edge (locate, credit), so a trip's ends
+      // never land under them.
+      bottom: sheetH + (wide ? 40 : 84),
       left: wide ? 470 : 50,
       right: wide ? 150 : 70,
     };

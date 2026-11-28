@@ -28,7 +28,7 @@ export function linesBody() {
             "button",
             { class: "row", onclick: () => go({ name: "line", line: li, variant: 0 }) },
             lineBadge(l.ref, l.colour),
-            h("span", { class: "row-main" }, h("span", null, `${v.from} – ${v.to}`), !routable ? h("small", { class: "muted" }, t("pathOnly")) : fare ? h("small", { class: "muted" }, fare) : null),
+            h("span", { class: "row-main" }, h("span", null, `${v.from} – ${v.to}`), !routable ? h("small", { class: "muted" }, t("pathOnly")) : h("small", { class: "muted" }, fare ?? t("fareUnknown"))),
             icon.chevron(),
           ),
         );
@@ -65,7 +65,10 @@ export function lineBody(li: number, vi: number) {
           ),
         )
       : null;
-  const facts = [fmtStops(v.stops.length), fmtDistance(v.length), l.headway ? t("noteWait", l.headway) : null, l.fare?.kind === "flat" ? fmtDH(l.fare.normal) : null, l.fare?.kind === "flat" && l.fare.firstCard ? t("cardLine", fmtDH(l.fare.firstCard)) : null].filter(Boolean).join(" · ");
+  // Two short lines: the line itself, then what it costs.
+  const shape = [fmtStops(v.stops.length), fmtDistance(v.length), l.headway ? t("noteWait", l.headway) : null].filter(Boolean).join(" · ");
+  const cost = [l.fare?.kind === "flat" ? fmtDH(l.fare.normal) : null, l.fare?.kind === "flat" && l.fare.firstCard ? t("cardLine", fmtDH(l.fare.firstCard + l.fare.normal)) : null].filter(Boolean).join(" · ");
+  const facts = h("span", { class: "facts" }, h("span", null, shape), cost ? h("span", null, cost) : null);
   return h(
     "div",
     { class: "line" },
@@ -78,7 +81,7 @@ export function lineBody(li: number, vi: number) {
       : h(
           "ol",
           { class: "line-stops" },
-          v.stops.map((s) => h("li", null, h("button", { class: "row", onclick: () => go({ name: "stop", stop: s }) }, h("span", { class: "row-main" }, h("span", null, nm(net.stops[s].n)), stopLine(s))))),
+          v.stops.map((s) => h("li", null, h("button", { class: "row", onclick: () => go({ name: "stop", stop: s }) }, h("span", { class: "row-main" }, h("span", null, nm(net.stops[s].n)), stopLine(s, false))))),
         ),
     provenanceLine(l),
   );
@@ -87,7 +90,8 @@ export function lineBody(li: number, vi: number) {
 export function stopBody(si: number) {
   const s = net.stops[si];
   const serving: { li: number; vi: number }[] = [];
-  net.lines.forEach((l, li) => l.variants.forEach((v, vi) => v.stops.includes(si) && serving.push({ li, vi })));
+  // Only directions you can board here: one that ends at this stop goes nowhere from it.
+  net.lines.forEach((l, li) => l.variants.forEach((v, vi) => { const at = v.stops.indexOf(si); if (at >= 0 && at < v.stops.length - 1) serving.push({ li, vi }); }));
   return h(
     "div",
     { class: "stop" },

@@ -1,5 +1,5 @@
 import type { RideLeg } from "../router.ts";
-import { fmtDistance, t } from "../i18n.ts";
+import { fmtDistance, fmtMinutes, t } from "../i18n.ts";
 import { h, icon, lineBadge } from "../ui/dom.ts";
 import { canSpeak, say, setSpeaking, speaking } from "../speak.ts";
 import { RideTracker } from "../ride.ts";
@@ -7,6 +7,7 @@ import { asked, flush, setSharing, shouldAsk } from "../triptimes.ts";
 import { bmap, net, nm, ride, setRide, state } from "../app/state.ts";
 import { back } from "../app/nav.ts";
 import { variantOf } from "./common.ts";
+import { heading } from "./trip.ts";
 
 export function rideBody(index: number) {
   const j = state.journeys[index];
@@ -76,9 +77,22 @@ export function rideBody(index: number) {
         null,
         h("p", { class: "label" }, next ? t("walkTo") : t("walkToDest")),
         h("p", { class: "ride-big" }, next ? nm(net.stops[variantOf(next).stops[next.board]].n) : nm(state.to?.label)),
-        h("p", { class: "muted" }, u.remaining !== undefined ? fmtDistance(u.remaining) : t("locating")),
-        next && u.remaining !== undefined && u.remaining < 40
-          ? h("div", { class: "sign" }, h("div", { class: "sign-row" }, lineBadge(net.lines[next.line].ref, net.lines[next.line].colour, "lg"), h("span", { class: "sign-text" }, variantOf(next).to)), h("div", { class: "sign-sub" }, t("boardHere")))
+        // How far, how long on foot, and which way to start: "330 m · 4 min · vers le sud-est".
+        h(
+          "p",
+          { class: "muted" },
+          u.remaining !== undefined && u.me
+            ? [fmtDistance(u.remaining), fmtMinutes(u.remaining / 1.25), u.remaining > 40 ? heading(u.me, leg.to) : null].filter(Boolean).join(" · ")
+            : t("locating"),
+        ),
+        // The bus to catch there, from the start of the walk: "Montez ici" once at the stop.
+        next
+          ? h(
+              "div",
+              { class: "sign" },
+              h("div", { class: "sign-row" }, lineBadge(net.lines[next.line].ref, net.lines[next.line].colour, "lg"), h("span", { class: "sign-text" }, variantOf(next).to)),
+              u.remaining !== undefined && u.remaining < 40 ? h("div", { class: "sign-sub" }, t("boardHere")) : null,
+            )
           : null,
       );
     } else {

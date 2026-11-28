@@ -76,4 +76,5 @@ export function tripFare(net: Network, j: Journey): number | undefined {
 }
 
 // Wrapped in a left-to-right isolate so "≈ 5 DH" keeps its order inside Arabic text.
-export const fmtDH = (n: number) => `\u2066${n % 1 ? n.toFixed(2).replace(/0$/, "") : n} DH\u2069`;
+// A no-break space: "5 DH" never splits across two lines.
+export const fmtDH = (n: number) => `\u2066${n % 1 ? n.toFixed(2).replace(/0$/, "") : n}\u00a0DH\u2069`;
