@@ -8,6 +8,8 @@
 //   APIFY_TOKEN=... node scripts/fetch-tiktok.mjs --own-voice <minutes>
 //     speech-to-text for the videos that use his own sound (the others play someone's music),
 //     longest-watched first, until <minutes> of video: run the full read first
+//   APIFY_TOKEN=... node scripts/fetch-tiktok.mjs --from-run <run id>
+//     reads an earlier run's results again (free: nothing is scraped or transcribed)
 //
 // The videos stay his: nothing from them is published or copied into the app. Only the videos' own
 // data is kept (no comments, no other accounts). Subtitle links expire, so their text is read now.
@@ -50,10 +52,25 @@ export function subtitleRefs(item) {
   walk(item);
   return refs;
 }
-/** Transcript text the scraper may return inline rather than as a link. */
+/** Transcript text the scraper may return inline rather than as a link, at any depth. */
 export function inlineTranscript(item) {
-  for (const [k, v] of Object.entries(item ?? {})) if (/transcri/i.test(k) && typeof v === "string" && v.trim()) return v.trim();
-  return undefined;
+  let found;
+  const walk = (o, key = "") => {
+    if (found || o == null) return;
+    if (typeof o === "string") {
+      if (/transcri/i.test(key) && o.trim() && !/^https?:\/\//.test(o.trim())) found = o.trim();
+      return;
+    }
+    if (Array.isArray(o)) {
+      // A transcript given as segments: [{text, start}, ...]
+      if (/transcri/i.test(key) && o.length && o.every((x) => typeof x?.text === "string")) found = o.map((x) => x.text.trim()).filter(Boolean).join("\n");
+      else o.forEach((x) => walk(x, key));
+      return;
+    }
+    if (typeof o === "object") for (const [k, v] of Object.entries(o)) walk(v, /transcri/i.test(k) ? k : key || "");
+  };
+  walk(item);
+  return found;
 }
 
 /** The video's sound is the account's own recording, not a song or someone else's sound. */
@@ -96,6 +113,8 @@ export function keep(item) {
 if (import.meta.url === `file://${process.argv[1]}`) {
   const token = process.env.APIFY_TOKEN;
   if (!token) throw new Error("set APIFY_TOKEN (Apify console → Settings → API & Integrations)");
+  const fromRun = process.argv[2] === "--from-run" ? process.argv[3] : undefined;
+  if (process.argv[2] === "--from-run" && !/^\w+$/.test(fromRun ?? "")) throw new Error("give the run id Apify printed");
   const own = process.argv[2] === "--own-voice";
   const transcribe = process.argv[2] === "--transcribe" || own;
   let urls = process.argv[2] === "--transcribe" ? process.argv.slice(3) : [];
@@ -117,9 +136,14 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const [actor, input] = transcribe
     ? ["clockworks~tiktok-scraper", { postURLs: urls, resultsPerPage: urls.length, downloadSubtitlesOptions: "TRANSCRIBE_ALL_VIDEOS", shouldDownloadVideos: false }]
     : ["clockworks~tiktok-profile-scraper", { profiles: [ACCOUNT], resultsPerPage: count, profileSorting: "latest", downloadSubtitlesOptions: "DOWNLOAD_SUBTITLES", shouldDownloadVideos: false }];
-  const started = await api(`/acts/${actor}/runs`, { method: "POST", body: JSON.stringify(input) });
-  if (!started.ok) throw new Error(`Apify answered ${started.status}: ${(await started.text()).slice(0, 300)}`);
-  let run = (await started.json()).data;
+  let run;
+  if (fromRun) run = (await (await api(`/actor-runs/${fromRun}`)).json()).data;
+  else {
+    const started = await api(`/acts/${actor}/runs`, { method: "POST", body: JSON.stringify(input) });
+    if (!started.ok) throw new Error(`Apify answered ${started.status}: ${(await started.text()).slice(0, 300)}`);
+    run = (await started.json()).data;
+  }
+  if (!run) throw new Error(`no run ${fromRun} on this Apify account`);
   const until = Date.now() + 30 * 60_000;
   while (["READY", "RUNNING"].includes(run.status)) {
     if (Date.now() > until) throw new Error(`the scrape (${run.id}) is still running after 30 minutes`);
@@ -128,6 +152,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   }
   if (run.status !== "SUCCEEDED") throw new Error(`the scrape (${run.id}) ended ${run.status}`);
   const items = await (await api(`/datasets/${run.defaultDatasetId}/items?clean=true`)).json();
+  // The scraper's own answer, minus comments and other accounts, to see where it puts things.
+  await mkdir(DIR, { recursive: true });
+  await writeFile(`${DIR}/tiktok-run-${run.id}.json`, JSON.stringify(items.map(({ comments: _comments, authorMeta, ...rest }) => ({ ...rest, author: authorMeta?.name })), null, 2) + "\n");
 
   const videos = [];
   for (const item of items) {

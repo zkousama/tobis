@@ -94,3 +94,12 @@ test("TikTok: only videos in his own voice are sent for speech-to-text, within t
   assert.deepEqual(pick.videos.map((x: { id: string }) => x.id), ["b", "e"]);
   assert.equal(pick.minutes, 9);
 });
+
+test("TikTok transcripts are found wherever the scraper puts them", async () => {
+  // @ts-expect-error: a plain .mjs script
+  const { inlineTranscript } = await import("../scripts/fetch-tiktok.mjs");
+  assert.equal(inlineTranscript({ transcript: "محطة النجاح" }), "محطة النجاح");
+  assert.equal(inlineTranscript({ videoMeta: { transcription: { text: "x", url: "https://a" } } }), "x");
+  assert.equal(inlineTranscript({ transcription: [{ text: "محطة " }, { text: "الوفاء" }] }), "محطة\nالوفاء");
+  assert.equal(inlineTranscript({ transcriptUrl: "https://a/b.vtt" }), undefined);
+});
