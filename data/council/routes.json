@@ -370,6 +370,7 @@
     },
     {
       "ref": "1",
+      "name": "Mouquaouama Sud Inbiaat – CHU Mohammed VI",
       "source": {
         "type": "operator-announcement",
         "name": "ALSA Facebook",
@@ -377,20 +378,53 @@
         "url": "https://www.facebook.com/100064858474347/posts/1430155832489686",
         "posted": "2026-06-17T11:00:17.000Z"
       },
-      "note": "the map in the post; the stops are line 3's on the same streets",
+      "also": [
+        {
+          "type": "rider",
+          "name": "TikTok @salah.barni7 (whole route, CHU → Moukaouama)",
+          "date": "2026-11-19",
+          "url": "https://www.tiktok.com/@salah.barni7/video/7710032840380927239"
+        },
+        {
+          "type": "rider",
+          "name": "TikTok @salah.barni7 (whole route, Moukaouama → CHU)",
+          "date": "2026-12-01",
+          "url": "https://www.tiktok.com/@salah.barni7/video/7714424546572504328"
+        }
+      ],
+      "note": "the map in ALSA's post, with the stops a rider names aloud filming the whole route both ways (TikTok, 19 Nov and 1 Dec 2026): up the RN1 past Taddart Istat and Les Amicales Afriquia, then line 3's streets through Lagouira, ERAC and Imam Boukhari, Dakhla and Mansour Eddahbi; a stop is placed only where both videos and an existing ALSA stop on that street agree, and Google Maps' stop list (ALSA's names) confirms École Abadila, Résidence des Étudiants and Quartier Iligh, which no open map has yet; he never names the Les Amicales mosque stop, so line 1 no longer goes by it",
       "changes": [
         {
           "after": "71417",
           "to": "CHU Mohammed VI",
           "add": [
             {
-              "id": "70663",
-              "stop": "Les Amicales"
+              "id": "70926",
+              "stop": "Taddart Istat"
+            },
+            {
+              "id": "70668",
+              "stop": "Les Amicales Rn1-Afriquia"
+            },
+            {
+              "name": {
+                "fr": "École Abadila",
+                "ar": "مدرسة عبادلة",
+                "en": "École Abadila"
+              }
             },
             {
               "id": "70643",
               "stop": "Lagouira Najah",
               "as": "Najah"
+            },
+            {
+              "id": "70641",
+              "stop": "Lagouira Farha"
+            },
+            {
+              "id": "70637",
+              "stop": "Lagouira"
             },
             {
               "name": {
@@ -400,14 +434,45 @@
               }
             },
             {
+              "id": "70438",
+              "stop": "Erac 20 Aout"
+            },
+            {
+              "id": "70550",
+              "stop": "Iman Boukhari-Tafoukt"
+            },
+            {
+              "id": "70548",
+              "stop": "Iman Boukhari-Erac"
+            },
+            {
               "id": "70696",
               "stop": "L'Wafa-L'Qods",
               "as": "Hay Al Wafa"
             },
             {
+              "id": "70835",
+              "stop": "Rjaflah-Ghandi El Feddia"
+            },
+            {
               "id": "70307",
               "stop": "Dakhla L'Fath",
               "as": "Dakhla"
+            },
+            {
+              "id": "70309",
+              "stop": "Dakhla Mosquee Abou Baker"
+            },
+            {
+              "id": "70712",
+              "stop": "Mansour Eddahbi Nakhli"
+            },
+            {
+              "name": {
+                "fr": "Résidence des Étudiants",
+                "ar": "الإقامة الجامعية",
+                "en": "Résidence des Étudiants"
+              }
             },
             {
               "id": "700266",
@@ -426,14 +491,45 @@
               "as": "CHU Mohammed VI"
             },
             {
+              "name": {
+                "fr": "Résidence des Étudiants",
+                "ar": "الإقامة الجامعية",
+                "en": "Résidence des Étudiants"
+              }
+            },
+            {
+              "id": "70713",
+              "stop": "Mansour Eddahbi Nakhli"
+            },
+            {
+              "id": "70310",
+              "stop": "Dakhla Mosquee Abou Baker"
+            },
+            {
               "id": "70308",
               "stop": "Dakhla L'Fath",
               "as": "Dakhla"
             },
             {
+              "id": "70836",
+              "stop": "Rjaflah-Ghandi El Feddia"
+            },
+            {
               "id": "70697",
               "stop": "L'Wafa-L'Qods",
               "as": "Hay Al Wafa"
+            },
+            {
+              "id": "70549",
+              "stop": "Iman Boukhari-Erac"
+            },
+            {
+              "id": "71156",
+              "stop": "Iman Boukhari-Tafoukt"
+            },
+            {
+              "id": "70439",
+              "stop": "Erac 20 Aout"
             },
             {
               "name": {
@@ -443,18 +539,66 @@
               }
             },
             {
+              "id": "70638",
+              "stop": "Lagouira"
+            },
+            {
+              "id": "70642",
+              "stop": "Lagouira Farha"
+            },
+            {
               "id": "70644",
               "stop": "Lagouira Najah",
               "as": "Najah"
             },
             {
-              "id": "70664",
-              "stop": "Les Amicales"
+              "name": {
+                "fr": "École Abadila",
+                "ar": "مدرسة عبادلة",
+                "en": "École Abadila"
+              }
+            },
+            {
+              "id": "70667",
+              "stop": "Les Amicales Rn1-Afriquia"
+            },
+            {
+              "id": "70925",
+              "stop": "Taddart Istat"
+            }
+          ]
+        },
+        {
+          "between": [
+            "71324",
+            "71417"
+          ],
+          "add": [
+            {
+              "name": {
+                "fr": "Quartier Iligh",
+                "ar": "حي إليغ",
+                "en": "Quartier Iligh"
+              }
+            }
+          ]
+        },
+        {
+          "between": [
+            "71418",
+            "71325"
+          ],
+          "add": [
+            {
+              "name": {
+                "fr": "Quartier Iligh",
+                "ar": "حي إليغ",
+                "en": "Quartier Iligh"
+              }
             }
           ]
         }
-      ],
-      "name": "Mouquaouama Sud Inbiaat – CHU Mohammed VI"
+      ]
     },
     {
       "ref": "6",

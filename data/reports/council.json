@@ -840,6 +840,17 @@
           "url": "https://www.facebook.com/61563512425769/posts/122191987238450414",
           "posted": "2026-05-06T16:16:37.000Z"
         }
+      },
+      {
+        "fact": "line:22:runs",
+        "value": false,
+        "note": "caption: \"إنطلاق تشغيل حافلات أمال واي، عوض خط 22\" (the Trambus starts, instead of line 22)",
+        "source": {
+          "type": "rider",
+          "name": "TikTok @salah.barni7 (Trambus launch)",
+          "date": "2026-05-08",
+          "url": "https://www.tiktok.com/@salah.barni7/video/7637308592231746823"
+        }
       }
     ],
     "dissent": [
@@ -1757,6 +1768,17 @@
           "url": "https://www.facebook.com/61563512425769/posts/122192381330450414",
           "posted": "2026-05-10T18:02:59.000Z"
         }
+      },
+      {
+        "fact": "line:BHNS:card",
+        "value": 5,
+        "note": "filmed at a station machine with the attendant: 10 DH the first time (the card and a trip), then 5 DH a trip once topped up",
+        "source": {
+          "type": "rider",
+          "name": "TikTok @salah.barni7 (Trambus launch)",
+          "date": "2026-05-08",
+          "url": "https://www.tiktok.com/@salah.barni7/video/7637308592231746823"
+        }
       }
     ],
     "dissent": [
@@ -2392,5 +2414,33 @@
     ],
     "dissent": [],
     "reason": "2 sources agree"
+  },
+  {
+    "fact": "network:seats",
+    "verdict": "flag",
+    "value": {
+      "fr": "Dans les bus, les sièges rouges sont réservés aux personnes âgées et aux femmes enceintes, avec une place pour fauteuil roulant et poussette",
+      "ar": "فالطوبيسات، الكراسي الحمرين مخصصين للكبار فالسن وللعيالات الحوامل، وكاينة بلاصة للكرسي المتحرك ولكروسة الدراري",
+      "en": "On the buses, the red seats are for older people and pregnant women, with a space for a wheelchair and a pushchair"
+    },
+    "by": [
+      {
+        "fact": "network:seats",
+        "value": {
+          "fr": "Dans les bus, les sièges rouges sont réservés aux personnes âgées et aux femmes enceintes, avec une place pour fauteuil roulant et poussette",
+          "ar": "فالطوبيسات، الكراسي الحمرين مخصصين للكبار فالسن وللعيالات الحوامل، وكاينة بلاصة للكرسي المتحرك ولكروسة الدراري",
+          "en": "On the buses, the red seats are for older people and pregnant women, with a space for a wheelchair and a pushchair"
+        },
+        "note": "caption: \"الكراسي الحمراء مخصصة لكبار السن والنساء الحوامل والمساحة مخصصة لذوي الإحتياجات الخاصة\"; it doesn't say every bus or line has the space",
+        "source": {
+          "type": "rider",
+          "name": "TikTok @salah.barni7 (on board)",
+          "date": "2026-05-04",
+          "url": "https://www.tiktok.com/@salah.barni7/video/7635843576156523784"
+        }
+      }
+    ],
+    "dissent": [],
+    "reason": "one rider reports it, unconfirmed"
   }
 ]
