@@ -816,5 +816,9 @@
   "zoneless": [
     "37:Terminus Lagfifat",
     "37:Jihadia-Souk Inezgane"
-  ]
+  ],
+  "stopSides": {
+    "osm": 32,
+    "offset": 61
+  }
 }

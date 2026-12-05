@@ -1077,6 +1077,72 @@ const transfers = [];
 const missing = decisions.filter((d) => /^line:[^:]+:runs$/.test(d.fact) && d.verdict === "apply" && d.value === true && !byRef.has(d.fact.split(":")[1]));
 for (const d of missing) console.log(`  line ${d.fact.split(":")[1]} announced but not in the data: ${d.by[0].note ?? ""}`);
 
+// ALSA often gives both directions of a stop one point, so the map can't say which side of the road
+// to wait on. Morocco drives on the right and buses stop on the right: put each direction there, on
+// OSM's stop on that side when one is mapped, else a few metres right of the road's centre line.
+const sideOf = new Map(); // moved stop -> metres to the right of travel, for its "near" label
+{
+  const kx = Math.cos(rad(cfg.center[1]));
+  const m = (a, b) => [(b[0] - a[0]) * kx * 111_320, (b[1] - a[1]) * 111_320]; // metres from a to b
+  // Where the line runs past p: the nearest point of the shape, and the direction of travel there.
+  const along = (shape, p) => {
+    let best = { d: Infinity, i: 0, t: 0 };
+    for (let i = 0; i < shape.length - 1; i++) {
+      const [sx, sy] = m(shape[i], shape[i + 1]), [px, py] = m(shape[i], p);
+      const len2 = sx * sx + sy * sy;
+      const t = len2 ? Math.max(0, Math.min(1, (px * sx + py * sy) / len2)) : 0;
+      const d = Math.hypot(px - sx * t, py - sy * t);
+      if (d < best.d) best = { d, i, t };
+    }
+    if (best.d > 40) return null;
+    const a = shape[best.i], b = shape[best.i + 1];
+    const at = [a[0] + (b[0] - a[0]) * best.t, a[1] + (b[1] - a[1]) * best.t];
+    // A heading over ~30 m, so a kink in the drawn street doesn't decide it.
+    let j0 = best.i, j1 = best.i + 1;
+    while (j0 > 0 && Math.hypot(...m(shape[j0], at)) < 15) j0--;
+    while (j1 < shape.length - 1 && Math.hypot(...m(at, shape[j1])) < 15) j1++;
+    const [hx, hy] = m(shape[j0], shape[j1]);
+    const n = Math.hypot(hx, hy);
+    return n ? { at, h: [hx / n, hy / n] } : null;
+  };
+  const seen = new Map(); // stop -> { at, h }, or null where the lines through it disagree
+  for (const l of lines) {
+    if (l.brt || l.taxi) continue;
+    for (const v of l.variants)
+      for (const si of v.stops) {
+        if (stops[si].src !== "alsa") continue;
+        const a = along(v.shape, stops[si].ll);
+        if (!a) continue;
+        const prev = seen.get(si);
+        if (prev === undefined) seen.set(si, a);
+        else if (prev && prev.h[0] * a.h[0] + prev.h[1] * a.h[1] < 0.5) seen.set(si, null);
+      }
+  }
+  const osm = stopsRaw.elements.filter((e) => e.type === "node" && e.tags?.highway === "bus_stop").map((e) => ({ ll: [e.lon, e.lat], key: normKey(e.tags.name ?? "") }));
+  const right = (a, p) => { const [ox, oy] = m(a.at, p); return -(a.h[0] * oy - a.h[1] * ox); }; // metres to the right of travel
+  // At a terminus the bus turns around: no side to choose.
+  const ends = new Set(lines.flatMap((l) => (l.brt || l.taxi ? [] : l.variants.flatMap((v) => [v.stops[0], v.stops.at(-1)]))));
+  const moves = [];
+  for (const [si, a] of seen) {
+    if (!a || ends.has(si)) continue;
+    const s = stops[si];
+    const twin = [...seen].some(([sj, b]) => sj !== si && b && dist(stops[sj].ll, s.ll) < 12 && a.h[0] * b.h[0] + a.h[1] * b.h[1] < -0.5);
+    if (!twin || right(a, s.ll) > 3) continue;
+    const key = normKey(s.n.d ?? "");
+    const named = (o) => key && o.key && (o.key.includes(key) || key.includes(o.key));
+    const pick = osm.filter((o) => dist(o.ll, s.ll) < 35 && right(a, o.ll) > 3 && (named(o) || dist(o.ll, s.ll) < 20)).sort((x, y) => dist(x.ll, s.ll) - dist(y.ll, s.ll))[0];
+    const ll = pick ? pick.ll : [a.at[0] + (a.h[1] * 7) / (kx * 111_320), a.at[1] - (a.h[0] * 7) / 111_320];
+    moves.push([si, [round5(ll[0]), round5(ll[1])], pick ? "osm" : "offset"]);
+  }
+  for (const [si, ll] of moves) {
+    stops[si].ll = ll;
+    const a = seen.get(si);
+    sideOf.set(si, (p) => right(a, p));
+  }
+  report.stopSides = { osm: moves.filter((x) => x[2] === "osm").length, offset: moves.filter((x) => x[2] === "offset").length };
+  console.log(`  stop sides: ${report.stopSides.osm} moved onto OSM's stop on the right of travel, ${report.stopSides.offset} set off the centre line`);
+}
+
 // Each place's nearest other town, to tell apart places with the same name.
 places.forEach((p, i) => {
   let best = -1, bestD = 20_000;
@@ -1092,13 +1158,15 @@ places.forEach((p, i) => {
 });
 
 // "Near" label for each stop: the closest landmark within 350 m, and its area.
-for (const s of stops) {
+for (const [si, s] of stops.entries()) {
   let near = null, nearD = 350, area = null, areaD = 2500;
   for (const p of places) {
     const d = dist(s.ll, p.ll);
     // Landmarks people recognise: OSM places of a kind you'd give directions by.
     const bigShop = p.k === "shop" && /mall|supermarket|department_store|marketplace/.test(p.t ?? "");
     if (p.k === "street" || p.src === "ov" || p.k === "food" || p.k === "bank" || p.k === "poi" || (p.k === "shop" && !bigShop)) continue;
+    // A stop with a twin across the road is named after something on its own side.
+    if (p.k !== "area" && p.k !== "town" && sideOf.get(si)?.(p.ll) < -5) continue;
     if (p.k === "area" || p.k === "town") {
       if (d < areaD) {
         areaD = d;
