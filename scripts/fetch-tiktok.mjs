@@ -1,0 +1,125 @@
+// Reads a TikTok account that films whole bus routes (@salah.barni7) into the council's inbox, through
+// Apify's TikTok scrapers, to check routes and stops by eye and ear. Needs an Apify API token in APIFY_TOKEN.
+//
+//   APIFY_TOKEN=... node scripts/fetch-tiktok.mjs [videos, default 300]
+//     every video: caption, date, views, and TikTok's own subtitles where the video has them
+//   APIFY_TOKEN=... node scripts/fetch-tiktok.mjs --transcribe <video url> [<video url> ...]
+//     speech-to-text for those videos (charged per video): try a few before asking for all
+//
+// The videos stay his: nothing from them is published or copied into the app. Only the videos' own
+// data is kept (no comments, no other accounts). Subtitle links expire, so their text is read now.
+import { existsSync, readFileSync } from "node:fs";
+import { mkdir, writeFile } from "node:fs/promises";
+
+export const ACCOUNT = "salah.barni7";
+const DIR = "data/council/inbox";
+const OUT = `${DIR}/tiktok-${ACCOUNT}.json`;
+
+/** WebVTT or SRT as lines of "m:ss text", without cue numbers or styling. */
+export function subtitleText(raw) {
+  const out = [];
+  let at = null;
+  for (const line of String(raw).replace(/\r/g, "").split("\n")) {
+    const t = line.trim();
+    const cue = t.match(/^(?:(\d+):)?(\d{1,2}):(\d{2})[.,]\d{3}\s+-->/);
+    if (cue) {
+      const s = Number(cue[1] ?? 0) * 3600 + Number(cue[2]) * 60 + Number(cue[3]);
+      at = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+      continue;
+    }
+    if (!t || t === "WEBVTT" || /^\d+$/.test(t) || /^(NOTE|STYLE|Kind:|Language:)/.test(t)) continue;
+    const text = t.replace(/<[^>]+>/g, "").trim();
+    if (text && out.at(-1)?.text !== text) out.push({ at, text });
+  }
+  return out.map((x) => (x.at ? `${x.at} ${x.text}` : x.text)).join("\n");
+}
+
+/** Wherever the scraper puts subtitles or a transcript: every {downloadLink|url, language} it gives. */
+export function subtitleRefs(item) {
+  const refs = [];
+  const walk = (o, key = "") => {
+    if (!o || typeof o !== "object") return;
+    if (Array.isArray(o)) return o.forEach((x) => walk(x, key));
+    const link = o.downloadLink ?? o.url;
+    if (/subtitle|transcri/i.test(key) && typeof link === "string") refs.push({ language: o.language ?? o.lang ?? "", source: o.sourceUnabbreviated ?? o.source ?? "", link });
+    for (const [k, v] of Object.entries(o)) walk(v, /subtitle|transcri/i.test(k) ? k : key);
+  };
+  walk(item);
+  return refs;
+}
+/** Transcript text the scraper may return inline rather than as a link. */
+export function inlineTranscript(item) {
+  for (const [k, v] of Object.entries(item ?? {})) if (/transcri/i.test(k) && typeof v === "string" && v.trim()) return v.trim();
+  return undefined;
+}
+
+/** A video as the inbox keeps it. */
+export function keep(item) {
+  const id = String(item.id ?? item.webVideoUrl?.match(/video\/(\d+)/)?.[1] ?? "");
+  return {
+    id,
+    url: item.webVideoUrl ?? `https://www.tiktok.com/@${ACCOUNT}/video/${id}`,
+    time: item.createTimeISO ?? (item.createTime ? new Date(item.createTime * 1000).toISOString() : undefined),
+    text: item.text ?? "",
+    hashtags: (item.hashtags ?? []).map((h) => h.name ?? h).filter(Boolean),
+    seconds: item.videoMeta?.duration,
+    plays: item.playCount,
+    subtitles: [],
+    transcript: inlineTranscript(item),
+  };
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const token = process.env.APIFY_TOKEN;
+  if (!token) throw new Error("set APIFY_TOKEN (Apify console → Settings → API & Integrations)");
+  const transcribe = process.argv[2] === "--transcribe";
+  const urls = transcribe ? process.argv.slice(3) : [];
+  if (transcribe && !urls.length) throw new Error("give the video links to transcribe");
+  if (urls.some((u) => !/^https:\/\/(www\.)?tiktok\.com\/@[\w.]+\/video\/\d+/.test(u))) throw new Error("those aren't TikTok video links");
+  const count = transcribe ? urls.length : Number(process.argv[2] || 300);
+
+  const api = (path, init = {}) =>
+    fetch(`https://api.apify.com/v2${path}`, { ...init, headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, signal: AbortSignal.timeout(60_000) });
+  const [actor, input] = transcribe
+    ? ["clockworks~tiktok-scraper", { postURLs: urls, resultsPerPage: urls.length, downloadSubtitlesOptions: "TRANSCRIBE_ALL_VIDEOS", shouldDownloadVideos: false }]
+    : ["clockworks~tiktok-profile-scraper", { profiles: [ACCOUNT], resultsPerPage: count, profileSorting: "latest", downloadSubtitlesOptions: "DOWNLOAD_SUBTITLES", shouldDownloadVideos: false }];
+  const started = await api(`/acts/${actor}/runs`, { method: "POST", body: JSON.stringify(input) });
+  if (!started.ok) throw new Error(`Apify answered ${started.status}: ${(await started.text()).slice(0, 300)}`);
+  let run = (await started.json()).data;
+  const until = Date.now() + 30 * 60_000;
+  while (["READY", "RUNNING"].includes(run.status)) {
+    if (Date.now() > until) throw new Error(`the scrape (${run.id}) is still running after 30 minutes`);
+    await new Promise((r) => setTimeout(r, 10_000));
+    run = (await (await api(`/actor-runs/${run.id}`)).json()).data;
+  }
+  if (run.status !== "SUCCEEDED") throw new Error(`the scrape (${run.id}) ended ${run.status}`);
+  const items = await (await api(`/datasets/${run.defaultDatasetId}/items?clean=true`)).json();
+
+  const videos = [];
+  for (const item of items) {
+    if (item.authorMeta?.name && item.authorMeta.name !== ACCOUNT) continue;
+    const v = keep(item);
+    if (!v.id) continue;
+    for (const ref of subtitleRefs(item)) {
+      try {
+        const res = await fetch(ref.link, { signal: AbortSignal.timeout(30_000) });
+        if (res.ok) v.subtitles.push({ language: ref.language, source: ref.source, text: subtitleText(await res.text()) });
+      } catch {}
+    }
+    videos.push(v);
+  }
+
+  // Add to what was read before: a transcript run fills in videos the full read already has.
+  const before = existsSync(OUT) ? JSON.parse(readFileSync(OUT, "utf8")) : [];
+  const byId = new Map(before.map((v) => [v.id, v]));
+  for (const v of videos) {
+    const old = byId.get(v.id);
+    byId.set(v.id, old ? { ...old, ...v, subtitles: v.subtitles.length ? v.subtitles : old.subtitles, transcript: v.transcript ?? old.transcript } : v);
+  }
+  const all = [...byId.values()].sort((a, b) => String(b.time).localeCompare(String(a.time)));
+  await mkdir(DIR, { recursive: true });
+  await writeFile(OUT, JSON.stringify(all, null, 2) + "\n");
+  const withSubs = videos.filter((v) => v.subtitles.length || v.transcript).length;
+  console.log(`${videos.length} videos read (${withSubs} with subtitles or a transcript, run ${run.id}); ${all.length} in ${OUT}`);
+  if (!transcribe && videos.length && !withSubs) console.log("No video has TikTok subtitles: try --transcribe on 3 route videos to see if speech-to-text understands him.");
+}

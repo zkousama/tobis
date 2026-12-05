@@ -18,6 +18,7 @@
     "data:pack": "node scripts/pack-data.mjs",
     "screenshots": "node scripts/screenshots.mjs",
     "council:fetch": "node scripts/fetch-facebook.mjs",
+    "council:tiktok": "node scripts/fetch-tiktok.mjs",
     "council:inbox": "node scripts/inbox.mjs",
     "council:times": "node scripts/fetch-times.mjs",
     "council:reports": "node scripts/fetch-reports.mjs"

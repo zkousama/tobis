@@ -59,3 +59,27 @@ test("line refs with a letter, and ALSA's L-numbers, in French and Arabic", () =
   assert.deepEqual(extract("Lancement de la ligne L342 et de la ligne 31", known).lines.sort(), ["31", "342"]);
   assert.deepEqual(extract("خط جديد L342 بين أمسكرود وتيكيوين", known).lines, ["342"]);
 });
+
+test("TikTok reads keep the video's own data, and subtitles as timed lines", async () => {
+  // @ts-expect-error: a plain .mjs script
+  const { keep, subtitleRefs, subtitleText } = await import("../scripts/fetch-tiktok.mjs");
+  const item = {
+    id: "7300000000000000001",
+    webVideoUrl: "https://www.tiktok.com/@salah.barni7/video/7300000000000000001",
+    createTimeISO: "2026-11-30T10:00:00.000Z",
+    text: "خط رقم 2 من البداية إلى النهاية",
+    hashtags: [{ name: "أكادير" }],
+    playCount: 1200,
+    videoMeta: { duration: 600, subtitleLinks: [{ language: "ara-SA", downloadLink: "https://v.tiktok/x.vtt", source: "ASR", sourceUnabbreviated: "automatic speech recognition" }] },
+    authorMeta: { name: "salah.barni7" },
+    comments: [{ uniqueId: "someone" }],
+  };
+  const v = keep(item);
+  assert.equal(v.id, "7300000000000000001");
+  assert.equal(v.seconds, 600);
+  assert.deepEqual(v.hashtags, ["أكادير"]);
+  assert.equal(JSON.stringify(v).includes("someone"), false);
+  assert.deepEqual(subtitleRefs(item), [{ language: "ara-SA", source: "automatic speech recognition", link: "https://v.tiktok/x.vtt" }]);
+  const vtt = "WEBVTT\n\n1\n00:00:01.000 --> 00:00:03.000\nالخط جوج\n\n2\n00:01:05.500 --> 00:01:07.000\n<c>محطة تالبرجت</c>\n";
+  assert.equal(subtitleText(vtt), "0:01 الخط جوج\n1:05 محطة تالبرجت");
+});
