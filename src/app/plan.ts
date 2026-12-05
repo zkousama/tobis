@@ -5,7 +5,7 @@ import { expandShortUrl, parseInput, tidyName, type Parsed } from "../geoinput.t
 import { current, meEndpoint, net, nm, phrase, render, router, search, state, type Endpoint } from "./state.ts";
 import { flash, toast } from "./chrome.ts";
 import { go, setStack } from "./nav.ts";
-import { locate } from "./location.ts";
+import { freshMe, here, locate, setFromMoved } from "./location.ts";
 
 // ---------- endpoints and planning ----------
 export async function setEndpoint(field: "from" | "to", ep: Endpoint) {
@@ -14,16 +14,23 @@ export async function setEndpoint(field: "from" | "to", ep: Endpoint) {
   if (field === "from") state.boardStop = undefined;
   else state.alightStop = undefined;
   if (field === "to" && ep.kind !== "me") remember(ep);
-  // Like a maps app: once you say where you're going, start from where you are.
-  if (field === "to" && !state.from) {
-    if (!state.me) flash(t("locating"), 12000);
-    const ll = state.me?.ll ?? (await locate(false));
+  // Like a maps app: once you say where you're going, start from where you are,
+  // where you are now: a position from this morning would plan this morning's trip.
+  let noFix = false;
+  if (field === "to" && (!state.from || state.from.kind === "me")) {
+    if (!freshMe()) flash(t("locating"), 12000);
+    const ll = await here();
     if (ll) state.from = meEndpoint(ll);
+    else {
+      state.from = undefined;
+      noFix = true;
+    }
   }
   if (state.from && state.to) return plan();
   setStack([]);
   if (!state.from) {
-    flash(t("setStart"));
+    // No GPS: its own message says so; don't cover it with another.
+    if (!noFix) flash(t("setStart"));
     return go({ name: "search", field: "from" });
   }
   render();
@@ -61,6 +68,8 @@ function planWithin(maxAccess: number | undefined) {
 }
 export function plan() {
   if (!state.from || !state.to) return;
+  // An old "my location": plan with it now, and again once the phone says where the rider is.
+  if (state.from.kind === "me" && !freshMe() && state.locPerm === "granted") void locate(false, true);
   replan();
   rememberTrip(state.from, state.to);
   setStack([{ name: "results" }]);
@@ -70,7 +79,7 @@ export function plan() {
 
 /** From a stop's screen: walk to it from where I am, take a bus from it; then choose where to. */
 export async function catchBusHere(stop: number) {
-  const ll = state.me?.ll ?? (await locate(false));
+  const ll = await here();
   if (ll) state.from = meEndpoint(ll);
   state.boardStop = stop;
   state.alightStop = undefined;
@@ -153,7 +162,7 @@ export function forgetTrips() {
 /** Plan a usual trip again: from where the rider is now, if that's how it was saved. */
 export async function planUsual(u: Usual) {
   if (u.from.kind === "me") {
-    const ll = state.me?.ll ?? (await locate(false));
+    const ll = await here();
     if (!ll) return flash(t("locOff"));
     state.from = meEndpoint(ll);
   } else state.from = u.from;
@@ -267,13 +276,15 @@ export function setAvoided(refs: string[]) {
 }
 
 // ---------- shareable links: #from=lon,lat&to=lon,lat, and &lines=8B,BHNS for one trip ----------
-export function tripHash(from: Endpoint, to: Endpoint, lines: string[] = []) {
-  const enc = (e: Endpoint) => `${e.ll[0].toFixed(5)},${e.ll[1].toFixed(5)}${e.kind !== "map" && e.kind !== "me" ? `,${encodeURIComponent(nm(e.label))}` : ""}`;
+/** A trip as a link. Shared, "my location" is the sender's spot; kept for later (live), it stays "me". */
+export function tripHash(from: Endpoint, to: Endpoint, lines: string[] = [], live = false) {
+  const enc = (e: Endpoint) =>
+    live && e.kind === "me" ? "me" : `${e.ll[0].toFixed(5)},${e.ll[1].toFixed(5)}${e.kind !== "map" && e.kind !== "me" ? `,${encodeURIComponent(nm(e.label))}` : ""}`;
   return `#from=${enc(from)}&to=${enc(to)}${lines.length ? `&lines=${lines.join(",")}` : ""}`;
 }
 export function writeHash() {
   if (!state.from || !state.to) return;
-  const hash = tripHash(state.from, state.to);
+  const hash = tripHash(state.from, state.to, [], true);
   history.replaceState(null, "", hash);
   try {
     localStorage.setItem("lastTrip", JSON.stringify({ hash, at: Date.now() }));
@@ -301,6 +312,12 @@ export function restoreFromHash() {
   // This runs once the map has loaded; if the rider has already started something
   // (a search, a line), don't pull them away from it.
   if (current().name !== "home") return;
+  // Saved from "my location": find the rider again rather than plan from where they were.
+  if (p.get("from") === "me" && to) {
+    state.from = undefined;
+    void setEndpoint("to", to);
+    return;
+  }
   if (from && to) {
     state.from = from;
     state.to = to;
@@ -313,3 +330,10 @@ export function restoreFromHash() {
 }
 /** The lines a trip rides, in order. */
 export const rideRefs = (j: Journey) => j.legs.flatMap((l) => (l.kind === "ride" ? [net.lines[l.line].ref] : []));
+
+// "My location" moved while the trips were on screen: plan them again from the new spot.
+setFromMoved(() => {
+  replan();
+  writeHash();
+  render();
+});

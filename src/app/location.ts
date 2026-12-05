@@ -1,6 +1,6 @@
-import type { LngLat } from "../geo.ts";
+import { dist, type LngLat } from "../geo.ts";
 import { t } from "../i18n.ts";
-import { bmap, current, render, state } from "./state.ts";
+import { bmap, current, meEndpoint, render, state } from "./state.ts";
 import { flash, toast } from "./chrome.ts";
 
 // ---------- location ----------
@@ -17,6 +17,11 @@ export function locate(fly: boolean, quiet = false): Promise<LngLat | undefined>
         const ll: LngLat = [p.coords.longitude, p.coords.latitude];
         state.me = { ll, acc: p.coords.accuracy, at: Date.now() };
         state.locPerm = "granted";
+        // A trip from "my location" follows the rider: they may have moved since it was planned.
+        if (state.from?.kind === "me" && dist(state.from.ll, ll) > MOVED) {
+          state.from = meEndpoint(ll);
+          if (current().name === "results") fromMoved();
+        }
         bmap?.setMe(ll, p.coords.accuracy);
         if (fly) bmap?.flyTo(ll, 16);
         toast.classList.remove("show");
@@ -52,5 +57,21 @@ export function watchLocationPermission() {
     })
     .catch(() => (state.locPerm = "unsupported"));
 }
+/** A fix older than this is where the rider was, not where they are. */
+export const FRESH_MS = 2 * 60_000;
+const MOVED = 50;
+export const freshMe = (now = Date.now()) => (state.me && now - state.me.at < FRESH_MS ? state.me : undefined);
+/** Where the rider is now: a recent fix, else a new one; never an old one. */
+export async function here(): Promise<LngLat | undefined> {
+  return freshMe()?.ll ?? (await locate(false));
+}
+/** Back in the app after a while: find the rider again, quietly, if they allowed it. */
+export function relocateOnReturn() {
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && state.locPerm === "granted" && !freshMe()) locate(false, true);
+  });
+}
+export let fromMoved = () => {};
+export const setFromMoved = (f: () => void) => (fromMoved = f);
 export let refreshPlanner = () => {};
 export const setRefreshPlanner = (f: () => void) => (refreshPlanner = f);

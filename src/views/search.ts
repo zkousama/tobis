@@ -7,7 +7,7 @@ import { parseInput } from "../geoinput.ts";
 import { current, meEndpoint, net, nm, render, search, state } from "../app/state.ts";
 import { flash } from "../app/chrome.ts";
 import { back, go, setSheet, setStack } from "../app/nav.ts";
-import { locate, setRefreshPlanner } from "../app/location.ts";
+import { here, setRefreshPlanner } from "../app/location.ts";
 import { newTrip, pasteFromClipboard, recents, resolveParsed, setEndpoint, swap } from "../app/plan.ts";
 import { linesAt } from "./common.ts";
 
@@ -122,7 +122,7 @@ export function searchBody(field: "from" | "to") {
         {
           class: "row",
           onclick: async () => {
-            const ll = state.me?.ll ?? (await locate(false));
+            const ll = await here();
             if (ll) setEndpoint(field, meEndpoint(ll));
           },
         },

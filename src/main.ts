@@ -9,7 +9,7 @@ import { walkPace } from "./pace.ts";
 import { base, bmap, CITY, current, net, ride, router, search, setAppVersion, setBmap, setNet, setOfflineMB, setRender, setRide, setRouter, state, phrase } from "./app/state.ts";
 import { handle, locateBtn, mapEl, offlineBanner, onOfflineProgress, settingsBtn, sheet, sheetBody } from "./app/chrome.ts";
 import { go, setSheet } from "./app/nav.ts";
-import { watchLocationPermission } from "./app/location.ts";
+import { relocateOnReturn, watchLocationPermission } from "./app/location.ts";
 import { clearTripState, handleShare, plan, restoreFromHash, setEndpoint } from "./app/plan.ts";
 import { previewTrip } from "./views/common.ts";
 import { planner, searchBody } from "./views/search.ts";
@@ -40,6 +40,7 @@ async function boot() {
   render(); // the planner is usable before the map has drawn
   performance.mark("rendered");
   watchLocationPermission();
+  relocateOnReturn();
   fetch(`${base}precache.json`)
     .then((r) => (r.ok ? r.json() : null))
     .then((j: { sizes?: number[]; version?: string } | null) => {
