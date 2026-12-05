@@ -103,3 +103,14 @@ test("TikTok transcripts are found wherever the scraper puts them", async () => 
   assert.equal(inlineTranscript({ transcription: [{ text: "محطة " }, { text: "الوفاء" }] }), "محطة\nالوفاء");
   assert.equal(inlineTranscript({ transcriptUrl: "https://a/b.vtt" }), undefined);
 });
+
+test("TikTok: Apify's stored transcripts are found and read as text", async () => {
+  // @ts-expect-error: a plain .mjs script
+  const { transcriptLinks, transcriptText } = await import("../scripts/fetch-tiktok.mjs");
+  const link = "https://api.apify.com/v2/key-value-stores/abc/records/transcription-x";
+  assert.deepEqual(transcriptLinks({ videoMeta: { transcriptionLink: link, coverUrl: "https://c" } }), [link]);
+  assert.equal(transcriptText("محطة النجاح"), "محطة النجاح");
+  assert.equal(transcriptText(JSON.stringify({ segments: [{ text: " محطة " }, { text: "الوفاء" }] })), "محطة\nالوفاء");
+  assert.equal(transcriptText(JSON.stringify({ text: "x" })), "x");
+  assert.equal(transcriptText("WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nمحطة\n"), "0:01 محطة");
+});

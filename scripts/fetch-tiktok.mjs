@@ -92,6 +92,35 @@ export function pickOwnVoice(videos, minutes) {
   return { videos: out, minutes: used };
 }
 
+/** Links to a transcript the scraper stored (videoMeta.transcriptionLink: Apify's own storage, needs the token). */
+export function transcriptLinks(item) {
+  const out = [];
+  const walk = (o, key = "") => {
+    if (o == null) return;
+    if (typeof o === "string") {
+      if (/transcri/i.test(key) && /^https?:\/\//.test(o)) out.push(o);
+    } else if (Array.isArray(o)) o.forEach((x) => walk(x, key));
+    else if (typeof o === "object") for (const [k, v] of Object.entries(o)) walk(v, k);
+  };
+  walk(item);
+  return out;
+}
+/** A stored transcript as text: plain text, WebVTT/SRT, or JSON with text or segments. */
+export function transcriptText(body) {
+  const raw = String(body).trim();
+  if (/^[[{]/.test(raw)) {
+    try {
+      const j = JSON.parse(raw);
+      const segs = Array.isArray(j) ? j : (j.segments ?? j.results ?? j.chunks);
+      if (Array.isArray(segs) && segs.some((x) => typeof x?.text === "string")) return segs.map((x) => String(x.text ?? "").trim()).filter(Boolean).join("\n");
+      if (typeof j.text === "string") return j.text.trim();
+      if (typeof j.transcript === "string") return j.transcript.trim();
+      if (typeof j.transcription === "string") return j.transcription.trim();
+    } catch {}
+  }
+  return /-->/.test(raw) ? subtitleText(raw) : raw;
+}
+
 /** A video as the inbox keeps it. */
 export function keep(item) {
   const id = String(item.id ?? item.webVideoUrl?.match(/video\/(\d+)/)?.[1] ?? "");
@@ -166,6 +195,16 @@ if (import.meta.url === `file://${process.argv[1]}`) {
         const res = await fetch(ref.link, { signal: AbortSignal.timeout(30_000) });
         if (res.ok) v.subtitles.push({ language: ref.language, source: ref.source, text: subtitleText(await res.text()) });
       } catch {}
+    }
+    for (const link of transcriptLinks(item)) {
+      try {
+        const res = link.startsWith("https://api.apify.com/") ? await api(link.slice("https://api.apify.com/v2".length)) : await fetch(link, { signal: AbortSignal.timeout(30_000) });
+        const text = res.ok ? transcriptText(await res.text()) : "";
+        if (text) v.transcript = text;
+        else console.log(`no transcript at ${link} (${res.status})`);
+      } catch (e) {
+        console.log(`couldn't read ${link}: ${e.message}`);
+      }
     }
     videos.push(v);
   }
