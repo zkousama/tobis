@@ -1,4 +1,0 @@
-[     628ms] [WARNING] Manifest: Enctype should be set to either application/x-www-form-urlencoded or multipart/form-data. It currently defaults to application/x-www-form-urlencoded @ http://127.0.0.1:4173/manifest.webmanifest:0
-[    2015ms] [INFO] Banner not shown: beforeinstallpromptevent.preventDefault() called. The page must call beforeinstallpromptevent.prompt() to show the banner. @ http://127.0.0.1:4173/?o=7#from=-9.5981,30.4202,Talborjt&to=-9.53,30.395,Dcheira:0
-[    8033ms] [WARNING] Manifest: Enctype should be set to either application/x-www-form-urlencoded or multipart/form-data. It currently defaults to application/x-www-form-urlencoded @ http://127.0.0.1:4173/manifest.webmanifest:0
-[    8803ms] [INFO] Banner not shown: beforeinstallpromptevent.preventDefault() called. The page must call beforeinstallpromptevent.prompt() to show the banner. @ http://127.0.0.1:4173/?o=7#from=-9.59810,30.42020,Talborjt&to=-9.53000,30.39500,Dcheira:0

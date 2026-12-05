@@ -17,3 +17,4 @@ data/reports/measured.md
 data/council/reports.json
 data/reports/reports.md
 ux-audit/
+.playwright-cli/
