@@ -4,7 +4,10 @@
 //   APIFY_TOKEN=... node scripts/fetch-tiktok.mjs [videos, default 300]
 //     every video: caption, date, views, and TikTok's own subtitles where the video has them
 //   APIFY_TOKEN=... node scripts/fetch-tiktok.mjs --transcribe <video url> [<video url> ...]
-//     speech-to-text for those videos (charged per video): try a few before asking for all
+//     speech-to-text for those videos (about $0.05 a minute of video on the free plan)
+//   APIFY_TOKEN=... node scripts/fetch-tiktok.mjs --own-voice <minutes>
+//     speech-to-text for the videos that use his own sound (the others play someone's music),
+//     longest-watched first, until <minutes> of video: run the full read first
 //
 // The videos stay his: nothing from them is published or copied into the app. Only the videos' own
 // data is kept (no comments, no other accounts). Subtitle links expire, so their text is read now.
@@ -53,6 +56,25 @@ export function inlineTranscript(item) {
   return undefined;
 }
 
+/** The video's sound is the account's own recording, not a song or someone else's sound. */
+export function ownSound(item) {
+  const m = item.musicMeta ?? {};
+  const names = [item.authorMeta?.name, item.authorMeta?.nickName].filter(Boolean).map((n) => String(n).toLowerCase());
+  return Boolean(m.musicOriginal) && names.includes(String(m.musicAuthor ?? "").toLowerCase());
+}
+/** Videos worth transcribing: his own sound, no subtitles yet, most watched first, within a minute budget. */
+export function pickOwnVoice(videos, minutes) {
+  const out = [];
+  let used = 0;
+  for (const v of [...videos].filter((x) => x.sound?.own && !x.transcript && !x.subtitles?.length).sort((a, b) => (b.plays ?? 0) - (a.plays ?? 0))) {
+    const m = Math.ceil((v.seconds ?? 60) / 60);
+    if (used + m > minutes) continue;
+    used += m;
+    out.push(v);
+  }
+  return { videos: out, minutes: used };
+}
+
 /** A video as the inbox keeps it. */
 export function keep(item) {
   const id = String(item.id ?? item.webVideoUrl?.match(/video\/(\d+)/)?.[1] ?? "");
@@ -64,6 +86,8 @@ export function keep(item) {
     hashtags: (item.hashtags ?? []).map((h) => h.name ?? h).filter(Boolean),
     seconds: item.videoMeta?.duration,
     plays: item.playCount,
+    // His own sound means he may be speaking; someone else's is music laid over the ride.
+    sound: item.musicMeta ? { name: item.musicMeta.musicName ?? "", author: item.musicMeta.musicAuthor ?? "", own: ownSound(item) } : undefined,
     subtitles: [],
     transcript: inlineTranscript(item),
   };
@@ -72,8 +96,18 @@ export function keep(item) {
 if (import.meta.url === `file://${process.argv[1]}`) {
   const token = process.env.APIFY_TOKEN;
   if (!token) throw new Error("set APIFY_TOKEN (Apify console → Settings → API & Integrations)");
-  const transcribe = process.argv[2] === "--transcribe";
-  const urls = transcribe ? process.argv.slice(3) : [];
+  const own = process.argv[2] === "--own-voice";
+  const transcribe = process.argv[2] === "--transcribe" || own;
+  let urls = process.argv[2] === "--transcribe" ? process.argv.slice(3) : [];
+  if (own) {
+    const budget = Number(process.argv[3]);
+    if (!(budget > 0)) throw new Error("give a budget in minutes of video, e.g. --own-voice 60");
+    if (!existsSync(OUT)) throw new Error(`run the full read first (no ${OUT} yet)`);
+    const pick = pickOwnVoice(JSON.parse(readFileSync(OUT, "utf8")), budget);
+    if (!pick.videos.length) throw new Error("no video with his own sound is left to transcribe within that budget");
+    urls = pick.videos.map((v) => v.url);
+    console.log(`transcribing ${urls.length} videos, ${pick.minutes} minutes of video (about $${(pick.minutes * 0.048).toFixed(2)} on the free plan)`);
+  }
   if (transcribe && !urls.length) throw new Error("give the video links to transcribe");
   if (urls.some((u) => !/^https:\/\/(www\.)?tiktok\.com\/@[\w.]+\/video\/\d+/.test(u))) throw new Error("those aren't TikTok video links");
   const count = transcribe ? urls.length : Number(process.argv[2] || 300);

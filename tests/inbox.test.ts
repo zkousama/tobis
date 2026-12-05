@@ -83,3 +83,14 @@ test("TikTok reads keep the video's own data, and subtitles as timed lines", asy
   const vtt = "WEBVTT\n\n1\n00:00:01.000 --> 00:00:03.000\nالخط جوج\n\n2\n00:01:05.500 --> 00:01:07.000\n<c>محطة تالبرجت</c>\n";
   assert.equal(subtitleText(vtt), "0:01 الخط جوج\n1:05 محطة تالبرجت");
 });
+
+test("TikTok: only videos in his own voice are sent for speech-to-text, within the minutes asked", async () => {
+  // @ts-expect-error: a plain .mjs script
+  const { ownSound, pickOwnVoice } = await import("../scripts/fetch-tiktok.mjs");
+  assert.equal(ownSound({ authorMeta: { name: "salah.barni7", nickName: "bihi tays" }, musicMeta: { musicOriginal: true, musicAuthor: "bihi tays" } }), true);
+  assert.equal(ownSound({ authorMeta: { name: "salah.barni7", nickName: "bihi tays" }, musicMeta: { musicOriginal: true, musicAuthor: "SAAD" } }), false);
+  const v = (id: string, seconds: number, plays: number, own: boolean, extra = {}) => ({ id, url: id, seconds, plays, sound: { own }, subtitles: [], ...extra });
+  const pick = pickOwnVoice([v("a", 600, 10, true), v("b", 300, 50, true), v("c", 60, 99, false), v("d", 120, 5, true, { transcript: "x" }), v("e", 200, 1, true)], 10);
+  assert.deepEqual(pick.videos.map((x: { id: string }) => x.id), ["b", "e"]);
+  assert.equal(pick.minutes, 9);
+});
