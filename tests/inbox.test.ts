@@ -114,3 +114,25 @@ test("TikTok: Apify's stored transcripts are found and read as text", async () =
   assert.equal(transcriptText(JSON.stringify({ text: "x" })), "x");
   assert.equal(transcriptText("WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nمحطة\n"), "0:01 محطة");
 });
+
+test("stop photos: the closest per drive, facing the stop first", async () => {
+  // @ts-expect-error: a plain .mjs script
+  const { pickPhotos, box, bearing, metres } = await import("../scripts/stop-photos.mjs");
+  const stop: [number, number] = [-9.5447, 30.3973];
+  const at = (dx: number, dy: number) => [stop[0] + dx / (111_320 * Math.cos((stop[1] * Math.PI) / 180)), stop[1] + dy / 111_320];
+  const im = (id: string, sequence: string, dx: number, dy: number, compass_angle: number) => ({ id, sequence, compass_angle, captured_at: 1, geometry: { coordinates: at(dx, dy) } });
+  const picks = pickPhotos(
+    [
+      im("a1", "a", 0, -10, 0), // 10 m south, facing north: at the stop
+      im("a2", "a", 0, -5, 0), // same drive, closer: this one is kept for drive a
+      im("b1", "b", 0, -8, 180), // 8 m south, facing away
+      im("c1", "c", 15, 0, 270), // 15 m east, facing west: at the stop
+    ],
+    stop,
+  );
+  assert.deepEqual(picks.map((p: { im: { id: string } }) => p.im.id), ["a2", "c1", "b1"]);
+  assert.equal(Math.round(bearing(stop, at(0, 100) as [number, number])), 0);
+  assert.equal(Math.round(bearing(stop, at(100, 0) as [number, number])), 90);
+  const [w, s, e, n] = box(stop, 40).split(",").map(Number);
+  assert.ok(Math.abs(metres([w, stop[1]], [e, stop[1]]) - 80) < 1 && Math.abs(metres([stop[0], s], [stop[0], n]) - 80) < 1);
+});
