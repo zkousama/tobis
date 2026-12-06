@@ -139,14 +139,18 @@ export function rank(options: Option[], by: Priority): Option[] {
   return [...options].sort((a, b) => key(a) - key(b) || a.seconds - b.seconds);
 }
 
-/** Which option wins each measure (only one winner per measure, none when tied by all). */
-export function winners(options: Option[]) {
+/**
+ * Which option wins each measure (only one winner per measure, none when tied by all). `minutes`, when
+ * given, is each option's door-to-door time as its card shows it (the wait for a timed bus included),
+ * so "fastest" is the one that gets there first.
+ */
+export function winners(options: Option[], minutes?: (o: Option) => number) {
   const best = (f: (o: Option) => number) => {
     let w: Option | undefined;
     for (const o of options) if (Number.isFinite(f(o)) && (!w || f(o) < f(w))) w = o;
     return w;
   };
-  return { fast: best((o) => o.seconds), cheap: best(mid), walk: best((o) => o.walkMetres) };
+  return { fast: best(minutes ? (o) => minutes(o) * 60 + o.seconds / 1e4 : (o) => o.seconds), cheap: best(mid), walk: best((o) => o.walkMetres) };
 }
 
 // ---------- generalised cost: one number per option ----------

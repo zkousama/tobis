@@ -465,7 +465,13 @@ export class BusMap {
       features.push({ type: "Feature", properties: { kind: "ride", colour }, geometry: { type: "LineString", coordinates: seg } });
       for (let i = leg.board; i <= leg.alight; i++)
         features.push({ type: "Feature", properties: { kind: "stop", colour, stop: v.stops[i] }, geometry: { type: "Point", coordinates: this.net.stops[v.stops[i]].ll } });
-      this.marker(this.net.stops[v.stops[leg.board]].ll, badge(line.brt ? "Trambus" : line.ref, colour, "board"), "bottom");
+      // Where to wait: an arrow on the stop, the way the bus goes, so the side of the road reads at a glance.
+      const on = this.net.stops[v.stops[leg.board]];
+      if (on.hd !== undefined) {
+        const mk = this.marker(on.ll, arrow(colour), "center");
+        mk.setRotationAlignment("map").setPitchAlignment("map").setRotation(on.hd);
+      }
+      this.marker(on.ll, badge(line.brt ? "Trambus" : line.ref, colour, "board"), "bottom");
       const off = this.net.stops[v.stops[leg.alight]];
       this.marker(off.ll, badge(off.n.d ?? labels?.alight ?? "", colour, "alight"), "bottom");
     }
@@ -561,12 +567,17 @@ export class BusMap {
     if (this.framed && !this.riderMoved) this.map.fitBounds(this.framed, { padding: this.padding(), maxZoom: 16.5, duration: 0 });
   }
 
-  /** Keep content clear of the panel: bottom sheet on phones, side panel on wide screens. */
-  /** Keep the rider's position in the part of the map the panel doesn't cover (ride mode). */
-  follow(ll: LngLat) {
-    this.map.easeTo({ center: ll, padding: this.padding(), duration: motion(500) });
+  /** Keep the rider in view (ride mode); `zoom` brings the map closer, never further, e.g. near the stop. */
+  follow(ll: LngLat, zoom?: number) {
+    const closer = zoom !== undefined && this.map.getZoom() < zoom - 0.5 ? { zoom } : {};
+    if (zoom !== undefined) this.framed = undefined; // and the trip's frame no longer pulls it back out
+    this.map.easeTo({ center: ll, padding: this.padding(), duration: motion(500), ...closer });
+  }
+  zoom() {
+    return this.map.getZoom();
   }
 
+  /** Keep content clear of the panel: bottom sheet on phones, side panel on wide screens. */
   padding() {
     const wide = innerWidth >= 900;
     const sheet = document.querySelector<HTMLElement>(".sheet");
@@ -605,6 +616,13 @@ function pin(kind: "origin" | "dest", label?: string) {
     el.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="var(--origin)" stroke="var(--surface)" stroke-width="2"/><circle cx="12" cy="12" r="3.8" fill="var(--surface)"/></svg>';
   if (kind === "dest")
     el.innerHTML = '<svg viewBox="0 0 24 30" aria-hidden="true"><path d="M12 29s9-9.2 9-16.5A9 9 0 0 0 3 12.5C3 19.8 12 29 12 29z" fill="var(--dest)" stroke="#fff" stroke-width="2"/><circle cx="12" cy="12.5" r="3.6" fill="#fff"/></svg>';
+  return el;
+}
+function arrow(colour: string) {
+  const el = document.createElement("div");
+  el.className = "stop-dir";
+  el.style.setProperty("--c", colour);
+  el.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.5"/><path d="M10 5.2 14 11.6h-2.6V15H8.6v-3.4H6z"/></svg>';
   return el;
 }
 function badge(text: string, colour: string, kind: "board" | "alight") {

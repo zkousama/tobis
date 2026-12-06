@@ -4,12 +4,12 @@ import { fmtDistance, fmtMinutes, fmtStops, getLang, t } from "../i18n.ts";
 import { h, icon, lineBadge } from "../ui/dom.ts";
 import { visible } from "../ui/colour.ts";
 import { fareFor, fmtDH, hasCard } from "../fares.ts";
-import { net, nm, render, state, vTo } from "../app/state.ts";
+import { bmap, net, nm, render, state, vTo } from "../app/state.ts";
 import { go } from "../app/nav.ts";
 import { rideRefs, startTime, tripHash } from "../app/plan.ts";
 import { clock } from "./tripopts.ts";
 import { departFor } from "../depart.ts";
-import { cardNote, header, journeyFare, legChips, lineNotices, stopLine, variantOf } from "./common.ts";
+import { cardNote, header, journeyFare, legChips, lineNotices, mustCross, stopLine, variantOf } from "./common.ts";
 
 export const DIRS = {
   fr: ["le nord", "le nord-est", "l'est", "le sud-est", "le sud", "le sud-ouest", "l'ouest", "le nord-ouest"],
@@ -40,6 +40,11 @@ function whatsappUrl(j: Journey) {
   return `https://wa.me/?text=${encodeURIComponent(`${text}\n${link}`)}`;
 }
 
+// A stop's name zooms the map onto it, as tapping a step does in a maps app: close enough to see
+// which side of the road it's on.
+const stopName = (stop: number) =>
+  h("button", { class: "tl-stop-name", onclick: () => bmap?.flyTo(net.stops[stop].ll, 17.5) }, nm(net.stops[stop].n));
+
 export function tripBody(index: number) {
   const j = state.journeys[index];
   const steps: Node[] = [];
@@ -50,13 +55,15 @@ export function tripBody(index: number) {
     if (leg.kind === "walk") {
       const toDest = i === j.legs.length - 1;
       const next = j.legs[i + 1] as RideLeg | undefined;
-      const target = toDest ? nm(state.to?.label) : nm(net.stops[variantOf(next!).stops[next!.board]].n);
+      const boardAt = toDest ? undefined : variantOf(next!).stops[next!.board];
+      const target = boardAt === undefined ? nm(state.to?.label) : nm(net.stops[boardAt].n);
+      const cross = boardAt !== undefined && mustCross(leg.from, boardAt, leg.metres);
       steps.push(
         h(
           "li",
           { class: "tl tl-walk" },
           h("span", { class: "tl-mark tl-walk-icon" }, icon.walk()),
-          h("div", { class: "tl-main" }, h("span", null, `${toDest ? t("stepArrive") : t("stepWalkTo")} ${target}`), h("small", { class: "muted" }, `${fmtMinutes(leg.seconds)} · ${fmtDistance(leg.metres)} · ${heading(leg.from, leg.to)}`)),
+          h("div", { class: "tl-main" }, h("span", null, `${toDest ? t("stepArrive") : cross ? t("stepCrossTo") : t("stepWalkTo")} ${target}`), h("small", { class: "muted" }, `${fmtMinutes(leg.seconds)} · ${fmtDistance(leg.metres)} · ${heading(leg.from, leg.to)}`)),
         ),
       );
       return;
@@ -103,7 +110,7 @@ export function tripBody(index: number) {
         h(
           "div",
           { class: "tl-main" },
-          h("strong", { class: "tl-stop-name" }, nm(net.stops[boardStop].n)),
+          stopName(boardStop),
           stopLine(boardStop),
           firstRide ? h("button", { class: "link tl-other", onclick: () => go({ name: "pickStop", which: "board" }) }, t("otherStop")) : null,
           h("div", { class: "tl-board" }, `${line.taxi ? t("takeTaxi") : t("stepTake")} `, lineBadge(line.ref, line.colour), ` ${t("towards")} `, h("strong", null, vTo(v))),
@@ -133,7 +140,7 @@ export function tripBody(index: number) {
           "div",
           { class: "tl-main" },
           h("small", { class: "tl-off-label" }, t("stepGetOff")),
-          h("strong", { class: "tl-stop-name" }, nm(net.stops[alightStop].n)),
+          stopName(alightStop),
           stopLine(alightStop),
           lastRide ? h("button", { class: "link tl-other", onclick: () => go({ name: "pickStop", which: "alight" }) }, t("otherStop")) : null,
           before !== undefined ? note(icon.bell(), t("noteGetReady", nm(net.stops[before].n))) : null,

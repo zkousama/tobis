@@ -1,6 +1,6 @@
 import type { Journey, RideLeg } from "../router.ts";
 import type { Line } from "../network.ts";
-import { dist } from "../geo.ts";
+import { dist, onFarSide, type LngLat } from "../geo.ts";
 import { getLang, t } from "../i18n.ts";
 import { h, icon, lineBadge } from "../ui/dom.ts";
 import { fmtDH, hasCard, setHasCard, tripFare } from "../fares.ts";
@@ -142,9 +142,13 @@ function markChosen(k: number) {
  */
 export function stopLine(stop: number, landmark = true) {
   const s = net.stops[stop];
-  const near = landmark && s.near !== undefined ? net.places[s.near] : undefined;
+  // Where a stop has a twin across the road, what's in sight is what tells the two apart: a place next
+  // to this one, else the one beside the twin, which is across the road from here.
+  const twin = s.tw !== undefined ? net.stops[s.tw] : undefined;
+  const across = !landmark ? undefined : s.na && s.near !== undefined ? net.places[s.near] : !s.nc && twin?.nc && !twin.na && twin.near !== undefined ? net.places[twin.near] : undefined;
+  const near = landmark && !across && s.near !== undefined ? net.places[s.near] : undefined;
   const area = s.area !== undefined ? net.places[s.area] : undefined;
-  const bits = [near ? `${t("near")} ${nm(near.n)}` : null, area ? nm(area.n) : null].filter(Boolean);
+  const bits = [across ? `${t("across")} ${nm(across.n)}` : near ? `${t("near")} ${nm(near.n)}` : null, area ? nm(area.n) : null].filter(Boolean);
   return bits.length ? h("small", { class: "muted" }, bits.join(" · ")) : null;
 }
 
@@ -200,3 +204,6 @@ export function reportUrl(ref?: string) {
   const q = new URLSearchParams({ template: "data-correction.yml", title: ref ? `Line ${ref}: ` : "Data: ", ...(ref ? { line: ref } : {}) });
   return `https://github.com/zkousama/tobis/issues/new?${q}`;
 }
+
+/** Whether someone at `from`, a short walk away, must cross the road to wait at `stop`. */
+export const mustCross = (from: LngLat, stop: number, walkMetres: number, margin?: number) => onFarSide(from, net.stops[stop], walkMetres, margin);

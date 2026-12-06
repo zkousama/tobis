@@ -10,7 +10,7 @@ import { go } from "../app/nav.ts";
 import { startTime } from "../app/plan.ts";
 import { clock, tripControls } from "./tripopts.ts";
 import { departFor } from "../depart.ts";
-import { cardDue, dataNote, legChips, linesAt, previewTrip, stopLine } from "./common.ts";
+import { cardDue, dataNote, legChips, linesAt, mustCross, previewTrip, stopLine } from "./common.ts";
 
 export function resultsBody() {
   const to = state.to;
@@ -92,7 +92,10 @@ export function compareBlock(extraNote: Node | null = null) {
     const d = j ? departFor(net, j, startTime()) : undefined;
     const minutes = Math.max(1, Math.round((d ? d.arrive.getTime() - d.leave.getTime() : o.seconds * 1000) / 60000));
     const line = d?.line !== undefined ? net.lines[d.line] : undefined;
-    const stopName = d?.stop !== undefined ? nm(net.stops[d.stop].n) : "";
+    // Both directions often share a name: say when this one is across the road from the start.
+    const first = j?.legs[0];
+    const cross = d?.stop !== undefined && first?.kind === "walk" && mustCross(first.from, d.stop, first.metres);
+    const stopName = d?.stop !== undefined ? `${nm(net.stops[d.stop].n)}${cross ? `, ${t("acrossRoad")}` : ""}` : "";
     const lineName = line ? (line.brt ? t("brt") : `${t("lineWord")} ${line.ref}`) : "";
     const catchLine = !line ? null : d!.catchAt && w.mode !== "arrive" ? t("catchAt", lineName, clock(d!.catchAt), stopName) : t("fromStop", stopName);
     const walk = d && d.walkSeconds > 30 ? `${fmtMinutes(d.walkSeconds)} ${t("walkMin")}` : null;
@@ -110,7 +113,7 @@ export function compareBlock(extraNote: Node | null = null) {
   const prefs = getPrefs();
   // Every trip is shown, best first (as in a maps app): a slower trip from another stop nearby is
   // still a choice the rider may want, so none is hidden behind a link.
-  const win = winners(options);
+  const win = winners(options, (o) => cardTimes(o).minutes);
   const list = h("div", { class: "options" });
   // A long walk to the first stop is told under the first trip. Late at night the warning comes first:
   // it changes what every trip below can promise.

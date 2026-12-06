@@ -10,6 +10,7 @@ export const WALK_SPEED = 1.25; // m/s, about 4.5 km/h
 export const DETOUR = 1.3; // street distance / straight-line distance, when no street path is known
 export const MAX_ACCESS = 1200; // metres walked to the first stop or from the last one
 export const MAX_TRANSFER = 400; // metres walked between two buses
+export const WALK_ALL_MAX = 5000; // metres: walking the whole way is offered up to here
 // Expected wait per boarding when no frequency is published, seconds.
 // A grand taxi leaves its stand when full: about 10 minutes.
 export const WAIT = { bus: 600, brt: 300, taxi: 600 };
@@ -68,7 +69,8 @@ export function runsAt(hours: { first?: string; last?: string } | undefined, min
   return true;
 }
 
-export type WalkFn = (a: LngLat, b: LngLat) => { metres: number; path?: LngLat[] };
+// `reach`: how far to search the streets, in metres; the walker's own default when left out.
+export type WalkFn = (a: LngLat, b: LngLat, reach?: number) => { metres: number; path?: LngLat[] };
 export const crowWalk: WalkFn = (a, b) => ({ metres: dist(a, b) * DETOUR });
 
 export interface WalkLeg {
@@ -248,9 +250,11 @@ export class Router {
 
     const journeys = candidates.map((c) => this.build(rides, reach, c.round, c.stop, origin, dest, c.egressMetres));
 
-    // Walking all the way is an option too when it's short.
-    const direct = this.walk(origin, dest);
-    if (direct.metres <= 2500)
+    // Walking all the way is an option too, up to about an hour. A walk that long needs a wider
+    // search of the streets than the walks to and from stops, so it gets its own.
+    const crow = dist(origin, dest);
+    const direct = crow > WALK_ALL_MAX ? { metres: Infinity } : this.walk(origin, dest, crow > 2000 ? WALK_ALL_MAX + 500 : undefined);
+    if (direct.metres <= WALK_ALL_MAX)
       journeys.push({
         legs: [{ kind: "walk", from: origin, to: dest, metres: direct.metres, seconds: direct.metres / this.walkSpeed, path: direct.path }],
         seconds: direct.metres / this.walkSpeed,

@@ -1080,7 +1080,7 @@ for (const d of missing) console.log(`  line ${d.fact.split(":")[1]} announced b
 // ALSA often gives both directions of a stop one point, so the map can't say which side of the road
 // to wait on. Morocco drives on the right and buses stop on the right: put each direction there, on
 // OSM's stop on that side when one is mapped, else a few metres right of the road's centre line.
-const sideOf = new Map(); // moved stop -> metres to the right of travel, for its "near" label
+const sideOf = new Map(); // stop -> metres to the right of travel, for its "near" label
 {
   const kx = Math.cos(rad(cfg.center[1]));
   const m = (a, b) => [(b[0] - a[0]) * kx * 111_320, (b[1] - a[1]) * 111_320]; // metres from a to b
@@ -1134,10 +1134,20 @@ const sideOf = new Map(); // moved stop -> metres to the right of travel, for it
     const ll = pick ? pick.ll : [a.at[0] + (a.h[1] * 7) / (kx * 111_320), a.at[1] - (a.h[0] * 7) / 111_320];
     moves.push([si, [round5(ll[0]), round5(ll[1])], pick ? "osm" : "offset"]);
   }
-  for (const [si, ll] of moves) {
-    stops[si].ll = ll;
-    const a = seen.get(si);
+  for (const [si, ll] of moves) stops[si].ll = ll;
+  // Every stop with one direction of travel: its heading, for the arrow on the map, and the stop across
+  // the road (the other direction within 60 m), so the app can tell a rider on the wrong side to cross.
+  for (const [si, a] of seen) {
+    if (!a || ends.has(si)) continue;
     sideOf.set(si, (p) => right(a, p));
+    stops[si].hd = Math.round(((Math.atan2(a.h[0], a.h[1]) * 180) / Math.PI + 360) % 360);
+    let tw, twD = 60;
+    for (const [sj, b] of seen) {
+      if (sj === si || !b || ends.has(sj) || a.h[0] * b.h[0] + a.h[1] * b.h[1] > -0.5) continue;
+      const d = dist(stops[sj].ll, stops[si].ll);
+      if (d < twD && right(a, stops[sj].ll) < -3) [tw, twD] = [sj, d];
+    }
+    if (tw !== undefined) stops[si].tw = tw;
   }
   report.stopSides = { osm: moves.filter((x) => x[2] === "osm").length, offset: moves.filter((x) => x[2] === "offset").length };
   console.log(`  stop sides: ${report.stopSides.osm} moved onto OSM's stop on the right of travel, ${report.stopSides.offset} set off the centre line`);
@@ -1157,27 +1167,60 @@ places.forEach((p, i) => {
   if (best >= 0) p.in = best;
 });
 
-// "Near" label for each stop: the closest landmark within 350 m, and its area.
+// Names that are only what the place is ("Kiosk", "Pharmacie"): no help telling one stop from another.
+const GENERIC = /^(kiosk|kiosque|cafe|snack|pharmacie|pharmacy|mosquee|mosque|restaurant|boutique|epicerie|hanout|parking|atm|guichet|shop|fish restaurant area)$/;
+const CLOSE_RANK = { health: 0, station: 0, food: 1, worship: 1, hotel: 1, bank: 2, school: 2, gov: 2, leisure: 2, shop: 3, poi: 4, airport: 0 };
+// Overture's "school" covers driving schools and private institutes too: ranked as a shop there.
+const closeRank = (p) => (p.src === "ov" && p.k === "school" ? CLOSE_RANK.shop : CLOSE_RANK[p.k]);
+// "Near" label for each stop: the closest landmark within 350 m, or what tells it from the stop across
+// the road; and its area.
 for (const [si, s] of stops.entries()) {
   let near = null, nearD = 350, area = null, areaD = 2500;
+  // In sight: the kinds of place people give directions by first (a pharmacy, a café, a mosque), OSM's
+  // before Overture's (mapped by hand, more likely still there), then the nearest. Not Overture's
+  // catch-all "poi" (offices, agencies), and not a place that only repeats the stop's own name.
+  let close = null, closeScore = Infinity, closeD = 0, farAcross = null, farAcrossD = 350, majorAcross = null, majorAcrossD = 100;
+  const own = normKey(s.n.d ?? "");
+  // Where the other direction's stop is across the road, each is named after something on its own side.
+  const across = (p, m) => s.tw !== undefined && sideOf.get(si)?.(p.ll) < -m;
   for (const p of places) {
     const d = dist(s.ll, p.ll);
+    if (d <= 50 && p.k in CLOSE_RANK && !(p.src === "ov" && p.k === "poi") && !across(p, 2)) {
+      const key = normKey(p.n.d ?? "");
+      const score = d + closeRank(p) * 12 + (p.src === "ov" ? 15 : 0);
+      if (key && !GENERIC.test(key) && !(own && (key.includes(own) || own.includes(key))) && score < closeScore) [close, closeScore, closeD] = [p, score, d];
+    }
     // Landmarks people recognise: OSM places of a kind you'd give directions by.
     const bigShop = p.k === "shop" && /mall|supermarket|department_store|marketplace/.test(p.t ?? "");
     if (p.k === "street" || p.src === "ov" || p.k === "food" || p.k === "bank" || p.k === "poi" || (p.k === "shop" && !bigShop)) continue;
-    // A stop with a twin across the road is named after something on its own side.
-    if (p.k !== "area" && p.k !== "town" && sideOf.get(si)?.(p.ll) < -5) continue;
     if (p.k === "area" || p.k === "town") {
       if (d < areaD) {
         areaD = d;
         area = p;
       }
+    } else if (across(p, 5)) {
+      if (d < farAcrossD) [farAcross, farAcrossD] = [p, d];
+      // A place everyone knows, just across: "across from Marjane" tells the sides apart best.
+      const major = bigShop || /^(worship|station|school|gov|airport|leisure|hotel)$/.test(p.k) || (p.k === "health" && /hospital|clinic/.test(p.t ?? ""));
+      if (major && d <= 100 && d < majorAcrossD) [majorAcross, majorAcrossD] = [p, d];
     } else if (d < nearD) {
       nearD = d;
       near = p;
     }
   }
+  // Where the other direction's stop is across the road, the label has to tell the two apart: the usual
+  // landmark if it's on this side and in sight, else one everyone knows just across ("across from
+  // Marjane"), else whatever is in sight on this side (a café, a shop), else the usual landmark further
+  // off, else the one across. Elsewhere the usual landmark stays; what's in sight is for a stop with none.
+  let isAcross = false;
+  if (s.tw !== undefined && !(near && nearD <= 80)) {
+    if (majorAcross) [near, nearD, isAcross] = [majorAcross, majorAcrossD, true];
+    else if (close) [near, nearD] = [close, closeD];
+  } else if (!near && close) [near, nearD] = [close, closeD];
+  if (!near && farAcross) [near, nearD, isAcross] = [farAcross, farAcrossD, true];
   if (near) s.near = places.indexOf(near);
+  if (isAcross) s.na = 1;
+  else if (near && nearD <= 50) s.nc = 1; // close enough to see from the stop
   if (area) s.area = places.indexOf(area);
 }
 

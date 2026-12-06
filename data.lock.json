@@ -1,9 +1,9 @@
 {
-  "tag": "data-2026-11-03-alsa-2026-11-03-ee328df3",
-  "file": "tobis-data-2026-11-03-alsa-2026-11-03-ee328df3.tar.gz",
-  "sha256": "630e6b2923733e66c9da69676578e6e229815c71eda0e9e0c86edc7865b57f57",
+  "tag": "data-2026-11-03-alsa-2026-11-03-630d3410",
+  "file": "tobis-data-2026-11-03-alsa-2026-11-03-630d3410.tar.gz",
+  "sha256": "b8d6af56f720729299e3011941d1bcf39e7e2db25cca03394a36da4f80982dfc",
   "files": {
-    "public/data/agadir.json": "a30e47d18d703455200fb8c64d9baf9f8464eb86f226e12b735e11ff54beee8d",
+    "public/data/agadir.json": "cfb76a686ec46e09612d133356791596299915cfbcc57ce11ebbf27b192311fc",
     "public/data/agadir-walk.bin": "2a0bb85c9649b61ec152229fc993f9ec47d32894003bd8ebebbcc349396c9683",
     "public/basemap/agadir.pmtiles": "b30075e6a6292dffa50bce2b75ea2a9a100d220648893e25d63ea3b90b15a65f"
   }

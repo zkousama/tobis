@@ -16,6 +16,10 @@ export interface Stop {
   n: Names;
   near?: number; // index into places: closest landmark
   area?: number; // index into places: neighbourhood or town
+  nc?: 1; // the landmark is within 50 m, in sight of the stop
+  na?: 1; // the landmark is across the road from the stop
+  hd?: number; // the direction buses leave the stop in, degrees from north
+  tw?: number; // the stop across the road, for the other direction
 }
 
 export interface Place {

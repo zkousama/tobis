@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { Router, type RideLeg } from "../src/router.ts";
 import { parseWalkGraph, Walker } from "../src/walk.ts";
-import { dist, type LngLat } from "../src/geo.ts";
+import { dist, onFarSide, type LngLat } from "../src/geo.ts";
 import type { Network } from "../src/network.ts";
 import { SearchIndex } from "../src/search.ts";
 
@@ -325,4 +325,34 @@ test("Darija screens: names in Arabic script come whole from a source, never hal
   assert.equal(named("Bensergao Centre"), "مركز بنسركاو");
   assert.ok(brt.variants.some((v) => v.ar?.to === "الحاجب"));
   for (const s of net.stops) if (s.n.ar) assert.doesNotMatch(s.n.ar, /[A-Za-z]/, s.n.d);
+});
+
+test("Salam Anas Bnou Malek: two stops, one each side; from Qortoba Fish the bus to Les Amicales is across the road", { skip: !have }, () => {
+  const salam = net.stops.map((s, i) => [s, i] as const).filter(([s]) => s.n.d === "Salam Anas Bnou Malek" && dist(s.ll, [-9.5447, 30.3973]) < 60);
+  assert.equal(salam.length, 2);
+  const north = salam.find(([s]) => s.hd !== undefined && (s.hd < 45 || s.hd > 315));
+  const south = salam.find(([s]) => s.hd !== undefined && s.hd > 135 && s.hd < 225);
+  assert.ok(north && south, "one stop each way");
+  assert.equal(north[0].tw, south[1]);
+  assert.equal(south[0].tw, north[1]);
+  // The north-bound stop (line 3 to Vallée des Oiseaux) is east of the road; the south-bound one west.
+  assert.ok(north[0].ll[0] > south[0].ll[0]);
+  const qortoba: LngLat = [-9.54485, 30.39705]; // on the west side, by the restaurant
+  assert.equal(onFarSide(qortoba, north[0], 30), true);
+  assert.equal(onFarSide(qortoba, south[0], 30), false);
+  // Far away, the stop's street isn't the one in between: no "cross the road".
+  assert.equal(onFarSide([-9.5600, 30.3973], north[0], 1400), false);
+  // In sight of the west stop: something within 50 m, not a pharmacy 130 m away.
+  assert.equal(south[0].nc, 1);
+  assert.ok(dist(net.places[south[0].near!].ll, south[0].ll) <= 50);
+});
+
+test("walking all the way is offered up to about an hour, as well as the buses", { skip: !have }, () => {
+  const a: LngLat = [-9.54485, 30.39705], b: LngLat = [-9.575, 30.415]; // about 4 km by the streets
+  const js = router.plan(a, b);
+  const walk = js.find((j) => j.rides === 0);
+  assert.ok(walk, "a walk-only trip");
+  assert.ok(walk.walkMetres > 3000 && walk.walkMetres <= 5000);
+  assert.ok((walk.legs[0] as { path?: LngLat[] }).path, "drawn along the streets, not a straight line");
+  assert.ok(js.some((j) => j.rides > 0), "and the buses");
 });

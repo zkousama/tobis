@@ -105,3 +105,18 @@ export function inPolygon(p: LngLat, rings: LngLat[][]): boolean {
     }
   return inside;
 }
+
+/**
+ * Whether `from` is across the road from a stop: buses stop on the right of travel (`hd`, degrees from
+ * north), so someone on the left of it must cross. Only for a short walk, where the stop's street is
+ * the one between them, and only beside the stop, not far up or down the road.
+ */
+export function onFarSide(from: LngLat, stop: { ll: LngLat; hd?: number }, walkMetres: number, margin = 5) {
+  if (stop.hd === undefined || walkMetres > 300) return false;
+  const kx = Math.cos((stop.ll[1] * Math.PI) / 180);
+  const ox = (from[0] - stop.ll[0]) * kx * 111_320, oy = (from[1] - stop.ll[1]) * 111_320;
+  const hx = Math.sin((stop.hd * Math.PI) / 180), hy = Math.cos((stop.hd * Math.PI) / 180);
+  const right = hy * ox - hx * oy; // metres to the right of travel
+  const ahead = hx * ox + hy * oy;
+  return right < -margin && Math.abs(ahead) < 120;
+}

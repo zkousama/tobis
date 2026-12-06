@@ -134,8 +134,8 @@ export class Walker {
     }
     return bestI >= 0 && bestD <= maxM ? { i: bestI, d: bestD } : null;
   }
-  private tree(root: LngLat): Tree | null {
-    const key = `${root[0].toFixed(6)},${root[1].toFixed(6)}`;
+  private tree(root: LngLat, reach = this.reach): Tree | null {
+    const key = `${reach}:${root[0].toFixed(6)},${root[1].toFixed(6)}`;
     const hit = this.trees.find((t) => t.key === key);
     if (hit) return hit;
     const s = this.nearest(root);
@@ -147,7 +147,7 @@ export class Walker {
     const g = this.g;
     while (heap.size) {
       const [c, u] = heap.pop();
-      if (c > (d.get(u) ?? Infinity) || c > this.reach) continue;
+      if (c > (d.get(u) ?? Infinity) || c > reach) continue;
       for (let e = g.off[u]; e < g.off[u + 1]; e++) {
         const v = g.to[e];
         const nc = c + g.len[e] / 10;
@@ -165,16 +165,16 @@ export class Walker {
   }
 
   /** Street walking distance and path from a to b, or a straight-line estimate. */
-  walk: WalkFn = (a, b) => {
+  walk: WalkFn = (a, b, reach = this.reach) => {
     const crow = dist(a, b);
     if (crow < 60) return { metres: crow };
     // Reuse a search rooted at either end (searches are undirected).
-    const keyA = `${a[0].toFixed(6)},${a[1].toFixed(6)}`;
-    const keyB = `${b[0].toFixed(6)},${b[1].toFixed(6)}`;
+    const keyA = `${reach}:${a[0].toFixed(6)},${a[1].toFixed(6)}`;
+    const keyB = `${reach}:${b[0].toFixed(6)},${b[1].toFixed(6)}`;
     const haveB = this.trees.some((t) => t.key === keyB);
     const haveA = this.trees.some((t) => t.key === keyA);
     const fromB = haveB && !haveA;
-    const tr = this.tree(fromB ? b : a);
+    const tr = this.tree(fromB ? b : a, reach);
     const other = fromB ? a : b;
     const end = tr ? this.nearest(other) : null;
     const d = tr && end ? tr.d.get(end.i) : undefined;

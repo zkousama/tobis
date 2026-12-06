@@ -7,7 +7,7 @@ import { asked, flush, setSharing, shouldAsk } from "../triptimes.ts";
 import { bmap, meEndpoint, net, nm, ride, setRide, state, vTo } from "../app/state.ts";
 import { plan } from "../app/plan.ts";
 import { back } from "../app/nav.ts";
-import { variantOf } from "./common.ts";
+import { mustCross, stopLine, variantOf } from "./common.ts";
 import { heading } from "./trip.ts";
 
 export function rideBody(index: number) {
@@ -56,9 +56,14 @@ export function rideBody(index: number) {
     said = key;
     say(text);
   };
+  let zoomedFor = -1; // the walk the map has already zoomed in for
   setRide(new RideTracker(net, j, (u) => {
     if (u.me) bmap?.setMe(u.me, u.acc);
-    if (u.me && u.follow) bmap?.follow(u.me);
+    // Close to the first stop, the map comes in close enough to show which side of the road it's on.
+    const nearStop = j.legs[u.leg]?.kind === "walk" && u.leg + 1 < j.legs.length && u.remaining !== undefined && u.remaining < 300;
+    if (u.me && (u.follow || nearStop)) bmap?.follow(u.me, nearStop && zoomedFor !== u.leg ? 17.5 : undefined);
+    // Once there: from then on the rider may zoom out, and it's left alone.
+    if (nearStop && (bmap?.zoom() ?? 0) >= 17) zoomedFor = u.leg;
     const leg = j.legs[u.leg];
     let main: Node;
     if (u.status === "nogps") main = h("p", null, t("noGps"));
@@ -73,11 +78,16 @@ export function rideBody(index: number) {
         const nl = net.lines[next.line];
         announce(`board:${u.leg}`, t("sayBoard", nl.brt ? t("brt") : `${t("lineWord")} ${nl.ref}`, vTo(variantOf(next))));
       }
+      const stop = next ? variantOf(next).stops[next.board] : undefined;
+      // On the wrong side of the stop's road, by more than the GPS could be off: say to cross.
+      const cross = stop !== undefined && !!u.me && u.remaining !== undefined && (u.acc ?? 99) <= 25 && mustCross(u.me, stop, u.remaining, Math.max(10, u.acc ?? 0));
+      const here = u.remaining !== undefined && u.remaining < 40;
       main = h(
         "div",
         null,
-        h("p", { class: "label" }, next ? t("walkTo") : t("walkToDest")),
-        h("p", { class: "ride-big" }, next ? nm(net.stops[variantOf(next).stops[next.board]].n) : nm(state.to?.label)),
+        h("p", { class: "label" }, cross ? t("stepCrossTo") : next ? t("walkTo") : t("walkToDest")),
+        h("p", { class: "ride-big" }, stop !== undefined ? nm(net.stops[stop].n) : nm(state.to?.label)),
+        stop !== undefined ? stopLine(stop) : null,
         // How far, how long on foot, and which way to start: "330 m · 4 min · vers le sud-est".
         h(
           "p",
@@ -92,7 +102,7 @@ export function rideBody(index: number) {
               "div",
               { class: "sign" },
               h("div", { class: "sign-row" }, lineBadge(net.lines[next.line].ref, net.lines[next.line].colour, "lg"), h("span", { class: "sign-text" }, vTo(variantOf(next)))),
-              u.remaining !== undefined && u.remaining < 40 ? h("div", { class: "sign-sub" }, t("boardHere")) : null,
+              here ? h("div", { class: "sign-sub" }, cross ? t("boardAcross") : t("boardHere")) : null,
             )
           : null,
       );
