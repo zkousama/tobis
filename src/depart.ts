@@ -33,4 +33,6 @@ export function departFor(net: Network, j: Journey, from: Date): Depart {
 }
 
 /** What the trip's card showed, per trip: the trip page shows the same times, never worked out again. */
-export const shownDepart = new WeakMap<Journey, Depart>();
+export const shownDepart = new WeakMap<Journey, Depart>()
+/** The "up to N min" the Results card showed for a trip, so Trip shows the same. */
+export const shownUpTo = new WeakMap<Journey, number>();

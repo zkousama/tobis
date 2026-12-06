@@ -3095,3 +3095,337 @@ body:has(dialog[open]) .map-btn,
   font-weight: 400;
   line-height: 1.5;
 }
+
+/* Darija: the close-up's back chevron points the way back (right), and the empty note box starts on the right. */
+[dir="rtl"] .close-back svg {
+  transform: scaleX(-1);
+}
+[dir="rtl"] .report-text:placeholder-shown {
+  direction: rtl;
+  unicode-bidi: isolate;
+  text-align: right;
+}
+
+/* The Trambus badge: its glyph, the size of a number badge (S 14px, M 18px, L 24px glyph). */
+.badge-brt {
+  padding: 0;
+}
+.badge-brt .icon,
+.badge-brt svg {
+  width: 18px;
+  height: 18px;
+}
+.badge-sm.badge-brt .icon,
+.badge-sm.badge-brt svg,
+.close-badge svg,
+.stop-badge svg {
+  width: 14px;
+  height: 14px;
+}
+.badge-lg.badge-brt .icon,
+.badge-lg.badge-brt svg {
+  width: 24px;
+  height: 24px;
+}
+.close-badge svg,
+.stop-badge svg {
+  stroke: currentColor;
+  stroke-width: 2;
+  fill: none;
+  display: block;
+}
+.badge-taxi {
+  padding-inline: 10px;
+}
+/* Our map markers and callouts are in the app's font, and text on the accent reads in both themes. */
+#app .maplibregl-map {
+  font-family: var(--font);
+}
+.has-wait-tag .stop-badge-board,
+.in-close-up .stop-badge-board {
+  display: none;
+}
+
+/* Results card (round 03): 4 rows, 16px padding, 8px apart. */
+.option {
+  padding: 16px;
+  gap: 8px;
+}
+.opt-dur-wrap {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.opt-delta {
+  font-size: var(--t-body);
+  font-weight: 600;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.opt-catch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: var(--t-body);
+  font-weight: 500;
+  color: var(--ink-2);
+  min-width: 0;
+}
+.opt-catch > .icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--muted);
+}
+.opt-catch > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.opt-meta {
+  font-size: var(--t-meta);
+  font-weight: 500;
+  color: var(--muted);
+}
+
+/* Ride bus row (round 03): badge, where it goes, one big figure with its caption. */
+.ride-bus {
+  display: grid;
+  grid-template-columns: 52px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  min-height: 80px;
+}
+.ride-bus-main {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.ride-bus-to {
+  font-size: var(--t-row);
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ride-bus-every {
+  font-size: var(--t-meta);
+  font-weight: 500;
+  color: var(--muted);
+}
+.ride-bus .ride-bus-eta {
+  display: grid;
+  justify-items: end;
+  text-align: end;
+  gap: 0;
+}
+.ride-bus .ride-bus-eta small {
+  font-size: var(--t-caption);
+  font-weight: 600;
+  color: var(--muted);
+}
+.ride-bus .ride-bus-eta b {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.ride .fine {
+  text-wrap: pretty;
+}
+.ride-bus-to {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  text-wrap: balance;
+}
+
+/* The credit: no box, text with a halo, as the map's own labels. */
+#app .maplibregl-ctrl-attrib.maplibregl-compact {
+  background: none;
+  padding: 0;
+  box-shadow: none;
+  font-weight: 500;
+  color: var(--ink-2);
+  text-shadow: 0 0 2px var(--surface), 0 0 2px var(--surface), 0 0 3px var(--surface);
+}
+#app .maplibregl-ctrl-attrib.maplibregl-compact a {
+  color: inherit;
+}
+/* Every control on the map steps aside under a dialog. */
+body:has(dialog[open]) .fab,
+body:has(dialog[open]) .maplibregl-ctrl-attrib {
+  visibility: hidden;
+}
+/* Off switches: an outlined track, so off reads from shape and colour, not only the knob. */
+.switch {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--muted);
+}
+.switch::after {
+  top: 5px;
+  inset-inline-start: 5px;
+  width: 16px;
+  height: 16px;
+  background: var(--muted);
+  box-shadow: none;
+}
+[aria-checked="true"] > .switch {
+  background: var(--accent);
+  box-shadow: none;
+}
+[aria-checked="true"] > .switch::after {
+  top: 3px;
+  width: 20px;
+  height: 20px;
+  inset-inline-start: 21px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+.offline-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.offline-state .icon {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  color: var(--ink-2);
+}
+.help-card {
+  padding: 16px;
+}
+.help-card > *,
+.help-card section,
+.help-card details {
+  border: 0;
+}
+.help-card .help-action {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 16px;
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--rule);
+  font-size: var(--t-row);
+  font-weight: 600;
+  color: var(--ink);
+  justify-content: center;
+  gap: 8px;
+}
+.help-card .help-action .icon {
+  width: 20px;
+  height: 20px;
+}
+.report-about {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 0;
+  font-size: var(--t-body);
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.report-about .icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.report-head {
+  margin-bottom: 24px;
+}
+.head-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.head-line-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.head-line-text .eyebrow {
+  font-size: var(--t-meta);
+  font-weight: 600;
+  color: var(--muted);
+}
+.head-line-text > span {
+  font-size: var(--t-title);
+  font-weight: 700;
+  text-wrap: balance;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* The time menu: a small pop-over under its chip; the trips under it don't move. */
+.trip-controls {
+  position: relative;
+}
+.trip-panel.when-pop {
+  position: absolute;
+  z-index: 6;
+  inset-inline-start: 0;
+  top: calc(100% - 4px);
+  width: 240px;
+  padding: 4px 0;
+  background: var(--surface);
+  border-radius: 12px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18), 0 0 0 1px var(--rule);
+}
+.when-pop .radio-row {
+  min-height: 48px;
+  font-size: var(--t-row);
+  font-weight: 500;
+}
+.time-tap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.time-caret .icon {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+.time-input {
+  font-size: 24px;
+  font-weight: 700;
+}
+/* One way to close a panel: the same filled Done. */
+.panel-done {
+  min-height: 48px;
+  min-width: 88px;
+  border-radius: 12px;
+  font-size: var(--t-row);
+  font-weight: 600;
+  padding: 0 16px;
+}
+.panel-end {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 12px;
+}
+.close-hang .close-pole {
+  display: none;
+}
+/* Page sheets (Settings, Help, lines, a line, a stop): 16px from the handle to the title. */
+.sheet:has(.sheet-body > * > .view-head:first-child, .sheet-body > .view-head:first-child) .sheet-handle {
+  height: 20px;
+}
+@media (pointer: coarse) {
+  .sheet:has(.sheet-body > * > .view-head:first-child, .sheet-body > .view-head:first-child) .sheet-handle {
+    height: 32px;
+  }
+}

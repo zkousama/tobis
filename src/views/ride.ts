@@ -1,7 +1,6 @@
 import type { RideLeg } from "../router.ts";
-import { fmtDistance, fmtMinutes, t, toArrow } from "../i18n.ts";
+import { fmtDistance, fmtMinutes, t, toArrow, sep } from "../i18n.ts";
 import { h, icon, lineBadge } from "../ui/dom.ts";
-import { visible } from "../ui/colour.ts";
 import { canSpeak, say, setSpeaking, speaking } from "../speak.ts";
 import { RideTracker } from "../ride.ts";
 import { asked, flush, setSharing, shouldAsk } from "../triptimes.ts";
@@ -9,7 +8,6 @@ import { bmap, meEndpoint, net, nm, ride, setRide, state, vTo } from "../app/sta
 import { plan } from "../app/plan.ts";
 import { back } from "../app/nav.ts";
 import { mustCross, stopLine, variantOf } from "./common.ts";
-import { heading } from "./trip.ts";
 import { departFor } from "../depart.ts";
 import { waitFor, type Journey } from "../router.ts";
 
@@ -22,12 +20,25 @@ function busRow(j: Journey, leg: RideLeg) {
   const d = departFor(net, j, new Date());
   const every = line.headway ? t("everyN", line.headway) : t("everyAbout", Math.max(1, Math.round((waitFor(line) * 2) / 60)));
   const mins = d.catchAt && d.line === leg.line ? Math.max(0, Math.round((d.catchAt.getTime() - Date.now()) / 60000)) : undefined;
+  // One big figure on every line, with a caption that says what it is: a countdown where the line
+  // has estimated times, how often it comes where it doesn't.
+  const gap = line.headway ?? Math.max(1, Math.round((waitFor(line) * 2) / 60));
   return h(
     "div",
     { class: `ride-bus${mins === undefined ? " freq-only" : ""}` },
     lineBadge(line.ref, line.colour, "lg"),
-    h("div", { class: "ride-bus-main" }, h("bdi", { class: "ride-bus-to" }, `${toArrow()} ${vTo(variantOf(leg))}`), h("span", { class: "ride-bus-every" }, every)),
-    mins !== undefined ? h("div", { class: "ride-bus-eta" }, h("b", null, t("inMin", mins)), h("small", null, t("estimated"))) : null,
+    h(
+      "div",
+      { class: "ride-bus-main" },
+      h("span", { class: "ride-bus-to" }, `${toArrow()}\u00a0`, h("bdi", null, vTo(variantOf(leg)))),
+      mins !== undefined ? h("span", { class: "ride-bus-every" }, every) : null,
+    ),
+    h(
+      "div",
+      { class: "ride-bus-eta" },
+      h("small", null, mins !== undefined ? t("figInAbout") : t("figEvery")),
+      h("b", null, fmtMinutes((mins !== undefined ? mins : gap) * 60)),
+    ),
   );
 }
 
@@ -112,18 +123,23 @@ export function rideBody(index: number) {
       const here = u.remaining !== undefined && u.remaining < 40;
       // The verb is the headline: what to do now. Then where, then how far, then the bus to catch there.
       const verb = cross ? t("rideCross") : !next ? t("rideWalkDest") : here ? t("rideWaitHere") : t("rideWalkStop");
-      const near = stop !== undefined ? stopLine(stop)?.textContent?.trim() : "";
-      const far = u.remaining !== undefined && u.me ? [fmtDistance(u.remaining), fmtMinutes(u.remaining / 1.25), u.remaining > 40 && !here ? heading(u.me, leg.to) : null] : [t("locating")];
+      // At most 3 parts: what's beside the stop, how far, how long. The area and compass stay on Trip.
+      const near = stop !== undefined ? stopLine(stop, true, false)?.textContent?.trim() : "";
+      const far = u.remaining !== undefined && u.me ? [fmtDistance(u.remaining), fmtMinutes(u.remaining / 1.25)] : [t("locating")];
       if (next && stop !== undefined) {
         const nl = net.lines[next.line];
-        bmap?.setWaitTag({ ll: net.stops[stop].ll, text: t("waitHere"), colour: visible(nl.colour), badge: nl.brt ? "T" : nl.ref, to: `${toArrow()} ${vTo(variantOf(next))}` });
-      } else bmap?.setWaitTag();
+        bmap?.setMeWalk(u.me ?? undefined, net.stops[stop].ll);
+        bmap?.setWaitTag({ ll: net.stops[stop].ll, text: t("waitHere"), colour: nl.colour, badge: nl.brt ? "Trambus" : nl.ref, to: `${toArrow()} ${vTo(variantOf(next))}` });
+      } else {
+        bmap?.setWaitTag();
+        bmap?.setMeWalk();
+      }
       main = h(
         "div",
         null,
         h("h2", { class: "ride-verb" }, verb),
         h("p", { class: "ride-stop" }, h("bdi", null, stop !== undefined ? nm(net.stops[stop].n) : nm(state.to?.label))),
-        h("p", { class: "ride-meta" }, [near, ...far].filter(Boolean).join(" · ")),
+        h("p", { class: "ride-meta" }, [near, ...far].filter(Boolean).join(sep())),
         next ? busRow(j, next) : null,
       );
     } else {

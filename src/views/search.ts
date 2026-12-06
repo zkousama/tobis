@@ -1,6 +1,6 @@
 import type { LngLat } from "../geo.ts";
 import { dist } from "../geo.ts";
-import { fmtDistance, t, typeLabel } from "../i18n.ts";
+import { fmtDistance, t, typeLabel, sep } from "../i18n.ts";
 import { h, icon, lineBadge } from "../ui/dom.ts";
 import type { Hit } from "../search.ts";
 import { parseInput } from "../geoinput.ts";
@@ -243,9 +243,9 @@ export function hitRow(hit: Hit, field: "from" | "to", near: LngLat) {
   const subBits = [type, nm(hit.sub), hit.ll ? fmtDistance(dist(near, hit.ll)) : ""].filter(Boolean);
   return h(
     "button",
-    { class: "row", onclick: () => setEndpoint(field, { ll: hit.ll!, label: hit.label, kind: hit.kind === "stop" ? "stop" : "place", sub: [type, nm(hit.sub)].filter(Boolean).join(" · ") }) },
+    { class: "row", onclick: () => setEndpoint(field, { ll: hit.ll!, label: hit.label, kind: hit.kind === "stop" ? "stop" : "place", sub: [type, nm(hit.sub)].filter(Boolean).join(sep()) }) },
     h("span", { class: "row-icon kind-icon" }, ic),
-    h("span", { class: "row-main" }, h("span", null, nm(hit.label)), h("small", { class: "muted" }, subBits.join(" · "))),
+    h("span", { class: "row-main" }, h("span", null, nm(hit.label)), h("small", { class: "muted" }, subBits.join(sep()))),
     hit.kind === "stop" ? linesAt(hit.index, 4) : null,
   );
 }

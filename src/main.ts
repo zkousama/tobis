@@ -1,4 +1,3 @@
-import { visible } from "./ui/colour.ts";
 import { dist } from "./geo.ts";
 import "./style.css";
 import "./theme.ts"; // applies the saved theme before anything is built, as before
@@ -38,6 +37,18 @@ async function boot() {
   performance.mark("parsed");
   setRouter(new Router(net)); // straight-line walking until the street graph is in
   router.setWalkSpeed(walkPace());
+  // Street walking, loaded from the start: a trip opened from a link waits for it (up to 3 s), so the
+  // numbers on screen are the street ones from the first draw and never change under the rider.
+  let walkIn = false;
+  let plannedWithout = false;
+  const walkReady = loadWalkGraph(`${base}data/${CITY}-walk.bin`)
+    .then((walk: WalkFn) => {
+      router.setWalk(walk);
+      walkIn = true;
+      // Only a plan made before the streets came in (after the 3 s wait) is redone.
+      if (plannedWithout && current().name === "results" && state.from && state.to) plan();
+    })
+    .catch(() => {});
   performance.mark("router");
   render(); // the planner is usable before the map has drawn
   performance.mark("rendered");
@@ -79,14 +90,9 @@ async function boot() {
   if (current().name !== "search") render();
   // Switching versions reloads the page: fine while the app is just opening, not mid-search or mid-ride.
   registerOffline(onOfflineProgress, t, () => performance.now() < 15000 && ["home", "results"].includes(current().name));
-  // Street walking: swap it in once loaded, and redo an open plan with it.
-  loadWalkGraph(`${base}data/${CITY}-walk.bin`)
-    .then((walk: WalkFn) => {
-      router.setWalk(walk);
-      if (current().name === "results" && state.from && state.to) plan();
-    })
-    .catch(() => {});
   (window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 300)))(() => search());
+  await Promise.race([walkReady, new Promise((r) => setTimeout(r, 3000))]);
+  plannedWithout = !walkIn;
   if (!(await handleShare())) restoreFromHash();
 }
 
@@ -105,7 +111,10 @@ function render() {
   ride?.stop();
   setRide(undefined);
   bmap?.setGuidance(v.name === "ride");
-  if (v.name !== "ride") bmap?.setWaitTag();
+  if (v.name !== "ride") {
+    bmap?.setWaitTag();
+    bmap?.setMeWalk();
+  }
   if (bmap?.inCloseUp && v.name !== "trip") bmap.endCloseUp(false);
   if (v.name !== "trip" && v.name !== "results" && v.name !== "ride") bmap?.clearTrip();
   if (v.name !== "line") bmap?.clearFocus();
@@ -118,6 +127,7 @@ function render() {
       setSheet(state.sheet === "full" ? "half" : state.sheet);
       sheetBody.append(planner("home"), homeBody());
       bmap?.setPins(state.from?.ll, state.to?.ll);
+      if (state.me && !state.to) bmap?.centreOnce(state.me.ll);
       break;
     case "search":
       setSheet("full");
@@ -164,7 +174,7 @@ function render() {
       {
         // In the colour of the first line that stops here.
         const li = net.lines.findIndex((l) => l.variants.some((x) => x.stops.includes(v.stop)));
-        bmap?.focusStop(net.stops[v.stop].ll, li >= 0 ? visible(net.lines[li].colour) : undefined);
+        bmap?.focusStop(net.stops[v.stop].ll, li >= 0 ? net.lines[li].colour : undefined);
       }
       break;
     case "point":

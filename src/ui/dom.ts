@@ -1,4 +1,4 @@
-import { badgeColours, visible } from "./colour.ts";
+import { badgeFill } from "./colour.ts";
 import walkSvg from "../../node_modules/@tabler/icons/icons/outline/walk.svg?raw";
 import busSvg from "../../node_modules/@tabler/icons/icons/outline/bus.svg?raw";
 import swapSvg from "../../node_modules/@tabler/icons/icons/outline/arrows-up-down.svg?raw";
@@ -157,7 +157,9 @@ export const icon = {
 
 /** A line number in the operator's own colour, readable on any background. */
 export function lineBadge(ref: string, colour: string, size: "sm" | "md" | "lg" = "md") {
-  const { bg, text } = badgeColours(visible(colour, "#ffffff", 1.6));
-  const label = ref === "BHNS" ? "Trambus" : ref.startsWith("GT") ? "Grand taxi" : ref;
-  return h("span", { class: `badge badge-${size}${ref === "BHNS" || ref.startsWith("GT") ? " badge-brt" : ""}`, style: `--c:${bg};--t:${text}` }, label);
+  const { bg, text } = badgeFill(colour);
+  // The Trambus is its glyph, at the same size as a number badge, in every language.
+  if (ref === "BHNS") return h("span", { class: `badge badge-${size} badge-brt`, style: `--c:${bg};--t:${text}`, role: "img", "aria-label": "Trambus" }, icon.tram());
+  const label = ref.startsWith("GT") ? "Grand taxi" : ref;
+  return h("span", { class: `badge badge-${size}${ref.startsWith("GT") ? " badge-taxi" : ""}`, style: `--c:${bg};--t:${text}` }, label);
 }

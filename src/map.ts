@@ -3,13 +3,14 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { PMTiles, Protocol } from "pmtiles";
 import { RangeOrWholeSource } from "./tilesource.ts";
 import { isDark, onThemeChange } from "./theme.ts";
-import { badgeColours, visible } from "./ui/colour.ts";
+import { badgeFill, visible } from "./ui/colour.ts";
+import tramSvg from "../node_modules/@tabler/icons/icons/outline/train.svg?raw";
 import { layers, namedFlavor } from "@protomaps/basemaps";
 // The package only exports its source entry, so point at the built file directly.
 import rtlPluginUrl from "../node_modules/@mapbox/mapbox-gl-rtl-text/dist/mapbox-gl-rtl-text.js?url";
 import type { LngLat } from "./geo.ts";
 import { bearing, dist, sliceLine } from "./geo.ts";
-import type { Network } from "./network.ts";
+import { nameOf, type Network } from "./network.ts";
 import type { Journey } from "./router.ts";
 
 const base = new URL(import.meta.env.BASE_URL, location.href).href;
@@ -91,8 +92,12 @@ export class BusMap {
           // A stop label near the edge slides back inside the map; its pointer stays on the stop.
           this.map.on("move", () => this.keepLabelsInside());
           this.map.on("idle", () => this.keepLabelsInside());
-          this.map.on("idle", () => this.hideUnderControls());
-          this.map.on("movestart", () => this.showAllLabels());
+          // Marks the map as drawn and still (tests and screenshots wait for it), once the space our
+          // controls and markers take is reserved and the labels have been placed around it.
+          this.map.on("idle", () => {
+            if (!this.updateKeepout()) document.body.dataset.settled = "1";
+          });
+          this.map.on("movestart", () => delete document.body.dataset.settled);
           res();
         } catch (err) {
           rej(err);
@@ -136,58 +141,78 @@ export class BusMap {
     const junk = ["any", ...["wifi", "(", "tel", "+212", "www", "http", "@"].map((w) => ["in", w, ["downcase", name]])];
     for (const l of L) {
       if (l.type !== "symbol") continue;
-      if (l.id.startsWith("roads_labels")) l.layout = { ...l.layout, "text-field": one as maplibregl.ExpressionSpecification };
-      if (l.id === "pois") l.filter = ["all", l.filter ?? true, ["!", junk]] as unknown as maplibregl.FilterSpecification;
+      if (l.id.startsWith("roads_labels")) {
+        l.layout = { ...l.layout, "text-field": one as maplibregl.ExpressionSpecification, "text-size": l.id.endsWith("major") ? 13 : 12 };
+        // Dark: light grey on a near-black halo, so street names read over the dark buildings too.
+        if (this.dark) l.paint = { ...l.paint, "text-color": "#c3cad1", "text-halo-color": "#111417", "text-halo-width": 1.5 };
+      }
+      if (l.id === "pois") {
+        l.filter = ["all", l.filter ?? true, ["!", junk]] as unknown as maplibregl.FilterSpecification;
+        l.layout = { ...l.layout, "icon-optional": false, "text-optional": false };
+      }
     }
-    this.baseFilters.clear();
-    this.hiddenNames.clear();
     return L;
   }
 
-  // ---- labels never under a control ----
-  // A label half under the Menu pill, the locate button, the back pill or the launch credit can't be read,
-  // so once the map is still, the names drawn under each (plus 8px) are hidden until the map moves again.
-  private hiddenNames = new Set<string>();
-  private baseFilters = new Map<string, unknown>();
-  private hideUnderControls() {
-    const ids = LABEL_LAYERS.filter((id) => this.map.getLayer(id));
-    if (!ids.length) return;
+  // ---- the map label rule ----
+  // Everything of ours on the map (the buttons, the credit while it shows, our pins and callouts, a band
+  // along the sheet's top edge) reserves its space in the map's own label placement: an invisible symbol
+  // the size of each, placed before any map label. Map labels then move or drop instead of being covered.
+  // The route does the same along its length (the route-keepout layers).
+  private koKey = "";
+  /** Returns true when the reserved space changed (the map then places its labels again). */
+  private updateKeepout(): boolean {
+    const src = this.map.getSource("keepout") as GeoJSONSource | undefined;
+    if (!src) return false;
     const box = this.map.getContainer().getBoundingClientRect();
-    const rects = [...document.querySelectorAll<HTMLElement>(".map-btn, .fab, .close-back, #app .maplibregl-ctrl-attrib:not(.credit-gone)")]
-      .filter((e) => e.offsetParent !== null && getComputedStyle(e).visibility !== "hidden")
+    const seen = (e: Element) => (e as HTMLElement).offsetParent !== null && getComputedStyle(e).visibility !== "hidden" && getComputedStyle(e).opacity !== "0";
+    const rects = [
+      ...document.querySelectorAll(".map-btn, .fab, .close-back, #app .maplibregl-ctrl-attrib:not(.credit-gone)"),
+      ...this.map.getContainer().querySelectorAll(".maplibregl-marker"),
+    ]
+      .filter(seen)
       .map((e) => e.getBoundingClientRect())
-      .filter((r) => r.width && r.height);
-    let added = false;
-    for (const r of rects) {
-      const bb: [maplibregl.PointLike, maplibregl.PointLike] = [
-        [r.left - box.left - 8, r.top - box.top - 8],
-        [r.right - box.left + 8, r.bottom - box.top + 8],
-      ];
-      for (const f of this.map.queryRenderedFeatures(bb, { layers: ids })) {
-        const n = f.properties?.name;
-        if (typeof n === "string" && n && !this.hiddenNames.has(n)) {
-          this.hiddenNames.add(n);
-          added = true;
-        }
-      }
-    }
-    if (added) this.applyHidden();
+      .filter((r) => r.width && r.height && r.right > box.left && r.left < box.right && r.bottom > box.top && r.top < box.bottom)
+      .map((r) => ({ x: r.left - box.left, y: r.top - box.top, w: r.width, h: r.height }));
+    const sheet = document.querySelector("#app > .sheet")?.getBoundingClientRect();
+    if (sheet && sheet.top > box.top && sheet.top < box.bottom) for (let x = 0; x < box.width; x += 96) rects.push({ x, y: sheet.top - box.top - 8, w: 96, h: 40 });
+    const key = rects.map((r) => [r.x, r.y, r.w, r.h].map(Math.round).join(",")).join(";");
+    if (key === this.koKey) return false;
+    this.koKey = key;
+    const features = rects.map((r) => {
+      const w = Math.ceil((r.w + 16) / 8) * 8;
+      const hh = Math.ceil((r.h + 16) / 8) * 8;
+      const id = `ko-${w}x${hh}`;
+      if (!this.map.hasImage(id)) this.map.addImage(id, { width: w, height: hh, data: new Uint8Array(w * hh * 4) });
+      const c = this.map.unproject([r.x + r.w / 2, r.y + r.h / 2]);
+      return { type: "Feature" as const, properties: { img: id }, geometry: { type: "Point" as const, coordinates: [c.lng, c.lat] } };
+    });
+    src.setData({ type: "FeatureCollection", features });
+    return true;
   }
-  private showAllLabels() {
-    if (!this.hiddenNames.size) return;
-    this.hiddenNames.clear();
-    this.applyHidden();
-  }
-  private applyHidden() {
-    const names = [...this.hiddenNames];
-    for (const id of LABEL_LAYERS) {
-      if (!this.map.getLayer(id)) continue;
-      if (!this.baseFilters.has(id)) this.baseFilters.set(id, asExpression(this.map.getFilter(id)));
-      const base = this.baseFilters.get(id);
-      if (base === null) continue; // a filter we can't combine: leave the layer as it is
-      const not = ["!", ["in", ["coalesce", ["get", "name"], ""], ["literal", names]]];
-      this.map.setFilter(id, (names.length ? (base ? ["all", base, not] : not) : base ?? null) as maplibregl.FilterSpecification | null);
-    }
+  private addKeepout() {
+    const m = this.map;
+    if (!m.hasImage("ko-route")) m.addImage("ko-route", { width: 16, height: 16, data: new Uint8Array(16 * 16 * 4) });
+    for (const [id, source] of [["trip-keepout", "trip"], ["focus-keepout", "focus"]] as const)
+      m.addLayer({
+        id,
+        type: "symbol",
+        source,
+        filter: ["==", ["geometry-type"], "LineString"],
+        layout: { "symbol-placement": "line", "symbol-spacing": 12, "icon-image": "ko-route", "icon-rotation-alignment": "map", "icon-allow-overlap": true, "icon-ignore-placement": false },
+        paint: { "icon-opacity": 0 },
+      });
+    m.addSource("keepout", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+    m.addLayer({
+      id: "keepout",
+      type: "symbol",
+      source: "keepout",
+      layout: { "icon-image": ["get", "img"], "icon-allow-overlap": true, "icon-ignore-placement": false, "icon-padding": 0 },
+      paint: { "icon-opacity": 0 },
+    });
+    // The line's end names are placed before the reserved space, so the route never pushes them out.
+    if (m.getLayer("focus-ends")) m.moveLayer("focus-ends");
+    this.koKey = "";
   }
 
   /** On Ride, the same "Wait here" callout as in the close-up, standing on the stop to walk to. */
@@ -199,6 +224,8 @@ export class BusMap {
     this.waitKey = key;
     this.waitMk?.remove();
     this.waitMk = c ? new maplibregl.Marker({ element: closeTag("here", c.text, c.colour, c.badge, c.to), anchor: "bottom" }).setLngLat(c.ll).addTo(this.map) : undefined;
+    // The "Wait here" callout names the line: the small line chip on the stop would say it twice.
+    document.body.classList.toggle("has-wait-tag", !!c);
   }
 
   /** On the way (Ride), shop and place names step back: only streets, stops and the route. */
@@ -255,7 +282,8 @@ export class BusMap {
       features: this.net.stops.map((s, i) => ({
         type: "Feature" as const,
         id: i,
-        properties: { stop: i, name: s.n.d ?? s.n.fr ?? "" },
+        // The same name as the sheet shows, in the map's language.
+        properties: { stop: i, name: nameOf(s.n, this.lang) },
         geometry: { type: "Point" as const, coordinates: s.ll },
       })),
     };
@@ -327,11 +355,20 @@ export class BusMap {
       filter: ["==", ["geometry-type"], "Point"],
       paint: {
         // The line's 2 ends: bigger and filled; the stops between: white with a ring in the line's colour.
-        "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, ["case", ["boolean", ["get", "end"], false], 4.5, 3], 16, ["case", ["boolean", ["get", "end"], false], 8, 5]],
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, ["case", ["boolean", ["get", "end"], false], 6, 3.5], 16, ["case", ["boolean", ["get", "end"], false], 9, 6]],
         "circle-color": ["case", ["boolean", ["get", "end"], false], ["get", "colour"], P.stop],
-        "circle-stroke-color": ["get", "colour"],
-        "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 11, 2, 16, 3],
+        "circle-stroke-color": ["case", ["boolean", ["get", "end"], false], P.stop, ["get", "colour"]],
+        "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 11, 2, 16, ["case", ["boolean", ["get", "end"], false], 2, 3]],
       },
+    });
+    // The line's 2 ends, named, in the same placement as every other label.
+    m.addLayer({
+      id: "focus-ends",
+      type: "symbol",
+      source: "focus",
+      filter: ["all", ["==", ["geometry-type"], "Point"], ["boolean", ["get", "end"], false]],
+      layout: { "text-field": ["get", "name"], "text-font": ["Noto Sans Medium"], "text-size": 13, "text-variable-anchor": ["top", "bottom", "left", "right"], "text-radial-offset": 1, "text-max-width": 10 },
+      paint: { "text-color": P.ink, "text-halo-color": P.paper, "text-halo-width": 1.5 },
     });
     // The other trips on offer, faint and grey under the chosen one, as a maps app shows them:
     // a second stop nearby, and the walk to it, can be seen at a glance.
@@ -357,6 +394,15 @@ export class BusMap {
       type: "line",
       source: "trip",
       filter: ["==", ["get", "kind"], "walk"],
+      layout: { "line-cap": "round", "line-join": "round" },
+      paint: { "line-color": P.walk, "line-width": 4, "line-dasharray": [0, 1.6] },
+    });
+    // On Ride: from the rider to the stop, redrawn as they walk (on every trip, the Trambus too).
+    m.addSource("me-walk", { type: "geojson", data: this.meWalk ?? empty() });
+    m.addLayer({
+      id: "me-walk",
+      type: "line",
+      source: "me-walk",
       layout: { "line-cap": "round", "line-join": "round" },
       paint: { "line-color": P.walk, "line-width": 4, "line-dasharray": [0, 1.6] },
     });
@@ -388,6 +434,7 @@ export class BusMap {
         "circle-stroke-width": 2,
       },
     });
+    this.addKeepout();
 
     if (!bind) return;
     const pick = (e: MapMouseEvent) => {
@@ -542,7 +589,10 @@ export class BusMap {
     const bounds = new maplibregl.LngLatBounds();
     for (const leg of j.legs) {
       if (leg.kind === "walk") {
-        const coords = leg.path ?? [leg.from, leg.to];
+        // The walk ends on the stop (or the destination) itself, not at the street corner nearest it.
+        const coords = [...(leg.path ?? [leg.from, leg.to])];
+        if (dist(coords.at(-1)!, leg.to) > 3) coords.push(leg.to);
+        if (dist(coords[0], leg.from) > 3) coords.unshift(leg.from);
         coords.forEach((c) => bounds.extend(c));
         features.push({ type: "Feature", properties: { kind: "walk" }, geometry: { type: "LineString", coordinates: coords } });
         continue;
@@ -550,6 +600,11 @@ export class BusMap {
       const line = this.net.lines[leg.line];
       const v = line.variants[leg.variant];
       const seg = sliceLine(v.shape, v.along[leg.board], v.along[leg.alight]);
+      // The coloured line leaves from the stop's disc and ends at the stop you get off at.
+      const onLl = this.net.stops[v.stops[leg.board]].ll;
+      const offLl = this.net.stops[v.stops[leg.alight]].ll;
+      if (seg.length && dist(seg[0], onLl) > 3) seg.unshift(onLl);
+      if (seg.length && dist(seg.at(-1)!, offLl) > 3) seg.push(offLl);
       seg.forEach((c) => bounds.extend(c));
       const colour = visible(line.colour, this.dark ? "#111417" : "#ffffff");
       features.push({ type: "Feature", properties: { kind: "ride", colour }, geometry: { type: "LineString", coordinates: seg } });
@@ -557,10 +612,12 @@ export class BusMap {
         features.push({ type: "Feature", properties: { kind: "stop", colour, stop: v.stops[i] }, geometry: { type: "Point", coordinates: this.net.stops[v.stops[i]].ll } });
       // Where to wait: the boarding stop pin, the same on the trip, the close-up, Ride and the stop page.
       const on = this.net.stops[v.stops[leg.board]];
-      this.marker(on.ll, boardPin(colour), "center");
-      this.marker(on.ll, badge(line.brt ? "Trambus" : line.ref, colour, "board"), "bottom").setOffset([0, -18]);
+      this.marker(on.ll, boardPin(line.colour), "center");
+      this.marker(on.ll, badge(line.brt ? "Trambus" : line.ref, line.colour, "board"), "bottom").setOffset([0, -18]);
       const off = this.net.stops[v.stops[leg.alight]];
-      this.marker(off.ll, badge(off.n.d ?? labels?.alight ?? "", colour, "alight"), "bottom");
+      // Where to get off is named, unless it's near the destination: the destination's own name says it.
+      const dest = j.legs.at(-1)!.kind === "walk" ? (j.legs.at(-1) as { to: LngLat }).to : off.ll;
+      if (dist(off.ll, dest) > 400) this.marker(off.ll, badge(nameOf(off.n, this.lang) || (labels?.alight ?? ""), colour, "alight"), "bottom");
     }
     this.lastTrip = { type: "FeatureCollection", features };
     src?.setData(this.lastTrip);
@@ -585,7 +642,10 @@ export class BusMap {
     const colour = visible(line.colour, this.dark ? "#111417" : "#ffffff");
     const features: GeoJSON.Feature[] = [
       { type: "Feature", properties: { colour }, geometry: { type: "LineString", coordinates: v.shape } },
-      ...v.stops.map((s, i) => ({ type: "Feature" as const, properties: { colour, stop: s, end: i === 0 || i === v.stops.length - 1 }, geometry: { type: "Point" as const, coordinates: this.net.stops[s].ll } })),
+      ...v.stops.map((s, i) => {
+        const end = i === 0 || i === v.stops.length - 1;
+        return { type: "Feature" as const, properties: { colour, stop: s, end, name: end ? nameOf(this.net.stops[s].n, this.lang) : "" }, geometry: { type: "Point" as const, coordinates: this.net.stops[s].ll } };
+      }),
     ];
     // Road number signs sit over the route, not under it.
     if (this.map.getLayer("roads_shields")) this.map.moveLayer("roads_shields");
@@ -660,7 +720,13 @@ export class BusMap {
       tw.style.zIndex = "2";
       this.closeMark(c.twin.ll, tw);
     }
-    for (const l of c.landmarks) this.closeMark(l.ll, closeTag("place", l.text));
+    for (const l of c.landmarks) {
+      const tag = closeTag("place", l.text);
+      // Beside the start, it sits under the start's dot, with no leader, clear of the start's tag and line.
+      if (l.below) tag.classList.add("close-hang");
+      const mk = this.closeMark(l.below && c.start ? c.start.ll : l.ll, tag, l.below ? "top" : "bottom");
+      if (l.below) mk.setOffset([0, 22]);
+    }
     if (c.start) this.closeMark(c.start.ll, closeTag("start", c.start.text));
     this.closeMark(c.ll, closeTag("here", c.text, c.colour, c.badge, c.to));
     this.closeMark(c.ll, boardPin(c.colour), "center");
@@ -690,10 +756,13 @@ export class BusMap {
     this.map.getContainer().append(back);
     this.closeBack = back;
     // Looking the way the bus goes: the stop is on the right, as it is in the street.
-    m.easeTo({ center: c.ll, zoom: 18.6, pitch: 62, bearing: c.hd, padding: this.padding(), duration: motion(1200) });
+    // The stop low enough that both callouts fit above it, the Start bar below with no empty band.
+    m.easeTo({ center: c.ll, zoom: 18.6, pitch: 62, bearing: c.hd, padding: { top: 160, bottom: 120, left: 24, right: 24 }, duration: motion(1200) });
   }
-  private closeMark(ll: LngLat, el: HTMLElement, anchor: "bottom" | "bottom-left" | "center" = "bottom") {
-    this.closeMarks.push(new maplibregl.Marker({ element: el, anchor, pitchAlignment: "viewport", rotationAlignment: "viewport" }).setLngLat(ll).addTo(this.map));
+  private closeMark(ll: LngLat, el: HTMLElement, anchor: "bottom" | "bottom-left" | "center" | "top" | "right" = "bottom") {
+    const mk = new maplibregl.Marker({ element: el, anchor, pitchAlignment: "viewport", rotationAlignment: "viewport" }).setLngLat(ll).addTo(this.map);
+    this.closeMarks.push(mk);
+    return mk;
   }
   /** Back from the close-up: flat map, north up, the trip in frame again. */
   endCloseUp(refit = true) {
@@ -742,11 +811,13 @@ export class BusMap {
   private driveIn(path: LngLat[], colour: string, busRef = "") {
     const el = document.createElement("div");
     el.className = "close-bus";
-    el.style.setProperty("--c", colour);
-    el.innerHTML = `<svg viewBox="0 0 24 48" aria-hidden="true"><rect x="2" y="2" width="20" height="44" rx="5" fill="var(--c)" stroke="#fff" stroke-width="2"/><rect x="4" y="4" width="16" height="4" rx="1.5" fill="#000" opacity=".35"/><text x="12" y="30" text-anchor="middle" font-size="12" font-weight="700" fill="var(--t, #fff)" transform="rotate(90 12 26)">${busRef}</text></svg>`;
+    el.style.setProperty("--c", badgeFill(colour).bg);
+    void busRef; // the callout names the line; the bus carries no number
+    el.innerHTML = `<svg viewBox="0 0 24 48" aria-hidden="true"><rect x="2" y="2" width="20" height="44" rx="5" fill="var(--c)" stroke="#fff" stroke-width="2"/><rect x="4" y="4" width="16" height="4" rx="1.5" fill="#000" opacity=".35"/></svg>`;
     const legs: number[] = [0];
     for (let i = 1; i < path.length; i++) legs.push(legs[i - 1] + dist(path[i - 1], path[i]));
-    const total = legs.at(-1)!;
+    // The bus pulls up just before the stop, so the stop's disc stays clear and the two read apart.
+    const total = Math.max(0, legs.at(-1)! - 30);
     const at = (d: number): [LngLat, number] => {
       let i = 1;
       while (i < path.length - 1 && legs[i] < d) i++;
@@ -846,10 +917,17 @@ export class BusMap {
   fit(b: maplibregl.LngLatBounds) {
     this.framed = b;
     this.riderMoved = false;
+    this.clearPadding();
     this.map.fitBounds(b, { padding: this.padding(), maxZoom: 16.5, duration: motion(600) });
   }
+  /** A camera move's padding stays on the map and adds to the next frame's: start each frame from none. */
+  private clearPadding() {
+    this.map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
+  }
   private refit() {
-    if (this.framed && !this.riderMoved) this.map.fitBounds(this.framed, { padding: this.padding(), maxZoom: 16.5, duration: 0 });
+    if (!this.framed || this.riderMoved) return;
+    this.clearPadding();
+    this.map.fitBounds(this.framed, { padding: this.padding(), maxZoom: 16.5, duration: 0 });
   }
 
   /** Keep the rider in view (ride mode); `zoom` brings the map closer, never further, e.g. near the stop. */
@@ -861,6 +939,21 @@ export class BusMap {
   }
   zoom() {
     return this.map.getZoom();
+  }
+  private meWalk?: FC;
+  setMeWalk(a?: LngLat, b?: LngLat) {
+    this.meWalk = a && b ? { type: "FeatureCollection", features: [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: [a, b] } }] } : empty();
+    (this.map.getSource("me-walk") as GeoJSONSource | undefined)?.setData(this.meWalk);
+  }
+  private centred = false;
+  /** Home: the rider in the middle of the map above the sheet, at street level; once per visit. */
+  centreOnce(ll: LngLat) {
+    if (this.centred || this.riderMoved) return;
+    this.centred = true;
+    // An offset, not padding: padding given to a camera move stays on the map and would shrink every
+    // later frame (the trip, a stop).
+    const p = this.padding();
+    this.map.easeTo({ center: ll, zoom: 14.5, offset: [0, (p.top - (p.bottom - 68)) / 2], duration: motion(400) });
   }
 
   /** Keep content clear of the panel: bottom sheet on phones, side panel on wide screens. */
@@ -892,26 +985,6 @@ export class BusMap {
 }
 
 
-const LABEL_LAYERS = ["pois", "roads_labels_minor", "roads_labels_major", "places_subplace", "places_locality", "address_label", "water_label_ocean", "water_waterway_label"];
-
-/** A basemap filter as an expression (legacy ["in", "kind", a, b] forms converted), or null if it can't be. */
-function asExpression(f: unknown): unknown {
-  if (f === undefined || f === null) return undefined;
-  if (!Array.isArray(f)) return null;
-  const [op, ...a] = f as [string, ...unknown[]];
-  if (op === "all" || op === "any") {
-    const parts = a.map(asExpression);
-    return parts.some((x) => x === null) ? null : [op, ...parts.filter((x) => x !== undefined)];
-  }
-  if (typeof a[0] !== "string") return f; // already an expression: ["in", ["get", ...], ...]
-  const get = a[0] === "$type" ? ["geometry-type"] : ["get", a[0]];
-  if (op === "in") return ["in", get, ["literal", a.slice(1)]];
-  if (op === "!in") return ["!", ["in", get, ["literal", a.slice(1)]]];
-  if (op === "==" || op === "!=" || op === "<" || op === ">" || op === "<=" || op === ">=") return [op, get, a[1]];
-  if (op === "has") return ["has", a[0]];
-  if (op === "!has") return ["!", ["has", a[0]]];
-  return null;
-}
 
 function pin(kind: "origin" | "dest", label?: string) {
   const el = document.createElement("div");
@@ -941,7 +1014,7 @@ export interface CloseUp {
   badge: string; // the line's ref
   colour: string;
   twin?: { ll: LngLat; text: string; badge?: string }; // the other direction's stop, across the road
-  landmarks: { ll: LngLat; text: string }[];
+  landmarks: { ll: LngLat; text: string; below?: boolean }[];
   path?: LngLat[]; // the route's last stretch into the stop, in travel order: a bus drives it
   start?: { ll: LngLat; text: string }; // where the trip starts, when it's close
   to?: string; // "→ Vallée des Oiseaux": where this stop's bus goes
@@ -955,8 +1028,9 @@ function closeTag(kind: "here" | "other" | "place" | "start", text: string, colo
   const el = document.createElement("div");
   el.className = `close-tag close-${kind}`;
   if (colour) {
-    el.style.setProperty("--c", colour);
-    el.style.setProperty("--t", badgeColours(colour).text);
+    const f = badgeFill(colour);
+    el.style.setProperty("--c", f.bg);
+    el.style.setProperty("--t", f.text);
   }
   const label = document.createElement("div");
   label.className = "close-label";
@@ -965,7 +1039,11 @@ function closeTag(kind: "here" | "other" | "place" | "start", text: string, colo
   if (badge) {
     const b = document.createElement("b");
     b.className = "close-badge";
-    b.textContent = badge;
+    if (badge === "Trambus") {
+      b.innerHTML = tramSvg;
+      b.setAttribute("aria-label", "Trambus");
+    }
+    else b.textContent = badge;
     top.append(b);
   }
   const s = document.createElement("span");
@@ -987,7 +1065,7 @@ function closeTag(kind: "here" | "other" | "place" | "start", text: string, colo
 export function boardPin(colour: string) {
   const el = document.createElement("div");
   el.className = "board-pin";
-  el.style.setProperty("--c", colour);
+  el.style.setProperty("--c", badgeFill(colour).bg);
   el.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17h-1v-11a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v11h-1M6 13h12M6 9h12M8 17a1 1 0 1 0 2 0a1 1 0 1 0-2 0M14 17a1 1 0 1 0 2 0a1 1 0 1 0-2 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   return el;
 }
@@ -995,12 +1073,16 @@ function badge(text: string, colour: string, kind: "board" | "alight") {
   const el = document.createElement("div");
   el.className = `stop-badge stop-badge-${kind}`;
   // Black or white text on a fill nudged until it reads (white on the Trambus orange didn't).
-  const bc = kind === "board" ? badgeColours(colour) : undefined;
+  const bc = kind === "board" ? badgeFill(colour) : undefined;
   el.style.setProperty("--c", bc?.bg ?? colour);
   if (bc) el.style.setProperty("--on", bc.text);
   const s = document.createElement("span");
   const name = document.createElement("b"); // the name alone, so a long one can end in "…" without clipping the pointer
-  name.textContent = text;
+  if (text === "Trambus" && kind === "board") {
+    name.innerHTML = tramSvg;
+    name.setAttribute("aria-label", "Trambus");
+  }
+  else name.textContent = text;
   s.append(name);
   el.title = text;
   el.append(s);

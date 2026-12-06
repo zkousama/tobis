@@ -41,3 +41,6 @@ export function badgeColours(hex: string): { bg: string; text: string } {
   for (let i = 0; i < 30 && contrast(luminance(toHex(c)), t) < 4.5; i++) c = c.map((v) => (text === DARK_TEXT ? v + (255 - v) * 0.08 : v * 0.92)) as [number, number, number];
   return { bg: toHex(c), text };
 }
+
+/** A line's badge fill and text, the same on the sheet, the callouts and the map chips. */
+export const badgeFill = (c: string) => badgeColours(visible(c, "#ffffff", 1.6));

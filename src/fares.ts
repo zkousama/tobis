@@ -1,3 +1,4 @@
+import { getLang } from "./i18n.ts";
 import type { Line, Network, Variant } from "./network.ts";
 import type { Journey, RideLeg } from "./router.ts";
 
@@ -77,4 +78,9 @@ export function tripFare(net: Network, j: Journey): number | undefined {
 
 // Wrapped in a left-to-right isolate so "≈ 5 DH" keeps its order inside Arabic text.
 // A no-break space: "5 DH" never splits across two lines.
-export const fmtDH = (n: number) => `\u2066${n % 1 ? n.toFixed(2).replace(/0$/, "") : n}\u00a0DH\u2069`;
+/** "5 DH"; in Darija "5 دراهم" (1 درهم, 2–10 دراهم, 11 and up درهم). */
+export const fmtDH = (n: number) => {
+  const x = n % 1 ? n.toFixed(2).replace(/0$/, "") : String(n);
+  if (getLang() !== "ar") return `\u2066${x}\u00a0DH\u2069`;
+  return `\u2068${x}\u00a0${Number.isInteger(n) && n >= 2 && n <= 10 ? "دراهم" : "درهم"}\u2069`;
+};

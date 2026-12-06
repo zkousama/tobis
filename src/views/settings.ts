@@ -1,4 +1,4 @@
-import { getLang, LANGS, setLang, t, type Lang } from "../i18n.ts";
+import { getLang, LANGS, setLang, t, type Lang, sep } from "../i18n.ts";
 import { h, icon } from "../ui/dom.ts";
 import { getTheme, setTheme, type Theme } from "../theme.ts";
 import { fmtDH, hasCard, setHasCard } from "../fares.ts";
@@ -86,13 +86,13 @@ export function aboutBody() {
     ),
     h("p", { class: "fine" }, t("shareTimesNote")),
     h("h3", { class: "section-title label" }, t("helpOfflineTitle")),
-    h("p", { class: "fine" }, offline.total && offline.done >= offline.total ? [icon.check(), " ", t("offlineReady")] : offline.total ? `${t("downloading")} · ${Math.floor((offline.done / offline.total) * 100)} %` : t("helpOffline")),
+    h("p", { class: "fine offline-state" }, offline.total && offline.done >= offline.total ? [icon.check(), h("span", null, t("offlineReady"))] : offline.total ? `${t("downloading")} · ${Math.floor((offline.done / offline.total) * 100)} %` : t("helpOffline")),
     h("h3", { class: "section-title label" }, t("helpInstallTitle")),
     installBlock(),
     h("button", { class: "cta", onclick: () => go({ name: "help" }) }, h("span", { class: "plus" }, "?"), t("helpLink")),
     h("p", null, t("aboutText")),
     dataNote(),
-    h("p", { class: "fine" }, [t("dataAlsa"), t("dataAmalway"), t("dataOverture")].join(" · ")),
+    h("p", { class: "fine" }, [t("dataAlsa"), t("dataAmalway"), t("dataOverture")].join(sep())),
     h(
       "p",
       { class: "fine" },

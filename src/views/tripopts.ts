@@ -18,7 +18,10 @@ function dayLabel(d: Date) {
   const days = Math.round((dayStart(d).getTime() - dayStart(new Date()).getTime()) / 86400_000);
   if (days === 0) return t("today");
   if (days === 1) return t("tomorrow");
-  return new Intl.DateTimeFormat(getLang() === "ar" ? "ar-MA" : getLang(), { weekday: "short", day: "numeric" }).format(d);
+  // Weekday then day, in every language: "Tue 8", "mar. 8", "الثلاثاء 8".
+  const lg = getLang();
+  const wd = new Intl.DateTimeFormat(lg === "ar" ? "ar-MA" : lg, { weekday: lg === "ar" ? "long" : "short" }).format(d);
+  return `${wd} ${d.getDate()}`;
 }
 /** What the "when" chip says: "Partir maintenant", "Départ 07:30 · demain", "Arrivée avant 08:00". */
 export function whenSummary() {
@@ -39,7 +42,7 @@ let avoidOpen = false; // the grid of lines to avoid, folded until asked for
 export const tripPanelOpen = () => openPanel !== null;
 
 export function tripControls() {
-  const whenPanel = h("div", { class: "trip-panel", hidden: openPanel !== "when" }, whenBody());
+  const whenPanel = h("div", { class: `trip-panel${whenStage === "menu" ? " when-pop" : ""}`, hidden: openPanel !== "when" }, whenBody());
   const optPanel = h("div", { class: "trip-panel", hidden: openPanel !== "options" }, optionsBody());
   const toggle = (which: "when" | "options" | null) => {
     openPanel = which;
@@ -59,6 +62,7 @@ export function tripControls() {
           if (which === "when" && openPanel !== "when") {
             whenStage = "menu";
             whenPanel.replaceChildren(whenBody());
+            whenPanel.classList.add("when-pop");
           }
           toggle(openPanel === which ? null : which);
           // On a phone, room for the options and the trips they change; the time needs no more than half.
@@ -105,7 +109,7 @@ function pickedChip(label: string, clear: () => void) {
 
 // The panel's last line: "Fermer", and what else belongs there (reset).
 const panelEnd = (...extra: (HTMLElement | null)[]) =>
-  h("div", { class: "panel-end" }, ...extra, h("button", { class: "link", type: "button", onclick: () => closePanel() }, t("close")));
+  h("div", { class: "panel-end" }, ...extra, h("button", { class: "btn btn-primary panel-done", type: "button", onclick: () => closePanel() }, t("done")));
 
 /**
  * When: now, leave at, or arrive by, as in every maps app. A time picked changes the trips at once (no
@@ -189,13 +193,13 @@ function whenBody() {
         "div",
         { class: "when-time" },
         h("button", { class: "step-btn", type: "button", "aria-label": t("earlier"), onclick: step(-15) }, icon.back()),
-        time,
+        h("label", { class: "time-tap" }, time, h("span", { class: "time-caret", "aria-hidden": "true", onclick: () => (time as HTMLInputElement).showPicker?.() }, icon.caretDown())),
         h("button", { class: "step-btn", type: "button", "aria-label": t("later15"), onclick: step(15) }, icon.chevron()),
       ),
       h(
         "button",
         {
-          class: "btn btn-small btn-primary when-done",
+          class: "btn btn-primary panel-done when-done",
           type: "button",
           onclick: () => {
             whenStage = "menu";

@@ -1,6 +1,6 @@
 import { waitFor, type Journey, type RideLeg } from "../router.ts";
 import { bearing, dist, sliceLine, type LngLat } from "../geo.ts";
-import { fmtDistance, fmtMinutes, fmtStops, getLang, t, toArrow } from "../i18n.ts";
+import { fmtDistance, fmtMinutes, fmtStops, getLang, t, toArrow, sep } from "../i18n.ts";
 import { h, icon, lineBadge } from "../ui/dom.ts";
 import { visible } from "../ui/colour.ts";
 import { fareFor, fmtDH, hasCard } from "../fares.ts";
@@ -8,7 +8,7 @@ import { bmap, net, nm, render, state, vTo } from "../app/state.ts";
 import { go, setSheet } from "../app/nav.ts";
 import { rideRefs, startTime, tripHash } from "../app/plan.ts";
 import { clock } from "./tripopts.ts";
-import { departFor, shownDepart } from "../depart.ts";
+import { departFor, shownDepart, shownUpTo } from "../depart.ts";
 import { cardNote, header, journeyFare, legChips, lineNotices, mustCross, stopLine, variantOf } from "./common.ts";
 
 export const DIRS = {
@@ -82,12 +82,12 @@ function showStop(stop: number, leg: RideLeg) {
   const line = net.lines[leg.line];
   const twin = s.tw !== undefined ? net.stops[s.tw] : undefined;
   const from = state.from && dist(state.from.ll, s.ll) < 250 ? state.from : undefined;
-  // A landmark right where you start would only stack its tag on yours.
+  // Every place the sheet names is in the picture (one beside the start hangs below its spot).
   const places = [s.near, twin?.near]
     .filter((p): p is number => p !== undefined)
     .filter((p, i, a) => a.indexOf(p) === i)
     .map((p) => net.places[p])
-    .filter((p) => dist(p.ll, s.ll) < 120 && !(from && dist(p.ll, from.ll) < 35));
+    .filter((p) => dist(p.ll, s.ll) < 120);
   // The stop across the road, with where its buses go: it tells you which bus not to wait for.
   const away = twin ? line.variants.find((x) => x !== variantOf(leg) && x.stops.includes(s.tw!)) : undefined;
   // The panel steps aside so the street has the screen, with Start trip in a bar; back when it ends.
@@ -98,13 +98,13 @@ function showStop(stop: number, leg: RideLeg) {
     hd,
     text: t("waitHere"),
     back: t("backToTrip"),
-    badge: line.brt ? "T" : line.ref,
-    colour: visible(line.colour),
-    twin: twin ? { ll: twin.ll, text: t("otherDirection"), badge: away ? (line.brt ? "T" : line.ref) : undefined } : undefined,
+    badge: line.brt ? "Trambus" : line.ref,
+    colour: line.colour,
+    twin: twin ? { ll: twin.ll, text: t("otherDirection"), badge: away ? (line.brt ? "Trambus" : line.ref) : undefined } : undefined,
     twinTo: away ? `${toArrow()} ${vTo(away)}` : undefined,
     to: `${toArrow()} ${vTo(variantOf(leg))}`,
     go: { text: t("startTrip"), onclick: () => go({ name: "ride", index: state.journeys.findIndex((x) => x.legs.includes(leg)) }) },
-    landmarks: places.map((p) => ({ ll: p.ll, text: nm(p.n) })),
+    landmarks: places.map((p) => ({ ll: p.ll, text: nm(p.n), below: !!from && dist(p.ll, from.ll) < 60 })),
     path: lead(leg),
     // Where you set off from, when it's in the picture: so "cross the road" is something you can see.
     start: from ? { ll: from.ll, text: from.kind === "me" ? t("myLocation") : nm(from.label) } : undefined,
@@ -123,14 +123,14 @@ export function tripBody(index: number) {
       const toDest = i === j.legs.length - 1;
       const next = j.legs[i + 1] as RideLeg | undefined;
       const boardAt = toDest ? undefined : variantOf(next!).stops[next!.board];
-      const target = boardAt === undefined ? nm(state.to?.label) : nm(net.stops[boardAt].n);
       const cross = boardAt !== undefined && mustCross(leg.from, boardAt, leg.metres);
       steps.push(
         h(
           "li",
           { class: "tl tl-walk" },
           h("span", { class: "tl-mark tl-walk-icon" }, icon.walk()),
-          h("div", { class: "tl-main" }, h("span", null, `${toDest ? t("stepArrive") : cross ? t("stepCrossTo") : t("stepWalkTo")} ${target}`), h("small", { class: "muted" }, `${fmtMinutes(leg.seconds)} · ${fmtDistance(leg.metres)} · ${heading(leg.from, leg.to)}`)),
+          // The verb alone: the next row names the stop (or the destination) in big type.
+          h("div", { class: "tl-main" }, h("span", { class: "tl-verb" }, toDest ? t("rideWalkDest") : cross ? t("rideCross") : t("rideWalkStop")), h("small", { class: "muted" }, [fmtMinutes(leg.seconds), fmtDistance(leg.metres), heading(leg.from, leg.to)].join(sep()))),
         ),
       );
       return;
@@ -232,7 +232,13 @@ export function tripBody(index: number) {
         "div",
         { class: "trip-sum-main" },
         h("span", { class: "journey-time" }, fmtMinutes(tripSpan(j).minutes * 60)),
-        h("span", { class: "trip-sum-meta" }, [tripSpan(j).text, `${fmtDistance(j.walkMetres)} ${t("walkMin")}`, fare ? fmtDH(fare) : null].filter(Boolean).join(" · ")),
+        h("span", { class: "trip-sum-when" }, tripSpan(j).text),
+        // The same "up to" as the trip's card: the duration is an estimate, and this is how long it can take.
+        h(
+          "span",
+          { class: "trip-sum-meta" },
+          [(shownUpTo.get(j) ?? 0) > tripSpan(j).minutes + 1 ? t("upTo", `\u2066${shownUpTo.get(j)}\u2069 ${t("min")}`) : null, `${fmtDistance(j.walkMetres)} ${t("walkMin")}`, fare ? fmtDH(fare) : null].filter(Boolean).join(sep()),
+        ),
       ),
       h("a", { class: "icon-btn share-wa", href: whatsappUrl(j), target: "_blank", rel: "noopener", "aria-label": t("shareWhatsApp") }, icon.whatsapp()),
     ),

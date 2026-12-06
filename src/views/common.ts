@@ -1,7 +1,7 @@
 import type { Journey, RideLeg } from "../router.ts";
 import type { Line } from "../network.ts";
 import { dist, onFarSide, type LngLat } from "../geo.ts";
-import { getLang, t } from "../i18n.ts";
+import { getLang, t, sep } from "../i18n.ts";
 import { h, icon, lineBadge } from "../ui/dom.ts";
 import { fmtDH, hasCard, setHasCard, tripFare } from "../fares.ts";
 import { bmap, current, net, nm, state } from "../app/state.ts";
@@ -140,16 +140,20 @@ function markChosen(k: number) {
  * rider has to find the stop itself: its own screen, where to board or get off). In a list of
  * stops the landmark is left out: it's nearly always a pharmacy, and it repeats on every row.
  */
-export function stopLine(stop: number, landmark = true) {
+export function stopLine(stop: number, landmark = true, withArea = true) {
   const s = net.stops[stop];
   // Where a stop has a twin across the road, what's in sight is what tells the two apart: a place next
   // to this one, else the one beside the twin, which is across the road from here.
   const twin = s.tw !== undefined ? net.stops[s.tw] : undefined;
   const across = !landmark ? undefined : s.na && s.near !== undefined ? net.places[s.near] : !s.nc && twin?.nc && !twin.na && twin.near !== undefined ? net.places[twin.near] : undefined;
   const near = landmark && !across && s.near !== undefined ? net.places[s.near] : undefined;
-  const area = s.area !== undefined ? net.places[s.area] : undefined;
-  const bits = [across ? `${t("across")} ${nm(across.n)}` : near ? `${t("near")} ${nm(near.n)}` : null, area ? nm(area.n) : null].filter(Boolean);
-  return bits.length ? h("small", { class: "muted" }, bits.join(" · ")) : null;
+  // The area, unless the stop's name already says it ("Les Amicales Mosquée" in Les Amicales).
+  const fold = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const areaRaw = withArea && s.area !== undefined ? net.places[s.area] : undefined;
+  const area = areaRaw && !fold(nm(s.n)).includes(fold(nm(areaRaw.n))) && !fold(nm(areaRaw.n)).includes(fold(nm(s.n))) ? areaRaw : undefined;
+  const iso = (x: string) => `\u2068${x}\u2069`;
+  const bits = [across ? `${t("across")} ${iso(nm(across.n))}` : near ? `${t("near")} ${iso(nm(near.n))}` : null, area ? iso(nm(area.n)) : null].filter(Boolean);
+  return bits.length ? h("small", { class: "muted" }, bits.join(sep())) : null;
 }
 
 export function segmented<T extends string>(options: { id: T; label: string; lang?: string }[], currentId: T, pick: (id: T) => void) {

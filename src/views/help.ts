@@ -42,7 +42,7 @@ export function helpBody(section?: string) {
         t("helpFindTitle"),
         h("ol", { class: "help-steps" }, (["helpFind1", "helpFind2", "helpFind3", "helpFind4"] as const).map((k) => h("li", null, ...rich(t(k))))),
         h("p", { class: "tl-note" }, icon.info(), h("span", null, t("helpFindNote"))),
-        h("button", { class: "btn btn-small", onclick: () => pasteFromClipboard("to") }, icon.link(), t("pasteLink")),
+        h("button", { class: "btn btn-secondary help-action", onclick: () => pasteFromClipboard("to") }, icon.link(), t("pasteLink")),
       ),
     ),
     sec("what", t("helpWhatTitle"), list(["helpWhat1", "helpWhat2", "helpWhat3", "helpWhat4"])),

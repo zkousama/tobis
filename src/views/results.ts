@@ -1,5 +1,5 @@
 import { dist } from "../geo.ts";
-import { fmtDistance, fmtMinutes, getLang, t } from "../i18n.ts";
+import { fmtDistance, fmtMinutes, getLang, t, sep } from "../i18n.ts";
 import { h, icon } from "../ui/dom.ts";
 import { fmtDH } from "../fares.ts";
 import { buildOptions, learnVot, nearTie, recommend, tradeoff, winners, type Option } from "../compare.ts";
@@ -7,9 +7,9 @@ import { getPrefs, savePrefs } from "../app/prefs.ts";
 import { walkPace } from "../pace.ts";
 import { net, nm, router, state } from "../app/state.ts";
 import { go } from "../app/nav.ts";
-import { startTime } from "../app/plan.ts";
+import { recents, setEndpoint, startTime } from "../app/plan.ts";
 import { clock, tripControls } from "./tripopts.ts";
-import { departFor, shownDepart } from "../depart.ts";
+import { departFor, shownDepart, shownUpTo } from "../depart.ts";
 import { cardDue, dataNote, legChips, linesAt, mustCross, previewTrip, stopLine } from "./common.ts";
 
 export function resultsBody() {
@@ -55,6 +55,16 @@ export function resultsBody() {
       h("span", { class: "row-icon" }, icon.pin()),
       h("p", null, t("samePlace")),
       h("div", { class: "tip-actions" }, h("button", { class: "btn btn-small btn-primary", onclick: () => go({ name: "search", field: "to" }) }, t("changeDest"))),
+      // Somewhere you went before is one tap away.
+      ...(() => {
+        const rec = recents().filter((ep) => dist(ep.ll, to.ll) >= 80).slice(0, 3);
+        return rec.length
+          ? [
+              h("h3", { class: "section-title label" }, t("recent")),
+              h("ul", { class: "list" }, rec.map((ep) => h("li", null, h("button", { class: "row", onclick: () => setEndpoint("to", ep) }, h("span", { class: "row-icon" }, icon.clock()), h("span", { class: "row-main" }, h("span", null, nm(ep.label)), ep.sub ? h("small", { class: "muted" }, nm(ep.sub)) : null), icon.chevron())))),
+            ]
+          : [];
+      })(),
     );
   if (!state.journeys.length)
     return h(
@@ -96,9 +106,10 @@ export function compareBlock(extraNote: Node | null = null) {
     // Both directions often share a name: say when this one is across the road from the start.
     const first = j?.legs[0];
     const cross = d?.stop !== undefined && first?.kind === "walk" && mustCross(first.from, d.stop, first.metres);
-    const stopName = d?.stop !== undefined ? `${nm(net.stops[d.stop].n)}${cross ? `${t("comma")}${t("acrossRoad")}` : ""}` : "";
+    void cross; // the Trip walk row and the close-up say which side of the road
+    const stopName = d?.stop !== undefined ? `\u2068${nm(net.stops[d.stop].n)}\u2069` : "";
     const lineName = line ? (line.brt ? t("brt") : `${t("lineWord")} ${line.ref}`) : "";
-    const catchLine = !line ? null : d!.catchAt && w.mode !== "arrive" ? t("catchAt", lineName, clock(d!.catchAt), stopName) : t("fromStop", stopName);
+    const catchLine = !line ? null : d!.catchAt && w.mode !== "arrive" ? t("catchAt", lineName, clock(d!.catchAt), stopName) : stopName;
     const walk = d && d.walkSeconds > 30 ? `${fmtMinutes(d.walkSeconds)} ${t("walkMin")}` : null;
     const every = d?.everyMinutes ? (line?.headway ? t("everyN", d.everyMinutes) : t("everyAbout", d.everyMinutes)) : null;
     let times: string;
@@ -140,6 +151,7 @@ export function compareBlock(extraNote: Node | null = null) {
           [...(unsure(o) ? [t("nightUnsure")] : []), ...(i === 0 ? [] : [nearTie(ranked[0], o, prefs) && t("nearTie"), win.fast === o && t("prioFast"), win.cheap === o && t("prioCheap"), win.walk === o && t("prioWalk")])].filter(Boolean) as string[],
           longest,
           i === 0 ? null : tradeText(ranked[0], o),
+          i === 0 ? 0 : tradeoff(ranked[0], o).dMin,
           cardTimes(o),
           () => {
             // Picking something other than the top option teaches the app a little.
@@ -172,8 +184,8 @@ export function tradeText(best: Option, o: Option) {
   const { dMin, dDH } = tradeoff(best, o);
   const bits: string[] = [];
   if (dDH !== undefined && dDH !== 0) bits.push(dDH < 0 ? t("tradeCheaper", fmtNum(-dDH)) : t("tradeDearer", fmtNum(dDH)));
-  if (Math.abs(dMin) >= 1) bits.push(dMin > 0 ? t("tradeSlower", dMin) : t("tradeFaster", -dMin));
-  return bits.length ? bits.join(" · ") : null;
+  void dMin; // the minutes go next to the duration ("+8 min")
+  return bits.length ? bits.join(sep()) : null;
 }
 export const fmtNum = (n: number) => (n % 1 ? n.toFixed(1).replace(".", getLang() === "en" ? "." : ",") : String(n));
 
@@ -187,7 +199,7 @@ export interface CardTimes {
 }
 
 // A trip, the way a maps app lists it: times and duration, the lines, when and where to get on, the walk.
-export function optionRow(o: Option, first: boolean, tags: string[], _longest: number, trade: string | null, when: CardTimes, onChoose: () => void) {
+export function optionRow(o: Option, first: boolean, tags: string[], _longest: number, trade: string | null, dMin: number, when: CardTimes, onChoose: () => void) {
   const j = o.journey !== undefined ? state.journeys[o.journey] : undefined;
   let head: Node;
   if (o.kind === "transit" && j) head = legChips(j);
@@ -202,22 +214,28 @@ export function optionRow(o: Option, first: boolean, tags: string[], _longest: n
           `${o.kind === "transit" || o.kind === "walk" ? "" : "≈ "}${fmtDH(o.cost.low)}${o.perCar ? ` ${t("perCar")}` : ""}`
         : `≈ ⁦${o.cost.low}–${o.cost.high} DH⁩`;
   const hi = Math.max(1, Math.round(o.range[1] / 60));
+  if (j) shownUpTo.set(j, hi);
   const range = hi > when.minutes + 1 ? t("upTo", `\u2066${hi}\u2069 ${t("min")}`) : null;
   const card = cardDue(j);
   const body = [
     tags.length ? h("div", { class: "opt-tags" }, tags.map((x) => h("span", { class: `opt-tag${x === t("nightUnsure") ? " opt-tag-warn" : ""}` }, x))) : null,
     // 1: the duration is the card's headline; at the end, when you'd get there.
-    h("div", { class: "opt-row opt-head" }, h("span", { class: "opt-dur" }, fmtMinutes(when.minutes * 60)), h("span", { class: "opt-clock" }, when.times)),
+    h(
+      "div",
+      { class: "opt-row opt-head" },
+      h("span", { class: "opt-dur-wrap" }, h("span", { class: "opt-dur" }, fmtMinutes(when.minutes * 60)), Math.abs(dMin) >= 1 ? h("span", { class: "opt-delta" }, `${dMin > 0 ? "+" : "−"}${fmtMinutes(Math.abs(dMin) * 60)}`) : null),
+      h("span", { class: "opt-clock" }, when.times),
+    ),
     // 2: the legs, with a unit on every walk; at the end, the fare.
     h("div", { class: "opt-row" }, head, h("span", { class: "ticket-fare" }, price, card ? h("span", { class: "fare-card" }, t("cardPlus", fmtDH(card))) : null)),
     // 3: where to get on, and which side of the road.
-    when.catchLine ? h("p", { class: "opt-catch" }, when.catchLine) : null,
+    when.catchLine ? h("p", { class: "opt-catch" }, icon.bus(), h("span", null, when.catchLine)) : null,
     // 4: how often it comes and how long it can take; on the others, what this one costs you.
     when.walkLine || range || trade
       ? h(
           "div",
           { class: "opt-row opt-meta" },
-          h("span", null, when.walkLine || range ? icon.repeat() : null, [when.walkLine, range].filter(Boolean).join(" · ")),
+          h("span", null, when.walkLine || range ? icon.repeat() : null, [when.walkLine, range].filter(Boolean).join(sep())),
           trade ? h("span", { class: "opt-trade" }, trade) : null,
         )
       : null,

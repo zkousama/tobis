@@ -212,7 +212,7 @@ async function runProfile(P) {
   const setLang = (l) => run((l) => (localStorage.setItem("lang", l), true), l);
   const clearPrefs = () => run(() => (["skipBrt", "skipBus", "avoidLines", "card:BHNS", "avoidWalk", "route", "vot", "speak"].forEach((k) => localStorage.removeItem(k)), true));
   const tripOptions = () => until("trip options", () => document.querySelectorAll(".option").length);
-  const optionLines = () => run(() => [...document.querySelectorAll(".option")].map((o) => [...o.querySelectorAll(".badge")].map((b) => b.textContent.trim())));
+  const optionLines = () => run(() => [...document.querySelectorAll(".option")].map((o) => [...o.querySelectorAll(".badge")].map((b) => (b.getAttribute("aria-label") ?? b.textContent.trim()))));
 
   // ---------- the scenarios ----------
   await step("home: map, rows, no sideways scroll", async () => {
@@ -287,7 +287,7 @@ async function runProfile(P) {
       await until(`'${q}' to find ${want}`, (src) => new RegExp(src, "i").test(document.querySelector(".results-list")?.textContent ?? ""), 8000, want.source);
     }
     await typeSearch("32");
-    await until("line 32", () => [...document.querySelectorAll(".results-list .badge")].some((b) => b.textContent.trim() === "32"));
+    await until("line 32", () => [...document.querySelectorAll(".results-list .badge")].some((b) => (b.getAttribute("aria-label") ?? b.textContent.trim()) === "32"));
     await shot("search");
     await audit("search");
   });
@@ -377,7 +377,8 @@ async function runProfile(P) {
     // when you'd get there, as an estimate: "arrivée vers ⁦10:46⁩".
     ok(/vers\D{0,3}\d\d:\d\d/.test(await text(".opt-clock")), `no "about" arrival time ("${await text(".opt-clock")}")`);
     ok(/Trambus à \D{0,3}\d\d:\d\d\D{0,3} de /.test(await text(".opt-catch")), `no "Trambus à HH:MM de <stop>" ("${await text(".opt-catch")}")`);
-    ok(/De /.test(await text(".opt-catch")), "a bus card doesn't say which stop it leaves from");
+    // A bus card names the stop it leaves from (row 3: the stop's name, with a bus-stop icon).
+    ok(await run(() => [...document.querySelectorAll(".option")].some((o) => !o.querySelector(".badge-brt") && o.querySelector(".opt-catch")?.textContent.trim())), "a bus card doesn't say which stop it leaves from");
     // The walk is in the card's leg strip, with its unit: "🚶 1 min".
     ok(/\d+\s*min/.test(await text(".option .walk-chip")), "no walk on the cards");
     // Route callouts on the map, as in a maps app: shown without overlapping, and a tap chooses that trip.
@@ -516,7 +517,7 @@ async function runProfile(P) {
     await open(SITE + "?trip" + TRIP);
     await tripOptions();
     // The Trambus option, whichever rank it has.
-    await run(() => ([...document.querySelectorAll(".option")].find((o) => /Trambus/.test(o.textContent)).click(), true));
+    await run(() => ([...document.querySelectorAll(".option")].find((o) => o.querySelector(".badge-brt")).click(), true));
     await until("the trip steps", () => document.querySelector(".tl-stop"));
     ok(await run(() => !!document.querySelector(".card-note")), "no card note");
     await shot("trip");
@@ -537,7 +538,7 @@ async function runProfile(P) {
     await tripOptions();
     await click(".option");
     await until("the trip", () => document.querySelector(".share-wa") && document.querySelector(".tl-board .badge"));
-    const sent = await run(() => ({ href: document.querySelector(".share-wa").href, lines: [...document.querySelectorAll(".tl-board .badge")].map((b) => b.textContent.trim()) }));
+    const sent = await run(() => ({ href: document.querySelector(".share-wa").href, lines: [...document.querySelectorAll(".tl-board .badge")].map((b) => (b.getAttribute("aria-label") ?? b.textContent.trim())) }));
     ok(sent.href.startsWith("https://wa.me/?text="), `the button goes to ${sent.href}`);
     const [said, link] = decodeURIComponent(sent.href.slice("https://wa.me/?text=".length)).split("\n");
     ok(said === "Trajet en bus de Talborjt à Dcheira, sur Tobis :", `the message says "${said}"`);
@@ -546,7 +547,7 @@ async function runProfile(P) {
     // Opened by whoever gets it: the same trip, on the same lines.
     await open(link.replace("/#", "/?wa2#"));
     await until("the trip it opened", () => document.querySelector(".sheet.view-trip .tl-board .badge"));
-    const got = await run(() => ({ lines: [...document.querySelectorAll(".tl-board .badge")].map((b) => b.textContent.trim()), ends: [...document.querySelectorAll(".tl-place strong")].map((s) => s.textContent.trim()) }));
+    const got = await run(() => ({ lines: [...document.querySelectorAll(".tl-board .badge")].map((b) => (b.getAttribute("aria-label") ?? b.textContent.trim())), ends: [...document.querySelectorAll(".tl-place strong")].map((s) => s.textContent.trim()) }));
     ok(got.lines.join() === sent.lines.join(), `opened on ${got.lines.join()}, sent on ${sent.lines.join()}`);
     ok(got.ends.join(" > ") === "Talborjt > Dcheira", `opened ${got.ends.join(" > ")}`);
   });
@@ -594,7 +595,7 @@ async function runProfile(P) {
     await click(".option");
     await until("the trip", () => document.querySelector(".tl-board .badge"));
     const leg = await run(() => ({
-      line: document.querySelector(".tl-board .badge").textContent.trim(),
+      line: (document.querySelector(".tl-board .badge").getAttribute("aria-label") ?? document.querySelector(".tl-board .badge").textContent.trim()),
       board: document.querySelector(".tl-stop .tl-stop-name").textContent.trim(),
       alight: document.querySelector(".tl-off .tl-stop-name").textContent.trim(),
     }));
@@ -671,12 +672,12 @@ async function runProfile(P) {
     }
     // The first finished ride asks, once, to share ride times; nothing is shared before "Oui".
     await until("the question after the ride", () => document.querySelector(".ride-ask .btn"));
-    const asking = await run(() => ({ q: document.querySelector(".ride-ask-q").textContent, buttons: [...document.querySelectorAll(".ride-ask .btn")].map((b) => b.textContent.trim()), on: localStorage.getItem("shareTimes") }));
+    const asking = await run(() => ({ q: document.querySelector(".ride-ask-q").textContent, buttons: [...document.querySelectorAll(".ride-ask .btn")].map((b) => (b.getAttribute("aria-label") ?? b.textContent.trim())), on: localStorage.getItem("shareTimes") }));
     ok(asking.q === "Partager vos temps de trajet pour améliorer les estimations ?", `asked "${asking.q}"`);
     ok(asking.buttons.join() === "Oui,Non", `buttons ${asking.buttons.join()}`);
     ok(asking.on === null, "ride times are shared before the rider said yes");
     await audit("ride, the question after it");
-    await run(() => ([...document.querySelectorAll(".ride-ask .btn")].find((b) => b.textContent.trim() === "Oui").click(), true));
+    await run(() => ([...document.querySelectorAll(".ride-ask .btn")].find((b) => (b.getAttribute("aria-label") ?? b.textContent.trim()) === "Oui").click(), true));
     await until("the answer noted", () => document.querySelector(".ride-ask [role=status]")?.textContent === "Merci. Modifiable dans les Réglages.");
     ok(await run(() => localStorage.getItem("shareTimes") === "1" && localStorage.getItem("shareTimesAsked") === "1"), "'Oui' didn't turn on sharing");
     await run(() => (localStorage.removeItem("shareTimes"), true));
@@ -692,7 +693,7 @@ async function runProfile(P) {
     await click(".option");
     await until("the trip", () => document.querySelector(".tl-board .badge"));
     const leg = await run(() => ({
-      line: document.querySelector(".tl-board .badge").textContent.trim(),
+      line: (document.querySelector(".tl-board .badge").getAttribute("aria-label") ?? document.querySelector(".tl-board .badge").textContent.trim()),
       board: document.querySelector(".tl-stop .tl-stop-name").textContent.trim(),
       alight: document.querySelector(".tl-off .tl-stop-name").textContent.trim(),
     }));
@@ -775,7 +776,7 @@ async function runProfile(P) {
     await open(SITE + "?council");
     await click(".sheet-body .row", "Toutes les lignes");
     await until("the lines list", () => document.querySelectorAll(".sheet-body .row").length > 30);
-    const pick = (ref) => run((r) => ([...document.querySelectorAll(".sheet-body .row")].find((x) => x.querySelector(".badge")?.textContent.trim() === r).click(), true), ref);
+    const pick = (ref) => run((r) => ([...document.querySelectorAll(".sheet-body .row")].find((x) => (x.querySelector(".badge")?.getAttribute("aria-label") ?? x.querySelector(".badge")?.textContent.trim()) === r).click(), true), ref);
     await pick("8B");
     await until("line 8B", () => document.querySelector(".line"));
     ok(/Tracé approximatif/.test(await text(".tip-unconfirmed")), "line 8B doesn't say its route is approximate");
@@ -814,7 +815,7 @@ async function runProfile(P) {
   const openLine = async (ref) => {
     await click(".sheet-body .row", "Toutes les lignes");
     await until("the lines list", () => document.querySelectorAll(".sheet-body .row").length > 30);
-    await run((r) => ([...document.querySelectorAll(".sheet-body .row")].find((x) => x.querySelector(".badge")?.textContent.trim() === r).click(), true), ref);
+    await run((r) => ([...document.querySelectorAll(".sheet-body .row")].find((x) => (x.querySelector(".badge")?.getAttribute("aria-label") ?? x.querySelector(".badge")?.textContent.trim()) === r).click(), true), ref);
     await until(`line ${ref}`, () => document.querySelector(".line"));
   };
   const openReportSheet = async (where) => {

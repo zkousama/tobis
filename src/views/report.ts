@@ -39,7 +39,7 @@ export function openReport(about: { l: string } | { s: string }, what: string) {
     h(
       "div",
       { class: "report-head" },
-      h("div", { class: "report-title" }, h("h2", { id: "report-title", tabindex: "-1" }, t("reportError")), h("p", { class: "muted" }, what)),
+      h("div", { class: "report-title" }, h("h2", { id: "report-title", tabindex: "-1" }, t("reportError")), h("p", { class: "report-about" }, "s" in about ? icon.stop() : null, h("span", null, "s" in about ? t("reportStop", `\u2068${what}\u2069`) : what))),
       h("button", { class: "icon-btn", type: "button", "aria-label": t("close"), onclick: () => dialog.close() }, icon.close()),
     ),
     h(

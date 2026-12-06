@@ -24,6 +24,8 @@ export function locate(fly: boolean, quiet = false): Promise<LngLat | undefined>
         }
         bmap?.setMe(ll, p.coords.accuracy);
         if (fly) bmap?.flyTo(ll, 16);
+        // Home opens on the rider, once: the map above the sheet shows where they are.
+        else if (current().name === "home" && !state.to) bmap?.centreOnce(ll);
         toast.classList.remove("show");
         if (current().name === "home" || current().name === "search") refreshPlanner();
         resolve(ll);

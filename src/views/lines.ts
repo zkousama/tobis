@@ -1,5 +1,5 @@
 import type { LngLat } from "../geo.ts";
-import { fmtDistance, fmtMinutes, fmtStops, t, toArrow } from "../i18n.ts";
+import { fmtDistance, fmtMinutes, fmtStops, t, toArrow, sep } from "../i18n.ts";
 import { visible } from "../ui/colour.ts";
 import { h, icon, lineBadge } from "../ui/dom.ts";
 import { fmtDH } from "../fares.ts";
@@ -74,13 +74,14 @@ export function lineBody(li: number, vi: number) {
         )
       : null;
   // Two short lines: the line itself, then what it costs.
-  const shape = [fmtStops(v.stops.length), fmtDistance(v.length), l.headway ? t("noteWait", l.headway) : null].filter(Boolean).join(" · ");
-  const cost = [l.fare?.kind === "flat" ? fmtDH(l.fare.normal) : null, l.fare?.kind === "flat" && l.fare.firstCard ? t("cardLine", fmtDH(l.fare.firstCard + l.fare.normal)) : null].filter(Boolean).join(" · ");
+  const shape = [fmtStops(v.stops.length), fmtDistance(v.length), l.headway ? t("noteWait", l.headway) : null].filter(Boolean).join(sep());
+  const cost = [l.fare?.kind === "flat" ? fmtDH(l.fare.normal) : null, l.fare?.kind === "flat" && l.fare.firstCard ? t("cardLine", fmtDH(l.fare.firstCard + l.fare.normal)) : null].filter(Boolean).join(sep());
   const facts = h("span", { class: "facts" }, h("span", { class: "facts-shape" }, shape), cost ? h("span", { class: "facts-cost" }, cost) : null);
   return h(
     "div",
     { class: "line" },
-    header(h("span", { class: "head-line" }, lineBadge(l.ref, l.colour, "lg"), h("span", null, vEnds(v))), facts),
+    // Badge, then what it is ("Trambus", "Line 3") over where it goes.
+    header(h("span", { class: "head-line" }, lineBadge(l.ref, l.colour, "lg"), h("span", { class: "head-line-text" }, h("small", { class: "eyebrow" }, l.brt ? t("brt") : `${t("lineWord")} ${l.ref}`), h("span", null, vEnds(v)))), facts),
     dirs,
     lineNotices(l),
     v.inferred ? h("p", { class: "fine", style: "margin:0 0 8px" }, t("orderInferred")) : null,
@@ -141,7 +142,7 @@ export function stopBody(si: number) {
         // The next one first, in minutes; then the clock times. No times: how often, if known.
         const inMin = passes.length ? Math.max(0, Math.round((passes[0].getTime() - Date.now()) / 60000)) : undefined;
         const when = passes.length
-          ? h("span", { class: "stop-when" }, h("b", null, t("inAbout", inMin!)), h("small", null, passes.map(clock).join(" · ")))
+          ? h("span", { class: "stop-when" }, h("b", null, t("inAbout", inMin!)), h("small", null, passes.map(clock).join(sep())))
           : h("small", { class: "muted" }, l.headway ? t("everyAbout", l.headway) : t("timesNotPublished"));
         return h(
           "li",
