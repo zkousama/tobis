@@ -1,3 +1,5 @@
+import { visible } from "./ui/colour.ts";
+import { dist } from "./geo.ts";
 import "./style.css";
 import "./theme.ts"; // applies the saved theme before anything is built, as before
 import { Router, type WalkFn } from "./router.ts";
@@ -102,8 +104,12 @@ function render() {
   sheet.className = `sheet view-${v.name}`;
   ride?.stop();
   setRide(undefined);
+  bmap?.setGuidance(v.name === "ride");
+  if (v.name !== "ride") bmap?.setWaitTag();
+  if (bmap?.inCloseUp && v.name !== "trip") bmap.endCloseUp(false);
   if (v.name !== "trip" && v.name !== "results" && v.name !== "ride") bmap?.clearTrip();
   if (v.name !== "line") bmap?.clearFocus();
+  bmap?.focusStop();
   bmap?.showNetwork(["home", "lines", "stop", "point", "search"].includes(v.name));
   switch (v.name) {
     case "home":
@@ -122,7 +128,11 @@ function render() {
       setSheet(tripPanelOpen() ? "full" : "half");
       sheetBody.append(planner("results"), resultsBody());
       if (state.journeys[0]) previewTrip(0);
-      else bmap?.setPins(state.from?.ll, state.to?.ll);
+      else {
+        bmap?.setPins(state.from?.ll, state.to?.ll);
+        // Already there: the neighbourhood, with its names, not one street.
+        if (state.from && state.to && dist(state.from.ll, state.to.ll) < 80) bmap?.flyTo(state.from.ll, 15);
+      }
       break;
     case "trip":
       try {
@@ -151,6 +161,11 @@ function render() {
       setSheet("half");
       sheetBody.append(stopBody(v.stop));
       bmap?.flyTo(net.stops[v.stop].ll, Math.max((bmap?.map.getZoom() ?? 16), 16));
+      {
+        // In the colour of the first line that stops here.
+        const li = net.lines.findIndex((l) => l.variants.some((x) => x.stops.includes(v.stop)));
+        bmap?.focusStop(net.stops[v.stop].ll, li >= 0 ? visible(net.lines[li].colour) : undefined);
+      }
       break;
     case "point":
       setSheet("half");

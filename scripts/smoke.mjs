@@ -373,12 +373,13 @@ async function runProfile(P) {
     // Line badges stay compact pills (a broken shared style once made them tall blobs).
     const tall = await run(() => Math.max(...[...document.querySelectorAll(".option .badge")].map((b) => b.getBoundingClientRect().height)));
     ok(tall <= 40, `a line badge is ${Math.round(tall)}px tall`);
-    // Times sit in direction marks (they read right inside Darija text): "⁦10:00⁩ – ⁦10:46⁩".
-    // Each card, as in a maps app: leave – arrive, then when and where to get on, and the walk.
-    ok(/\d\d:\d\d\D{0,3} – \D{0,3}\d\d:\d\d/.test(await text(".opt-clock")), `no leave – arrive times ("${await text(".opt-clock")}")`);
+    // Times sit in direction marks (they read right inside Darija text). Leaving now, each card says
+    // when you'd get there, as an estimate: "arrivée vers ⁦10:46⁩".
+    ok(/vers\D{0,3}\d\d:\d\d/.test(await text(".opt-clock")), `no "about" arrival time ("${await text(".opt-clock")}")`);
     ok(/Trambus à \D{0,3}\d\d:\d\d\D{0,3} de /.test(await text(".opt-catch")), `no "Trambus à HH:MM de <stop>" ("${await text(".opt-catch")}")`);
     ok(/De /.test(await text(".opt-catch")), "a bus card doesn't say which stop it leaves from");
-    ok(/à pied/.test(await text(".opt-meta")), "no walk on the cards");
+    // The walk is in the card's leg strip, with its unit: "🚶 1 min".
+    ok(/\d+\s*min/.test(await text(".option .walk-chip")), "no walk on the cards");
     // Route callouts on the map, as in a maps app: shown without overlapping, and a tap chooses that trip.
     await until("route callouts", () => document.querySelectorAll(".route-callout").length >= 2);
     await sleep(800);
@@ -415,13 +416,19 @@ async function runProfile(P) {
 
   await step("same start and end says so", async () => {
     await open(SITE + "?same#from=-9.59810,30.42020,Ici&to=-9.59812,30.42022,Ici");
-    await until("the message", () => /même endroit/.test(document.querySelector(".sheet-body").textContent));
+    await until("the message", () => /déjà/.test(document.querySelector(".sheet-body").textContent));
   });
 
   // Leave at / arrive by, tomorrow, at that time: each tap changes the trips at once (no "Apply").
-  const setWhen = async (seg, time) => {
+  // The time chip opens a menu (Now, Leave at…, Arrive by…); choosing a time opens the time row.
+  const openWhenMenu = async () => {
+    await run(() => (document.querySelector('.trip-chip[data-panel="when"][aria-expanded="true"]')?.click(), true));
     await run(() => (document.querySelector('.trip-chip[data-panel="when"][aria-expanded="false"]')?.click(), true));
-    await run((seg) => ([...document.querySelectorAll(".trip-panel:not([hidden]) .segmented button")][seg].click(), true), seg);
+    await until("the time menu", () => document.querySelector(".trip-panel:not([hidden]) .when-menu"));
+  };
+  const setWhen = async (seg, time) => {
+    await openWhenMenu();
+    await run((seg) => ([...document.querySelectorAll(".trip-panel:not([hidden]) .when-menu .radio-row")][seg].click(), true), seg);
     await until("the time field", () => document.querySelector(".trip-panel:not([hidden]) .time-input"));
     await run(() => ([...document.querySelectorAll(".trip-panel:not([hidden]) .day-chip")][1].click(), true));
     await until("tomorrow chosen", () => document.querySelectorAll(".trip-panel:not([hidden]) .day-chip")[1]?.getAttribute("aria-pressed") === "true");
@@ -442,14 +449,14 @@ async function runProfile(P) {
     await setWhen(1, "07:30");
     // Nothing leaves before 07:30 (a Trambus trip may leave a little later, timed to catch it).
     await until("07:30 departures", () => {
-      const starts = [...document.querySelectorAll(".opt-clock")].map((e) => e.textContent.replace(/[^\d:–]/g, "").split("–")[0]);
+      const starts = [...document.querySelectorAll(".opt-clock")].map((e) => e.textContent.replace(/[^\d:–→]/g, "").split(/[–→]/)[0]);
       return starts.length && starts.every((x) => x >= "07:30" && x < "08:30");
     });
     ok(/Départ.*07:30.*Demain/.test(await text(".trip-chip")), `chip says "${await text(".trip-chip")}"`);
     await setWhen(2, "08:00");
     await until("leave-before times", () => document.querySelector(".opt-clock") && [...document.querySelectorAll(".opt-clock")].every((e) => /Partez avant/.test(e.textContent)));
-    await run(() => (document.querySelector('.trip-chip[data-panel="when"][aria-expanded="false"]')?.click(), true));
-    await run(() => ([...document.querySelectorAll(".trip-panel:not([hidden]) .segmented button")][0].click(), true));
+    await openWhenMenu();
+    await run(() => ([...document.querySelectorAll(".trip-panel:not([hidden]) .when-menu .radio-row")][0].click(), true));
     await until("back to now", () => /Partir maintenant/.test(document.querySelector(".trip-chip").textContent));
   });
 
@@ -901,7 +908,7 @@ async function runProfile(P) {
     await until("the Trambus line", () => document.querySelector(".line"));
     await run(() => (document.querySelectorAll(".line .row")[5].click(), true));
     await until("the stop", () => document.querySelector(".stop"));
-    const passes = await until("passing times", () => document.querySelector(".stop-passes")?.textContent);
+    const passes = await until("passing times", () => document.querySelector(".stop-when small")?.textContent);
     ok(/10:\d\d.*10:\d\d/.test(passes), `passes at 10:00 are "${passes}"`);
     ok(/estimées/.test(await text(".stop .fine")), "no 'estimated' note");
     await audit("stop with passing times");
@@ -984,11 +991,15 @@ async function runProfile(P) {
     const light = await run(() => getComputedStyle(document.body).backgroundColor);
     ok(dark !== light, `dark and light look the same (${dark})`);
     await run(() => ([...document.querySelectorAll(".about .segmented")][1].querySelectorAll("button")[0].click(), true));
-    for (const label of ["J'ai la carte", "Ne pas proposer"]) {
-      await click(".setting-row", label);
-      ok(await run((l) => [...document.querySelectorAll(".setting-row")].find((r) => r.textContent.includes(l)).getAttribute("aria-checked") === "true", label), `${label}: switch didn't turn on`);
-      await click(".setting-row", label);
-    }
+    const checked = (l) => run((l) => [...document.querySelectorAll(".setting-row")].find((r) => r.textContent.includes(l)).getAttribute("aria-checked") === "true", l);
+    await click(".setting-row", "J'ai la carte");
+    ok(await checked("J'ai la carte"), "J'ai la carte: switch didn't turn on");
+    await click(".setting-row", "J'ai la carte");
+    // "Proposer le Trambus" is on by default; a tap turns it off, a second back on.
+    ok(await checked("Proposer le Trambus"), "Proposer le Trambus is off by default");
+    await click(".setting-row", "Proposer le Trambus");
+    ok(!(await checked("Proposer le Trambus")), "Proposer le Trambus: switch didn't turn off");
+    await click(".setting-row", "Proposer le Trambus");
   });
 
   await step("help: every section", async () => {

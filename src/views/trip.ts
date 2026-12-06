@@ -1,14 +1,14 @@
 import { waitFor, type Journey, type RideLeg } from "../router.ts";
-import { bearing, type LngLat } from "../geo.ts";
-import { fmtDistance, fmtMinutes, fmtStops, getLang, t } from "../i18n.ts";
+import { bearing, dist, sliceLine, type LngLat } from "../geo.ts";
+import { fmtDistance, fmtMinutes, fmtStops, getLang, t, toArrow } from "../i18n.ts";
 import { h, icon, lineBadge } from "../ui/dom.ts";
 import { visible } from "../ui/colour.ts";
 import { fareFor, fmtDH, hasCard } from "../fares.ts";
 import { bmap, net, nm, render, state, vTo } from "../app/state.ts";
-import { go } from "../app/nav.ts";
+import { go, setSheet } from "../app/nav.ts";
 import { rideRefs, startTime, tripHash } from "../app/plan.ts";
 import { clock } from "./tripopts.ts";
-import { departFor } from "../depart.ts";
+import { departFor, shownDepart } from "../depart.ts";
 import { cardNote, header, journeyFare, legChips, lineNotices, mustCross, stopLine, variantOf } from "./common.ts";
 
 export const DIRS = {
@@ -28,8 +28,9 @@ export function heading(a: LngLat, b: LngLat) {
 function tripSpan(j: Journey) {
   const w = state.when;
   if (w.mode === "arrive") return { minutes: Math.round(j.seconds / 60), text: t("whenSummaryArrive", clock(new Date(w.at))) };
-  const d = departFor(net, j, startTime());
-  return { minutes: Math.max(1, Math.round((d.arrive.getTime() - d.leave.getTime()) / 60000)), text: `${clock(d.leave)} – ${clock(d.arrive)}` };
+  const d = shownDepart.get(j) ?? departFor(net, j, startTime());
+  const minutes = Math.max(1, Math.round((d.arrive.getTime() - d.leave.getTime()) / 60000));
+  return { minutes, text: w.mode === "depart" ? t("leaveArriveAbout", clock(d.leave), clock(d.arrive)) : t("arriveAbout", clock(d.arrive)) };
 }
 
 /** WhatsApp with a message ready: where the trip goes, and a link that opens the same trip in Tobis. */
@@ -40,10 +41,76 @@ function whatsappUrl(j: Journey) {
   return `https://wa.me/?text=${encodeURIComponent(`${text}\n${link}`)}`;
 }
 
-// A stop's name zooms the map onto it, as tapping a step does in a maps app: close enough to see
-// which side of the road it's on.
-const stopName = (stop: number) =>
-  h("button", { class: "tl-stop-name", onclick: () => bmap?.flyTo(net.stops[stop].ll, 17.5) }, nm(net.stops[stop].n));
+// A stop's name zooms the map onto it, as tapping a step does in a maps app. Where the bus gets on, the
+// map goes down into the street instead: the stop on its side, the other direction's across the road.
+const stopName = (stop: number, board?: RideLeg) =>
+  h("button", { class: "tl-stop-name", onclick: () => (board ? showStop(stop, board) : bmap?.flyTo(net.stops[stop].ll, 17.5)) }, nm(net.stops[stop].n));
+
+/**
+ * The line's last ~90 m before the stop where you get on: the bus in the close-up drives it. The route
+ * runs down the middle of the road and the stop is on the kerb, so over the last 35 m the bus eases
+ * across to the kerb, as it does when it pulls in.
+ */
+function lead(leg: RideLeg) {
+  const v = variantOf(leg);
+  const at = v.along[leg.board];
+  if (at === undefined || at < 30) return undefined;
+  const raw = sliceLine(v.shape, Math.max(0, at - 90), at);
+  if (raw.length < 2) return undefined;
+  const pts: LngLat[] = [raw[0]]; // every ~4 m, so the pull-in is a curve and not one sideways step
+  for (let i = 1; i < raw.length; i++) {
+    const n = Math.max(1, Math.round(dist(raw[i - 1], raw[i]) / 4));
+    for (let k = 1; k <= n; k++) pts.push([raw[i - 1][0] + ((raw[i][0] - raw[i - 1][0]) * k) / n, raw[i - 1][1] + ((raw[i][1] - raw[i - 1][1]) * k) / n]);
+  }
+  const end = pts.at(-1)!, kerb = net.stops[v.stops[leg.board]].ll;
+  if (dist(end, kerb) > 30) return pts; // the stop is far off the drawn route: don't swerve to it
+  const off = [kerb[0] - end[0], kerb[1] - end[1]];
+  let left = 0; // metres to the end
+  for (let i = pts.length - 1; i >= 0; i--) {
+    if (i < pts.length - 1) left += dist(pts[i], pts[i + 1]);
+    const w = Math.max(0, 1 - left / 35);
+    const ease = w * w * (3 - 2 * w);
+    pts[i] = [pts[i][0] + off[0] * ease, pts[i][1] + off[1] * ease];
+  }
+  return pts;
+}
+
+function showStop(stop: number, leg: RideLeg) {
+  const s = net.stops[stop];
+  const hd = s.hd;
+  if (hd === undefined || !bmap) return bmap?.flyTo(s.ll, 17.5);
+  const line = net.lines[leg.line];
+  const twin = s.tw !== undefined ? net.stops[s.tw] : undefined;
+  const from = state.from && dist(state.from.ll, s.ll) < 250 ? state.from : undefined;
+  // A landmark right where you start would only stack its tag on yours.
+  const places = [s.near, twin?.near]
+    .filter((p): p is number => p !== undefined)
+    .filter((p, i, a) => a.indexOf(p) === i)
+    .map((p) => net.places[p])
+    .filter((p) => dist(p.ll, s.ll) < 120 && !(from && dist(p.ll, from.ll) < 35));
+  // The stop across the road, with where its buses go: it tells you which bus not to wait for.
+  const away = twin ? line.variants.find((x) => x !== variantOf(leg) && x.stops.includes(s.tw!)) : undefined;
+  // The panel steps aside so the street has the screen, with Start trip in a bar; back when it ends.
+  setSheet("peek");
+  const map = bmap;
+  setTimeout(() => void map.closeUp({
+    ll: s.ll,
+    hd,
+    text: t("waitHere"),
+    back: t("backToTrip"),
+    badge: line.brt ? "T" : line.ref,
+    colour: visible(line.colour),
+    twin: twin ? { ll: twin.ll, text: t("otherDirection"), badge: away ? (line.brt ? "T" : line.ref) : undefined } : undefined,
+    twinTo: away ? `${toArrow()} ${vTo(away)}` : undefined,
+    to: `${toArrow()} ${vTo(variantOf(leg))}`,
+    go: { text: t("startTrip"), onclick: () => go({ name: "ride", index: state.journeys.findIndex((x) => x.legs.includes(leg)) }) },
+    landmarks: places.map((p) => ({ ll: p.ll, text: nm(p.n) })),
+    path: lead(leg),
+    // Where you set off from, when it's in the picture: so "cross the road" is something you can see.
+    start: from ? { ll: from.ll, text: from.kind === "me" ? t("myLocation") : nm(from.label) } : undefined,
+    onBack: () => setSheet("half"),
+  }), 280);
+}
 
 export function tripBody(index: number) {
   const j = state.journeys[index];
@@ -110,11 +177,12 @@ export function tripBody(index: number) {
         h(
           "div",
           { class: "tl-main" },
-          stopName(boardStop),
+          stopName(boardStop, leg),
+          // The bus to take here and where it goes: the same "[3] → Vallée des Oiseaux" as on Ride.
+          h("div", { class: "tl-board" }, lineBadge(line.ref, line.colour, "sm"), h("bdi", null, `${toArrow()} ${vTo(v)}`)),
           stopLine(boardStop),
-          firstRide ? h("button", { class: "link tl-other", onclick: () => go({ name: "pickStop", which: "board" }) }, t("otherStop")) : null,
-          h("div", { class: "tl-board" }, `${line.taxi ? t("takeTaxi") : t("stepTake")} `, lineBadge(line.ref, line.colour), ` ${t("towards")} `, h("strong", null, vTo(v))),
           note(icon.clock(), waitNote),
+          firstRide ? h("button", { class: "link tl-other", onclick: () => go({ name: "pickStop", which: "board" }) }, t("otherStop")) : null,
           lineNotices(line, true),
         ),
       ),
@@ -150,6 +218,8 @@ export function tripBody(index: number) {
   });
   steps.push(h("li", { class: "tl tl-place" }, h("span", { class: "tl-mark tl-end" }, icon.dest()), h("div", { class: "tl-main" }, h("strong", null, nm(state.to?.label)))));
   const fare = journeyFare(j);
+  const firstLeg = j.legs.find((l): l is RideLeg => l.kind === "ride");
+  const firstBoard = firstLeg ? { stop: variantOf(firstLeg).stops[firstLeg.board], leg: firstLeg } : undefined;
   return h(
     "div",
     { class: "trip" },
@@ -158,15 +228,21 @@ export function tripBody(index: number) {
       "div",
       { class: "trip-summary" },
       // The same times as the trip's card: leave – arrive, the walk timed to the first bus where its line has times.
-      h("span", { class: "journey-time" }, fmtMinutes(tripSpan(j).minutes * 60)),
-      h("span", { class: "muted" }, `${tripSpan(j).text} · ${fmtDistance(j.walkMetres)} ${t("walkMin")}${fare ? ` · ${fmtDH(fare)}` : ""}`),
+      h(
+        "div",
+        { class: "trip-sum-main" },
+        h("span", { class: "journey-time" }, fmtMinutes(tripSpan(j).minutes * 60)),
+        h("span", { class: "trip-sum-meta" }, [tripSpan(j).text, `${fmtDistance(j.walkMetres)} ${t("walkMin")}`, fare ? fmtDH(fare) : null].filter(Boolean).join(" · ")),
+      ),
+      h("a", { class: "icon-btn share-wa", href: whatsappUrl(j), target: "_blank", rel: "noopener", "aria-label": t("shareWhatsApp") }, icon.whatsapp()),
     ),
     // Start sits under the summary, as in a maps app: seen at once, and never floating over the steps.
+    // Under it, the street view of where to wait, for the stop the first bus leaves from.
     h(
       "div",
       { class: "trip-start" },
       h("button", { class: "btn btn-primary", onclick: () => go({ name: "ride", index }) }, icon.arrow(), t("startTrip")),
-      h("a", { class: "share-wa", href: whatsappUrl(j), target: "_blank", rel: "noopener" }, icon.whatsapp(), h("span", null, t("shareWhatsApp"))),
+      firstBoard && net.stops[firstBoard.stop].hd !== undefined ? h("button", { class: "btn btn-secondary", onclick: () => showStop(firstBoard.stop, firstBoard.leg) }, icon.stop(), t("seeStop")) : null,
     ),
     h("ol", { class: "timeline" }, steps),
     h("p", { class: "fine" }, t("estimates")),

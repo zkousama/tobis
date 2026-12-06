@@ -30,9 +30,10 @@ export function trambusSettings(): Node[] {
       "div",
       { class: "setting-list" },
       f?.firstCard ? settingToggle(t("haveCardSetting"), () => hasCard(brt.ref), () => setHasCard(brt.ref, !hasCard(brt.ref))) : null,
+      // Said as what it does when on: suggesting the Trambus, on unless the rider turns it off.
       settingToggle(
-        t("skipBrt"),
-        skipBrt,
+        t("suggestBrt"),
+        () => !skipBrt(),
         () => {
           try {
             localStorage.setItem("skipBrt", skipBrt() ? "0" : "1");
@@ -85,7 +86,7 @@ export function aboutBody() {
     ),
     h("p", { class: "fine" }, t("shareTimesNote")),
     h("h3", { class: "section-title label" }, t("helpOfflineTitle")),
-    h("p", { class: "notice" }, offline.total && offline.done >= offline.total ? [icon.check(), " ", t("offlineReady")] : offline.total ? `${t("downloading")} · ${Math.floor((offline.done / offline.total) * 100)} %` : t("helpOffline")),
+    h("p", { class: "fine" }, offline.total && offline.done >= offline.total ? [icon.check(), " ", t("offlineReady")] : offline.total ? `${t("downloading")} · ${Math.floor((offline.done / offline.total) * 100)} %` : t("helpOffline")),
     h("h3", { class: "section-title label" }, t("helpInstallTitle")),
     installBlock(),
     h("button", { class: "cta", onclick: () => go({ name: "help" }) }, h("span", { class: "plus" }, "?"), t("helpLink")),

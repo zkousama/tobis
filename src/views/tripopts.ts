@@ -7,7 +7,7 @@ import { h, icon, lineBadge } from "../ui/dom.ts";
 import { net, nm, render, router, state } from "../app/state.ts";
 import { setSheet } from "../app/nav.ts";
 import { avoidedLines, plan, setAvoided, setMode, skipBrt, skipBus } from "../app/plan.ts";
-import { header, linesAt, segmented } from "./common.ts";
+import { header, linesAt } from "./common.ts";
 import { getPrefs, prefsChanged, routeOf, routePrefs, savePrefs, type RoutePref } from "../app/prefs.ts";
 import { DEFAULT_VOT } from "../compare.ts";
 
@@ -34,6 +34,7 @@ export function optionsCount() {
 }
 
 let openPanel: "when" | "options" | null = null;
+let whenStage: "menu" | "pick" = "menu"; // the 3 choices first; the time once "Leave at" or "Arrive by" is chosen
 let avoidOpen = false; // the grid of lines to avoid, folded until asked for
 export const tripPanelOpen = () => openPanel !== null;
 
@@ -55,14 +56,18 @@ export function tripControls() {
         "data-panel": which,
         "aria-expanded": openPanel === which ? "true" : "false",
         onclick: () => {
+          if (which === "when" && openPanel !== "when") {
+            whenStage = "menu";
+            whenPanel.replaceChildren(whenBody());
+          }
           toggle(openPanel === which ? null : which);
-          // On a phone, room for the panel and the trips it changes, which update as you choose.
-          setSheet(openPanel ? "full" : "half");
+          // On a phone, room for the options and the trips they change; the time needs no more than half.
+          setSheet(openPanel === "options" ? "full" : "half");
         },
       },
       ic,
       h("span", null, label),
-      icon.chevron(),
+      icon.caretDown(),
     );
   const n = optionsCount();
   const picked = [
@@ -124,6 +129,7 @@ function whenBody() {
     "aria-label": t("time"),
     value: hhmm,
     step: 300,
+    onclick: () => (time as HTMLInputElement).showPicker?.(),
     // "change", not "input": the phone's wheels send it once, when they close.
     onchange: () => {
       const [hh, mm] = time.value.split(":").map(Number);
@@ -152,35 +158,54 @@ function whenBody() {
       dayLabel(d),
     );
   });
+  const choose = (id: "now" | "depart" | "arrive") => {
+    if (id !== "now") whenStage = "pick";
+    set(id, at);
+  };
+  const choice = (id: "now" | "depart" | "arrive", label: string) =>
+    h(
+      "button",
+      { class: "radio-row", type: "button", role: "radio", "aria-checked": mode === id ? "true" : "false", onclick: () => choose(id) },
+      h("span", { class: "radio-dot", "aria-hidden": "true" }),
+      h("span", null, label),
+    );
+  if (whenStage === "menu" || !later)
+    return h(
+      "div",
+      { class: "radio-group when-menu", role: "radiogroup", "aria-label": t("time") },
+      choice("now", t("whenNowShort")),
+      choice("depart", `${t("whenDepart")}…`),
+      choice("arrive", `${t("whenArrive")}…`),
+    );
+  // One row, as in a maps app: ‹ a quarter of an hour earlier, the time (a tap opens the phone's wheel),
+  // › a quarter later, then Done. The day under it.
   return h(
     "div",
-    null,
-    segmented<"now" | "depart" | "arrive">(
-      [
-        { id: "now", label: t("whenNowShort") },
-        { id: "depart", label: t("whenDepart") },
-        { id: "arrive", label: t("whenArrive") },
-      ],
-      mode,
-      (id) => set(id, at),
+    { class: "when-pick" },
+    h(
+      "div",
+      { class: "when-row" },
+      h(
+        "div",
+        { class: "when-time" },
+        h("button", { class: "step-btn", type: "button", "aria-label": t("earlier"), onclick: step(-15) }, icon.back()),
+        time,
+        h("button", { class: "step-btn", type: "button", "aria-label": t("later15"), onclick: step(15) }, icon.chevron()),
+      ),
+      h(
+        "button",
+        {
+          class: "btn btn-small btn-primary when-done",
+          type: "button",
+          onclick: () => {
+            whenStage = "menu";
+            closePanel();
+          },
+        },
+        t("done"),
+      ),
     ),
-    later
-      ? h(
-          "div",
-          { class: "when-pick" },
-          // One box, as in a maps app: ‹ a quarter of an hour earlier, the time, › a quarter later.
-          h(
-            "div",
-            { class: "when-time" },
-            h("button", { class: "step-btn", type: "button", "aria-label": t("earlier"), onclick: step(-15) }, icon.back()),
-            time,
-            h("button", { class: "step-btn", type: "button", "aria-label": t("later15"), onclick: step(15) }, icon.chevron()),
-          ),
-          h("div", { class: "day-chips" }, dayChips),
-          h("p", { class: "fine" }, t("whenNote")),
-        )
-      : null,
-    panelEnd(),
+    h("div", { class: "day-chips" }, dayChips),
   );
 }
 const roundUp = (d: Date) => new Date(Math.ceil(d.getTime() / 300_000) * 300_000);
@@ -266,7 +291,7 @@ function optionsBody() {
       "div",
       { class: "mode-chips" },
       mode(t("modeBus"), icon.bus(), !skipBus(), () => setMode("skipBus", !skipBus())),
-      mode(t("brt"), null, !skipBrt(), () => setMode("skipBrt", !skipBrt())),
+      mode(t("brt"), icon.tram(), !skipBrt(), () => setMode("skipBrt", !skipBrt())),
     ),
     avoidRow,
     grid,

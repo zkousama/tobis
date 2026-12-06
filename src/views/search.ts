@@ -86,7 +86,13 @@ export function planner(mode: "home" | "search" | "results", active?: "from" | "
     // Results: a way out that clears the trip (an installed iPhone app has no back button).
     mode === "results" ? h("button", { class: "icon-btn planner-back planner-close", "aria-label": t("newTrip"), title: t("newTrip"), onclick: newTrip }, icon.close()) : null,
     h("div", { class: "fields" }, fields),
-    mode === "results" ? h("button", { class: "icon-btn swap", "aria-label": t("swap"), onclick: swap }, icon.swap()) : null,
+    mode === "results"
+      ? (() => {
+          // Start and end in the same place: nothing to swap.
+          const same = !!state.from && !!state.to && dist(state.from.ll, state.to.ll) < 80;
+          return h("button", { class: "icon-btn swap", "aria-label": t("swap"), "aria-disabled": same ? "true" : undefined, onclick: () => !same && swap() }, icon.swap());
+        })()
+      : null,
   );
   setRefreshPlanner(() => {
     if (current().name === "results") el.replaceWith(planner("results"));

@@ -31,3 +31,6 @@ export function departFor(net: Network, j: Journey, from: Date): Depart {
   const afterBoarding = j.seconds - walk - first.wait;
   return { leave: new Date(pass.getTime() - walk * 1000), arrive: new Date(pass.getTime() + afterBoarding * 1000), catchAt: pass, stop, line: first.line, walkSeconds: walk, everyMinutes: every };
 }
+
+/** What the trip's card showed, per trip: the trip page shows the same times, never worked out again. */
+export const shownDepart = new WeakMap<Journey, Depart>();

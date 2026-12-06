@@ -9,7 +9,7 @@ import { net, nm, router, state } from "../app/state.ts";
 import { go } from "../app/nav.ts";
 import { startTime } from "../app/plan.ts";
 import { clock, tripControls } from "./tripopts.ts";
-import { departFor } from "../depart.ts";
+import { departFor, shownDepart } from "../depart.ts";
 import { cardDue, dataNote, legChips, linesAt, mustCross, previewTrip, stopLine } from "./common.ts";
 
 export function resultsBody() {
@@ -90,12 +90,13 @@ export function compareBlock(extraNote: Node | null = null) {
   const cardTimes = (o: Option): CardTimes => {
     const j = o.journey !== undefined ? state.journeys[o.journey] : undefined;
     const d = j ? departFor(net, j, startTime()) : undefined;
+    if (j && d) shownDepart.set(j, d);
     const minutes = Math.max(1, Math.round((d ? d.arrive.getTime() - d.leave.getTime() : o.seconds * 1000) / 60000));
     const line = d?.line !== undefined ? net.lines[d.line] : undefined;
     // Both directions often share a name: say when this one is across the road from the start.
     const first = j?.legs[0];
     const cross = d?.stop !== undefined && first?.kind === "walk" && mustCross(first.from, d.stop, first.metres);
-    const stopName = d?.stop !== undefined ? `${nm(net.stops[d.stop].n)}${cross ? `, ${t("acrossRoad")}` : ""}` : "";
+    const stopName = d?.stop !== undefined ? `${nm(net.stops[d.stop].n)}${cross ? `${t("comma")}${t("acrossRoad")}` : ""}` : "";
     const lineName = line ? (line.brt ? t("brt") : `${t("lineWord")} ${line.ref}`) : "";
     const catchLine = !line ? null : d!.catchAt && w.mode !== "arrive" ? t("catchAt", lineName, clock(d!.catchAt), stopName) : t("fromStop", stopName);
     const walk = d && d.walkSeconds > 30 ? `${fmtMinutes(d.walkSeconds)} ${t("walkMin")}` : null;
@@ -105,10 +106,13 @@ export function compareBlock(extraNote: Node | null = null) {
       const leave = new Date(w.at - o.range[1] * 1000);
       times = leave.getTime() < Date.now() ? t("tooLate") : t("leaveBefore", clock(leave));
     } else {
+      // Clock times are estimates: they say "about". Leaving now, only the arrival is worth a clock.
       const leave = d?.leave ?? startTime();
-      times = `${clock(leave)} – ${clock(d?.arrive ?? new Date(leave.getTime() + o.seconds * 1000))}`;
+      const arrive = clock(d?.arrive ?? new Date(leave.getTime() + o.seconds * 1000));
+      times = w.mode === "depart" ? t("leaveArriveAbout", clock(leave), arrive) : t("arriveAbout", arrive);
     }
-    return { times, minutes, catchLine, walkLine: [walk, every].filter(Boolean).join(" · ") || null };
+    void walk;
+    return { times, minutes, catchLine, walkLine: every };
   };
   const prefs = getPrefs();
   // Every trip is shown, best first (as in a maps app): a slower trip from another stop nearby is
@@ -198,20 +202,25 @@ export function optionRow(o: Option, first: boolean, tags: string[], _longest: n
           `${o.kind === "transit" || o.kind === "walk" ? "" : "≈ "}${fmtDH(o.cost.low)}${o.perCar ? ` ${t("perCar")}` : ""}`
         : `≈ ⁦${o.cost.low}–${o.cost.high} DH⁩`;
   const hi = Math.max(1, Math.round(o.range[1] / 60));
+  const range = hi > when.minutes + 1 ? t("upTo", `\u2066${hi}\u2069 ${t("min")}`) : null;
+  const card = cardDue(j);
   const body = [
     tags.length ? h("div", { class: "opt-tags" }, tags.map((x) => h("span", { class: `opt-tag${x === t("nightUnsure") ? " opt-tag-warn" : ""}` }, x))) : null,
-    // Times on the left; on the right the duration, and under it how long it can take at worst.
-    h(
-      "div",
-      { class: "opt-row" },
-      h("span", { class: "opt-clock" }, when.times),
-      h("span", { class: "ticket-time" }, String(when.minutes), h("small", null, t("min")), hi > when.minutes + 1 ? h("span", { class: "ticket-range", title: t("rangeTitle") }, t("upTo", `\u2066${hi}\u2069 ${t("min")}`)) : null),
-    ),
-    // The lines on the left; the price on the right, and under it the Trambus card when it's due.
-    h("div", { class: "opt-row" }, head, h("span", { class: "ticket-fare" }, price, cardDue(j) ? h("span", { class: "fare-card" }, t("cardPlus", fmtDH(cardDue(j)!))) : null)),
+    // 1: the duration is the card's headline; at the end, when you'd get there.
+    h("div", { class: "opt-row opt-head" }, h("span", { class: "opt-dur" }, fmtMinutes(when.minutes * 60)), h("span", { class: "opt-clock" }, when.times)),
+    // 2: the legs, with a unit on every walk; at the end, the fare.
+    h("div", { class: "opt-row" }, head, h("span", { class: "ticket-fare" }, price, card ? h("span", { class: "fare-card" }, t("cardPlus", fmtDH(card))) : null)),
+    // 3: where to get on, and which side of the road.
     when.catchLine ? h("p", { class: "opt-catch" }, when.catchLine) : null,
-    when.walkLine ? h("p", { class: "opt-meta" }, h("span", null, icon.walk(), when.walkLine)) : null,
-    trade ? h("p", { class: "opt-trade" }, trade) : null,
+    // 4: how often it comes and how long it can take; on the others, what this one costs you.
+    when.walkLine || range || trade
+      ? h(
+          "div",
+          { class: "opt-row opt-meta" },
+          h("span", null, when.walkLine || range ? icon.repeat() : null, [when.walkLine, range].filter(Boolean).join(" · ")),
+          trade ? h("span", { class: "opt-trade" }, trade) : null,
+        )
+      : null,
   ];
   if (o.journey === undefined) return h("div", { class: `option${first ? " best" : ""}` }, body);
   const ji = o.journey;

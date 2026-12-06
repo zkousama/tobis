@@ -8,7 +8,7 @@ import { layers, namedFlavor } from "@protomaps/basemaps";
 // The package only exports its source entry, so point at the built file directly.
 import rtlPluginUrl from "../node_modules/@mapbox/mapbox-gl-rtl-text/dist/mapbox-gl-rtl-text.js?url";
 import type { LngLat } from "./geo.ts";
-import { sliceLine } from "./geo.ts";
+import { bearing, dist, sliceLine } from "./geo.ts";
 import type { Network } from "./network.ts";
 import type { Journey } from "./router.ts";
 
@@ -91,6 +91,8 @@ export class BusMap {
           // A stop label near the edge slides back inside the map; its pointer stays on the stop.
           this.map.on("move", () => this.keepLabelsInside());
           this.map.on("idle", () => this.keepLabelsInside());
+          this.map.on("idle", () => this.hideUnderControls());
+          this.map.on("movestart", () => this.showAllLabels());
           res();
         } catch (err) {
           rej(err);
@@ -118,9 +120,93 @@ export class BusMap {
           attribution: '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a> · <a href="https://protomaps.com">Protomaps</a>',
         },
       },
-      layers: layers("protomaps", flavor, { lang: this.lang === "ar" ? "ar" : this.lang }) as maplibregl.LayerSpecification[],
+      layers: this.baseLayers(flavor),
     };
   }
+
+  /**
+   * The basemap's layers, with 2 changes: a street is named in one script (the language's, else its own),
+   * so no 2-line Latin-and-Arabic street labels collide; and junk shop names (wifi passwords, phone
+   * numbers) are left out. Town and district names keep their 3 scripts, as on Moroccan signs.
+   */
+  private baseLayers(flavor: ReturnType<typeof baseFlavor>) {
+    const L = layers("protomaps", flavor, { lang: this.lang === "ar" ? "ar" : this.lang }) as maplibregl.LayerSpecification[];
+    const name = ["coalesce", ["get", "name"], ""];
+    const one = this.lang === "ar" ? ["coalesce", ["get", "name:ar"], name] : ["coalesce", ["get", `name:${this.lang === "fr" ? "fr" : "en"}`], ["get", "name:fr"], name];
+    const junk = ["any", ...["wifi", "(", "tel", "+212", "www", "http", "@"].map((w) => ["in", w, ["downcase", name]])];
+    for (const l of L) {
+      if (l.type !== "symbol") continue;
+      if (l.id.startsWith("roads_labels")) l.layout = { ...l.layout, "text-field": one as maplibregl.ExpressionSpecification };
+      if (l.id === "pois") l.filter = ["all", l.filter ?? true, ["!", junk]] as unknown as maplibregl.FilterSpecification;
+    }
+    this.baseFilters.clear();
+    this.hiddenNames.clear();
+    return L;
+  }
+
+  // ---- labels never under a control ----
+  // A label half under the Menu pill, the locate button, the back pill or the launch credit can't be read,
+  // so once the map is still, the names drawn under each (plus 8px) are hidden until the map moves again.
+  private hiddenNames = new Set<string>();
+  private baseFilters = new Map<string, unknown>();
+  private hideUnderControls() {
+    const ids = LABEL_LAYERS.filter((id) => this.map.getLayer(id));
+    if (!ids.length) return;
+    const box = this.map.getContainer().getBoundingClientRect();
+    const rects = [...document.querySelectorAll<HTMLElement>(".map-btn, .fab, .close-back, #app .maplibregl-ctrl-attrib:not(.credit-gone)")]
+      .filter((e) => e.offsetParent !== null && getComputedStyle(e).visibility !== "hidden")
+      .map((e) => e.getBoundingClientRect())
+      .filter((r) => r.width && r.height);
+    let added = false;
+    for (const r of rects) {
+      const bb: [maplibregl.PointLike, maplibregl.PointLike] = [
+        [r.left - box.left - 8, r.top - box.top - 8],
+        [r.right - box.left + 8, r.bottom - box.top + 8],
+      ];
+      for (const f of this.map.queryRenderedFeatures(bb, { layers: ids })) {
+        const n = f.properties?.name;
+        if (typeof n === "string" && n && !this.hiddenNames.has(n)) {
+          this.hiddenNames.add(n);
+          added = true;
+        }
+      }
+    }
+    if (added) this.applyHidden();
+  }
+  private showAllLabels() {
+    if (!this.hiddenNames.size) return;
+    this.hiddenNames.clear();
+    this.applyHidden();
+  }
+  private applyHidden() {
+    const names = [...this.hiddenNames];
+    for (const id of LABEL_LAYERS) {
+      if (!this.map.getLayer(id)) continue;
+      if (!this.baseFilters.has(id)) this.baseFilters.set(id, asExpression(this.map.getFilter(id)));
+      const base = this.baseFilters.get(id);
+      if (base === null) continue; // a filter we can't combine: leave the layer as it is
+      const not = ["!", ["in", ["coalesce", ["get", "name"], ""], ["literal", names]]];
+      this.map.setFilter(id, (names.length ? (base ? ["all", base, not] : not) : base ?? null) as maplibregl.FilterSpecification | null);
+    }
+  }
+
+  /** On Ride, the same "Wait here" callout as in the close-up, standing on the stop to walk to. */
+  private waitMk?: maplibregl.Marker;
+  private waitKey = "";
+  setWaitTag(c?: { ll: LngLat; text: string; colour: string; badge: string; to: string }) {
+    const key = c ? `${c.ll}|${c.badge}|${c.to}` : "";
+    if (key === this.waitKey) return;
+    this.waitKey = key;
+    this.waitMk?.remove();
+    this.waitMk = c ? new maplibregl.Marker({ element: closeTag("here", c.text, c.colour, c.badge, c.to), anchor: "bottom" }).setLngLat(c.ll).addTo(this.map) : undefined;
+  }
+
+  /** On the way (Ride), shop and place names step back: only streets, stops and the route. */
+  setGuidance(on: boolean) {
+    this.guiding = on;
+    if (this.map.getLayer("pois")) this.map.setLayoutProperty("pois", "visibility", on ? "none" : "visible");
+  }
+  private guiding = false;
 
   setLang(lang: string) {
     this.lang = lang;
@@ -132,9 +218,11 @@ export class BusMap {
   private lastAlt?: FC;
   private lastFocus?: FC;
   private restyle() {
+    this.endCloseUp(false); // the new style drops the street's layers; the close-up starts again from its button
     // New base style for the language or theme; then draw our layers again in the new colours.
     this.map.setStyle(this.style(), { diff: false });
     this.map.once("style.load", () => {
+      if (this.guiding) this.setGuidance(true);
       if (!this.handlers) return;
       this.addOverlays(this.handlers, false);
       this.drawKept();
@@ -238,8 +326,9 @@ export class BusMap {
       source: "focus",
       filter: ["==", ["geometry-type"], "Point"],
       paint: {
-        "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, 3, 16, 7],
-        "circle-color": P.stop,
+        // The line's 2 ends: bigger and filled; the stops between: white with a ring in the line's colour.
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, ["case", ["boolean", ["get", "end"], false], 4.5, 3], 16, ["case", ["boolean", ["get", "end"], false], 8, 5]],
+        "circle-color": ["case", ["boolean", ["get", "end"], false], ["get", "colour"], P.stop],
         "circle-stroke-color": ["get", "colour"],
         "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 11, 2, 16, 3],
       },
@@ -438,6 +527,7 @@ export class BusMap {
   }
 
   showTrip(j: Journey | null, origin?: LngLat, dest?: LngLat, labels?: { board: string; alight: string; origin: string; dest: string }, alts: Journey[] = []) {
+    this.endCloseUp(false);
     this.lastAlt = { type: "FeatureCollection", features: alts.flatMap((a) => this.tripLines(a)) };
     (this.map.getSource("trip-alt") as GeoJSONSource | undefined)?.setData(this.lastAlt);
     // Before the map has loaded (or while a new style loads) the layers don't exist yet:
@@ -465,13 +555,10 @@ export class BusMap {
       features.push({ type: "Feature", properties: { kind: "ride", colour }, geometry: { type: "LineString", coordinates: seg } });
       for (let i = leg.board; i <= leg.alight; i++)
         features.push({ type: "Feature", properties: { kind: "stop", colour, stop: v.stops[i] }, geometry: { type: "Point", coordinates: this.net.stops[v.stops[i]].ll } });
-      // Where to wait: an arrow on the stop, the way the bus goes, so the side of the road reads at a glance.
+      // Where to wait: the boarding stop pin, the same on the trip, the close-up, Ride and the stop page.
       const on = this.net.stops[v.stops[leg.board]];
-      if (on.hd !== undefined) {
-        const mk = this.marker(on.ll, arrow(colour), "center");
-        mk.setRotationAlignment("map").setPitchAlignment("map").setRotation(on.hd);
-      }
-      this.marker(on.ll, badge(line.brt ? "Trambus" : line.ref, colour, "board"), "bottom");
+      this.marker(on.ll, boardPin(colour), "center");
+      this.marker(on.ll, badge(line.brt ? "Trambus" : line.ref, colour, "board"), "bottom").setOffset([0, -18]);
       const off = this.net.stops[v.stops[leg.alight]];
       this.marker(off.ll, badge(off.n.d ?? labels?.alight ?? "", colour, "alight"), "bottom");
     }
@@ -498,8 +585,10 @@ export class BusMap {
     const colour = visible(line.colour, this.dark ? "#111417" : "#ffffff");
     const features: GeoJSON.Feature[] = [
       { type: "Feature", properties: { colour }, geometry: { type: "LineString", coordinates: v.shape } },
-      ...v.stops.map((s) => ({ type: "Feature" as const, properties: { colour, stop: s }, geometry: { type: "Point" as const, coordinates: this.net.stops[s].ll } })),
+      ...v.stops.map((s, i) => ({ type: "Feature" as const, properties: { colour, stop: s, end: i === 0 || i === v.stops.length - 1 }, geometry: { type: "Point" as const, coordinates: this.net.stops[s].ll } })),
     ];
+    // Road number signs sit over the route, not under it.
+    if (this.map.getLayer("roads_shields")) this.map.moveLayer("roads_shields");
     this.lastFocus = { type: "FeatureCollection", features };
     src?.setData(this.lastFocus);
     const b = new maplibregl.LngLatBounds();
@@ -507,11 +596,206 @@ export class BusMap {
     if (!b.isEmpty()) this.fit(b);
   }
 
+  /** The stop page's stop: the same pin as where you get on, centred. */
+  private focusMk?: maplibregl.Marker;
+  focusStop(ll?: LngLat, colour = "#1f56a8") {
+    this.focusMk?.remove();
+    this.focusMk = ll ? new maplibregl.Marker({ element: boardPin(colour), anchor: "center" }).setLngLat(ll).addTo(this.map) : undefined;
+  }
   clearFocus() {
+    this.focusStop();
     this.lastFocus = undefined;
     (this.map.getSource("focus") as GeoJSONSource | undefined)?.setData(empty());
   }
+  // ---------- close-up of a stop: the street in 3D, and which side of it to wait on ----------
+  private closeMarks: maplibregl.Marker[] = [];
+  private buildings?: Promise<GeoJSON.FeatureCollection | null>;
+  private closeOn = false;
+  private closeBack?: HTMLElement;
+  async closeUp(c: CloseUp) {
+    this.endCloseUp(false);
+    this.closeOn = true;
+    this.buildings ??= fetch(`${base}data/${this.net.city}-buildings.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    const fc = await this.buildings;
+    if (!this.closeOn) return;
+    const m = this.map;
+    if (fc && !m.getSource("buildings")) {
+      m.addSource("buildings", { type: "geojson", data: fc });
+      // Under our lines and stops: the street reads as a street, the route stays on top.
+      m.addLayer(
+        {
+          id: "buildings-3d",
+          type: "fill-extrusion",
+          source: "buildings",
+          minzoom: 15.5,
+          paint: {
+            "fill-extrusion-color": ["case", ["boolean", ["get", "lm"], false], this.dark ? "#3b3426" : "#e9dcc4", this.dark ? "#2b3138" : "#efe6d6"],
+            "fill-extrusion-height": ["interpolate", ["linear"], ["zoom"], 15.5, 0, 16.5, 9],
+            "fill-extrusion-opacity": 0.95,
+            "fill-extrusion-vertical-gradient": true,
+          },
+        },
+        m.getLayer("trip-stops") ? "trip-stops" : undefined,
+      );
+      // The footprint's edge, drawn like ink at street level.
+      m.addLayer(
+        {
+          id: "buildings-edge",
+          type: "line",
+          source: "buildings",
+          minzoom: 15.5,
+          paint: { "line-color": this.dark ? "#4a535d" : "#b9ab94", "line-width": 1 },
+        },
+        "buildings-3d",
+      );
+    }
+    for (const id of ["buildings-3d", "buildings-edge"]) if (m.getLayer(id)) m.setLayoutProperty(id, "visibility", "visible");
+    // The tags say it all here: the trip's own badges and the network's stop names would only crowd them.
+    this.closeUpHide(true);
+    // The other direction's stop, faded: the one not to wait at.
+    // Stacked, not side by side: the 2 stops are only a road apart, so "Wait here" stands higher on its
+    // leader and the other direction sits low on a short one, in front.
+    if (c.twin) {
+      const tw = closeTag("other", c.twin.text, undefined, c.twin.badge, c.twinTo);
+      tw.style.zIndex = "2";
+      this.closeMark(c.twin.ll, tw);
+    }
+    for (const l of c.landmarks) this.closeMark(l.ll, closeTag("place", l.text));
+    if (c.start) this.closeMark(c.start.ll, closeTag("start", c.start.text));
+    this.closeMark(c.ll, closeTag("here", c.text, c.colour, c.badge, c.to));
+    this.closeMark(c.ll, boardPin(c.colour), "center");
+    if (fc && c.landmarks.length) this.markLandmarks(fc, c.landmarks.map((l) => l.ll));
+    // Nothing to read below but the one thing to do next: Start trip, in a bar.
+    if (c.go) {
+      const bar = document.createElement("div");
+      bar.className = "close-bar";
+      const goBtn = document.createElement("button");
+      goBtn.className = "btn btn-primary";
+      goBtn.textContent = c.go.text;
+      goBtn.onclick = c.go.onclick;
+      bar.append(goBtn);
+      document.getElementById("app")?.append(bar);
+      this.closeBar = bar;
+    }
+    document.body.classList.add("in-close-up");
+    // Labels over the buildings, the route under them.
+    for (const id of ["roads_labels_minor", "roads_labels_major"]) if (m.getLayer(id)) m.moveLayer(id);
+    if (c.path && c.path.length > 1) this.driveIn(c.path, c.colour, c.badge);
+    const back = document.createElement("button");
+    back.className = "close-back";
+    back.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    back.append(c.back);
+    back.onclick = () => this.endCloseUp();
+    this.closeAway = c.onBack;
+    this.map.getContainer().append(back);
+    this.closeBack = back;
+    // Looking the way the bus goes: the stop is on the right, as it is in the street.
+    m.easeTo({ center: c.ll, zoom: 18.6, pitch: 62, bearing: c.hd, padding: this.padding(), duration: motion(1200) });
+  }
+  private closeMark(ll: LngLat, el: HTMLElement, anchor: "bottom" | "bottom-left" | "center" = "bottom") {
+    this.closeMarks.push(new maplibregl.Marker({ element: el, anchor, pitchAlignment: "viewport", rotationAlignment: "viewport" }).setLngLat(ll).addTo(this.map));
+  }
+  /** Back from the close-up: flat map, north up, the trip in frame again. */
+  endCloseUp(refit = true) {
+    if (!this.closeOn) return;
+    this.closeOn = false;
+    cancelAnimationFrame(this.busFrame);
+    if (this.busTurn) this.map.off("rotate", this.busTurn);
+    this.busTurn = undefined;
+    this.closeMarks.forEach((mk) => mk.remove());
+    this.closeMarks = [];
+    this.closeBack?.remove();
+    this.closeBar?.remove();
+    this.closeBar = undefined;
+    document.body.classList.remove("in-close-up");
+    this.closeUpHide(false);
+    this.closeAway?.();
+    for (const id of ["buildings-3d", "buildings-edge"]) if (this.map.getLayer(id)) this.map.setLayoutProperty(id, "visibility", "none");
+    this.map.easeTo({ pitch: 0, bearing: 0, duration: motion(500) });
+    if (refit && this.framed) this.map.fitBounds(this.framed, { padding: this.padding(), maxZoom: 16.5, pitch: 0, bearing: 0, duration: motion(700) });
+  }
+  private closeAway?: () => void;
+  private closeBar?: HTMLElement;
+  private busTurn?: () => void;
+  /** The landmark's own building, tinted, so the place named is a building you can see. */
+  private markLandmarks(fc: GeoJSON.FeatureCollection, pts: LngLat[]) {
+    const inside = (p: LngLat, ring: number[][]) => {
+      let c = false;
+      for (let i = 0, k = ring.length - 1; i < ring.length; k = i++) {
+        const [xi, yi] = ring[i], [xk, yk] = ring[k];
+        if (yi > p[1] !== yk > p[1] && p[0] < ((xk - xi) * (p[1] - yi)) / (yk - yi) + xi) c = !c;
+      }
+      return c;
+    };
+    let hit = false;
+    for (const f of fc.features) {
+      const g = f.geometry;
+      const rings = g.type === "Polygon" ? [g.coordinates[0]] : g.type === "MultiPolygon" ? g.coordinates.map((x) => x[0]) : [];
+      const on = pts.some((p) => rings.some((r) => inside(p, r)));
+      f.properties = { ...f.properties, lm: on };
+      hit ||= on;
+    }
+    if (hit) (this.map.getSource("buildings") as GeoJSONSource | undefined)?.setData(fc);
+  }
+  private busFrame = 0;
+  /** A bus, seen from above, drives the last stretch into the stop and waits there; then again. */
+  private driveIn(path: LngLat[], colour: string, busRef = "") {
+    const el = document.createElement("div");
+    el.className = "close-bus";
+    el.style.setProperty("--c", colour);
+    el.innerHTML = `<svg viewBox="0 0 24 48" aria-hidden="true"><rect x="2" y="2" width="20" height="44" rx="5" fill="var(--c)" stroke="#fff" stroke-width="2"/><rect x="4" y="4" width="16" height="4" rx="1.5" fill="#000" opacity=".35"/><text x="12" y="30" text-anchor="middle" font-size="12" font-weight="700" fill="var(--t, #fff)" transform="rotate(90 12 26)">${busRef}</text></svg>`;
+    const legs: number[] = [0];
+    for (let i = 1; i < path.length; i++) legs.push(legs[i - 1] + dist(path[i - 1], path[i]));
+    const total = legs.at(-1)!;
+    const at = (d: number): [LngLat, number] => {
+      let i = 1;
+      while (i < path.length - 1 && legs[i] < d) i++;
+      const [a, b] = [path[i - 1], path[i]];
+      const f = legs[i] > legs[i - 1] ? Math.min(1, Math.max(0, (d - legs[i - 1]) / (legs[i] - legs[i - 1]))) : 1;
+      return [[a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], bearing(a, b)];
+    };
+    const [end, endHd] = at(total);
+    // Flat on the screen, 2D, turned to the road as the camera sees it.
+    const turn = (hd: number) => hd - this.map.getBearing();
+    const mk = new maplibregl.Marker({ element: el, rotationAlignment: "viewport", pitchAlignment: "viewport", rotation: turn(endHd) }).setLngLat(end).addTo(this.map);
+    this.busTurn = () => mk.setRotation(turn(endHd));
+    this.map.on("rotate", this.busTurn);
+    this.closeMarks.push(mk);
+    if (calm.matches) return; // reduced motion: the bus just stands at the stop
+    const DRIVE = 4200, HOLD = 2600;
+    const t0 = performance.now();
+    const tick = (now: number) => {
+      const t = (now - t0) % (DRIVE + HOLD);
+      const p = Math.min(1, t / DRIVE);
+      const eased = 1 - (1 - p) ** 2.4; // slows into the stop
+      const [ll, hd] = at(eased * total);
+      mk.setLngLat(ll).setRotation(turn(hd));
+      el.style.opacity = t < 300 ? String(t / 300) : "1";
+      this.busFrame = requestAnimationFrame(tick);
+    };
+    this.busFrame = requestAnimationFrame(tick);
+  }
+  private hidden = new Map<string, unknown>(); // layer -> its visibility before the close-up
+  private closeUpHide(hide: boolean) {
+    // The line's badges go (the tag has the line); where you start and the stop's arrow stay.
+    for (const mk of this.markers) if (mk.getElement().classList.contains("stop-badge")) mk.getElement().style.visibility = hide ? "hidden" : "";
+    // The base map's points of interest too: its bus stop icons sit on the same spots as the tags.
+    const pois = this.map.getStyle().layers.filter((l) => "source-layer" in l && l["source-layer"] === "pois").map((l) => l.id);
+    for (const id of ["bus-stops", "bus-stop-labels", "trip-stops", ...pois]) {
+      if (!this.map.getLayer(id)) continue;
+      if (hide) {
+        this.hidden.set(id, this.map.getLayoutProperty(id, "visibility") ?? "visible");
+        this.map.setLayoutProperty(id, "visibility", "none");
+      } else if (this.hidden.has(id)) this.map.setLayoutProperty(id, "visibility", this.hidden.get(id) as "visible" | "none");
+    }
+    if (!hide) this.hidden.clear();
+  }
+  get inCloseUp() {
+    return this.closeOn;
+  }
+
   clearTrip() {
+    this.endCloseUp(false);
     this.lastTrip = undefined;
     this.lastAlt = undefined;
     (this.map.getSource("trip-alt") as GeoJSONSource | undefined)?.setData(empty());
@@ -551,6 +835,7 @@ export class BusMap {
   }
 
   flyTo(ll: LngLat, zoom = 16) {
+    this.framed = undefined; // somewhere else now: the old frame mustn't pull the map back
     this.map.flyTo({ center: ll, zoom, padding: this.padding(), duration: motion(600) });
   }
 
@@ -568,10 +853,11 @@ export class BusMap {
   }
 
   /** Keep the rider in view (ride mode); `zoom` brings the map closer, never further, e.g. near the stop. */
-  follow(ll: LngLat, zoom?: number) {
+  follow(ll: LngLat, zoom?: number, extraTop = 0) {
     const closer = zoom !== undefined && this.map.getZoom() < zoom - 0.5 ? { zoom } : {};
     if (zoom !== undefined) this.framed = undefined; // and the trip's frame no longer pulls it back out
-    this.map.easeTo({ center: ll, padding: this.padding(), duration: motion(500), ...closer });
+    const p = this.padding();
+    this.map.easeTo({ center: ll, padding: { ...p, top: p.top + extraTop }, duration: motion(500), ...closer });
   }
   zoom() {
     return this.map.getZoom();
@@ -606,6 +892,27 @@ export class BusMap {
 }
 
 
+const LABEL_LAYERS = ["pois", "roads_labels_minor", "roads_labels_major", "places_subplace", "places_locality", "address_label", "water_label_ocean", "water_waterway_label"];
+
+/** A basemap filter as an expression (legacy ["in", "kind", a, b] forms converted), or null if it can't be. */
+function asExpression(f: unknown): unknown {
+  if (f === undefined || f === null) return undefined;
+  if (!Array.isArray(f)) return null;
+  const [op, ...a] = f as [string, ...unknown[]];
+  if (op === "all" || op === "any") {
+    const parts = a.map(asExpression);
+    return parts.some((x) => x === null) ? null : [op, ...parts.filter((x) => x !== undefined)];
+  }
+  if (typeof a[0] !== "string") return f; // already an expression: ["in", ["get", ...], ...]
+  const get = a[0] === "$type" ? ["geometry-type"] : ["get", a[0]];
+  if (op === "in") return ["in", get, ["literal", a.slice(1)]];
+  if (op === "!in") return ["!", ["in", get, ["literal", a.slice(1)]]];
+  if (op === "==" || op === "!=" || op === "<" || op === ">" || op === "<=" || op === ">=") return [op, get, a[1]];
+  if (op === "has") return ["has", a[0]];
+  if (op === "!has") return ["!", ["has", a[0]]];
+  return null;
+}
+
 function pin(kind: "origin" | "dest", label?: string) {
   const el = document.createElement("div");
   el.className = `pin pin-${kind}`;
@@ -616,13 +923,72 @@ function pin(kind: "origin" | "dest", label?: string) {
     el.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="var(--origin)" stroke="var(--surface)" stroke-width="2"/><circle cx="12" cy="12" r="3.8" fill="var(--surface)"/></svg>';
   if (kind === "dest")
     el.innerHTML = '<svg viewBox="0 0 24 30" aria-hidden="true"><path d="M12 29s9-9.2 9-16.5A9 9 0 0 0 3 12.5C3 19.8 12 29 12 29z" fill="var(--dest)" stroke="#fff" stroke-width="2"/><circle cx="12" cy="12.5" r="3.6" fill="#fff"/></svg>';
+  // The destination says what it is, on Results and on the trip alike.
+  if (kind === "dest" && label) {
+    const tag = document.createElement("span");
+    tag.className = "pin-label";
+    tag.textContent = label;
+    el.append(tag);
+  }
   return el;
 }
-function arrow(colour: string) {
+export interface CloseUp {
+  ll: LngLat;
+  hd: number; // the way the bus leaves, degrees from north
+  text: string; // "Wait here"
+  back: string; // the button that leaves the close-up
+  onBack?: () => void;
+  badge: string; // the line's ref
+  colour: string;
+  twin?: { ll: LngLat; text: string; badge?: string }; // the other direction's stop, across the road
+  landmarks: { ll: LngLat; text: string }[];
+  path?: LngLat[]; // the route's last stretch into the stop, in travel order: a bus drives it
+  start?: { ll: LngLat; text: string }; // where the trip starts, when it's close
+  to?: string; // "→ Vallée des Oiseaux": where this stop's bus goes
+  twinTo?: string; // "→ El Houda Banques": where the other side's goes
+  go?: { text: string; onclick: () => void }; // "Start trip", in a bar at the bottom
+}
+// Callouts in the close-up. Where to wait: a card with the line's colour on its start edge, "Wait here" and
+// where the bus goes. The other direction: dashed and faded, "Other direction" and where that one goes.
+// Places and the start: one-line pills. Each stands on a leader whose foot is the exact spot.
+function closeTag(kind: "here" | "other" | "place" | "start", text: string, colour?: string, badge?: string, sub?: string) {
   const el = document.createElement("div");
-  el.className = "stop-dir";
+  el.className = `close-tag close-${kind}`;
+  if (colour) {
+    el.style.setProperty("--c", colour);
+    el.style.setProperty("--t", badgeColours(colour).text);
+  }
+  const label = document.createElement("div");
+  label.className = "close-label";
+  const top = document.createElement("div");
+  top.className = "close-top";
+  if (badge) {
+    const b = document.createElement("b");
+    b.className = "close-badge";
+    b.textContent = badge;
+    top.append(b);
+  }
+  const s = document.createElement("span");
+  s.textContent = text;
+  top.append(s);
+  label.append(top);
+  if (sub) {
+    const u = document.createElement("bdi");
+    u.className = "close-sub";
+    u.textContent = sub;
+    label.append(u);
+  }
+  const pole = document.createElement("i");
+  pole.className = "close-pole";
+  el.append(label, pole);
+  return el;
+}
+/** The boarding stop: a 32px circle in the line's colour, a white ring, a white bus. */
+export function boardPin(colour: string) {
+  const el = document.createElement("div");
+  el.className = "board-pin";
   el.style.setProperty("--c", colour);
-  el.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.5"/><path d="M10 5.2 14 11.6h-2.6V15H8.6v-3.4H6z"/></svg>';
+  el.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17h-1v-11a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v11h-1M6 13h12M6 9h12M8 17a1 1 0 1 0 2 0a1 1 0 1 0-2 0M14 17a1 1 0 1 0 2 0a1 1 0 1 0-2 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   return el;
 }
 function badge(text: string, colour: string, kind: "board" | "alight") {

@@ -1,5 +1,6 @@
 import type { LngLat } from "../geo.ts";
-import { fmtDistance, fmtMinutes, fmtStops, t } from "../i18n.ts";
+import { fmtDistance, fmtMinutes, fmtStops, t, toArrow } from "../i18n.ts";
+import { visible } from "../ui/colour.ts";
 import { h, icon, lineBadge } from "../ui/dom.ts";
 import { fmtDH } from "../fares.ts";
 import { net, nm, phrase, render, router, state, type Endpoint, vEnds, vTo } from "../app/state.ts";
@@ -10,31 +11,39 @@ import { clock } from "./tripopts.ts";
 import { header, lineNotices, linesAt, provenanceLine, reportButton, stopLine } from "./common.ts";
 
 export function linesBody() {
-  return h(
-    "div",
-    { class: "lines" },
-    header(t("allLines"), `${net.lines.length} ${t("lines").toLowerCase()}`),
-    h(
-      "ul",
-      { class: "list" },
-      net.lines.map((l, li) => {
-        const v = l.variants[0];
-        const routable = l.variants.some((x) => x.stops.length >= 2);
-        const fare = l.fare?.kind === "flat" ? fmtDH(l.fare.normal) : undefined;
-        return h(
-          "li",
-          null,
-          h(
-            "button",
-            { class: "row", onclick: () => go({ name: "line", line: li, variant: 0 }) },
-            lineBadge(l.ref, l.colour),
-            h("span", { class: "row-main" }, h("span", null, vEnds(v)), !routable ? h("small", { class: "muted" }, t("pathOnly")) : h("small", { class: "muted" }, fare ?? t("fareUnknown"))),
-            icon.chevron(),
-          ),
-        );
-      }),
-    ),
-  );
+  // One row per line: a fixed badge column, so every name starts at the same place.
+  const rows = net.lines.map((l, li) => {
+    const v = l.variants[0];
+    const routable = l.variants.some((x) => x.stops.length >= 2);
+    const fare = l.fare?.kind === "flat" ? fmtDH(l.fare.normal) : undefined;
+    const title = l.brt ? `${t("brt")} · ${vEnds(v)}` : vEnds(v);
+    // What a search matches: the number, the ends, and every stop's name.
+    const words = [l.ref, l.brt ? t("brt") : "", ...l.variants.flatMap((x) => [vEnds(x), ...x.stops.map((s) => nm(net.stops[s].n))])].join(" ").toLowerCase();
+    const li_ = h(
+      "li",
+      null,
+      h(
+        "button",
+        { class: "row line-row", onclick: () => go({ name: "line", line: li, variant: 0 }) },
+        h("span", { class: "badge-col" }, l.brt ? h("span", { class: "badge brt-tile", style: `--c:${l.colour}` }, icon.tram()) : lineBadge(l.ref, l.colour)),
+        h("span", { class: "row-main" }, h("span", null, title), !routable ? h("small", { class: "muted" }, t("pathOnly")) : h("small", { class: "muted" }, fare ?? t("fareUnknown"))),
+        icon.chevron(),
+      ),
+    );
+    return { li_, words };
+  });
+  const list = h("ul", { class: "list" }, rows.map((r) => r.li_));
+  const find = h("input", {
+    type: "search",
+    class: "find-line",
+    placeholder: t("findLine"),
+    "aria-label": t("findLine"),
+    oninput: () => {
+      const q = (find as HTMLInputElement).value.trim().toLowerCase();
+      for (const r of rows) r.li_.hidden = !!q && !r.words.includes(q);
+    },
+  });
+  return h("div", { class: "lines" }, header(t("allLines"), t("nLines", net.lines.length)), h("label", { class: "find-wrap" }, icon.search(), find), list);
 }
 
 export function lineBody(li: number, vi: number) {
@@ -59,8 +68,7 @@ export function lineBody(li: number, vi: number) {
                 // Screen readers hear "direction Taghazout"; the eye sees the arrow.
                 "aria-label": `${t("towards")} ${vTo(x)}`,
               },
-              icon.toward(),
-              h("span", null, vTo(x)),
+              h("bdi", null, `${toArrow()} ${vTo(x)}`),
             ),
           ),
         )
@@ -68,7 +76,7 @@ export function lineBody(li: number, vi: number) {
   // Two short lines: the line itself, then what it costs.
   const shape = [fmtStops(v.stops.length), fmtDistance(v.length), l.headway ? t("noteWait", l.headway) : null].filter(Boolean).join(" · ");
   const cost = [l.fare?.kind === "flat" ? fmtDH(l.fare.normal) : null, l.fare?.kind === "flat" && l.fare.firstCard ? t("cardLine", fmtDH(l.fare.firstCard + l.fare.normal)) : null].filter(Boolean).join(" · ");
-  const facts = h("span", { class: "facts" }, h("span", null, shape), cost ? h("span", null, cost) : null);
+  const facts = h("span", { class: "facts" }, h("span", { class: "facts-shape" }, shape), cost ? h("span", { class: "facts-cost" }, cost) : null);
   return h(
     "div",
     { class: "line" },
@@ -80,8 +88,14 @@ export function lineBody(li: number, vi: number) {
       ? h("p", { class: "notice" }, t("pathOnly"))
       : h(
           "ol",
-          { class: "line-stops" },
-          v.stops.map((s) => h("li", null, h("button", { class: "row", onclick: () => go({ name: "stop", stop: s }) }, h("span", { class: "row-main" }, h("span", null, nm(net.stops[s].n)), stopLine(s, false))))),
+          { class: "line-stops", style: `--c:${visible(l.colour)}` },
+          v.stops.map((s, i) =>
+            h(
+              "li",
+              { class: i === 0 || i === v.stops.length - 1 ? "end" : "" },
+              h("button", { class: "row", onclick: () => go({ name: "stop", stop: s }) }, h("span", { class: "row-main" }, h("span", null, nm(net.stops[s].n)), stopLine(s, false)), icon.chevron()),
+            ),
+          ),
         ),
     provenanceLine(l),
   );
@@ -116,7 +130,6 @@ export function stopBody(si: number) {
           ),
         ),
     h("h3", { class: "section-title label" }, t("linesHere")),
-    serving.some(({ li }) => net.lines[li].hours) ? h("p", { class: "fine" }, t("passesNote")) : null,
     h(
       "ul",
       { class: "list" },
@@ -125,7 +138,11 @@ export function stopBody(si: number) {
         const v = l.variants[vi];
         // Like a maps app's stop card: the next passages, estimated where the line publishes its times.
         const passes = nextPasses(l, vi, v.stops.indexOf(si), new Date());
-        const when = passes.length ? h("small", { class: "stop-passes" }, passes.map(clock).join(" · ")) : h("small", { class: "muted" }, l.headway ? t("noteWait", l.headway) : t("timesNotPublished"));
+        // The next one first, in minutes; then the clock times. No times: how often, if known.
+        const inMin = passes.length ? Math.max(0, Math.round((passes[0].getTime() - Date.now()) / 60000)) : undefined;
+        const when = passes.length
+          ? h("span", { class: "stop-when" }, h("b", null, t("inAbout", inMin!)), h("small", null, passes.map(clock).join(" · ")))
+          : h("small", { class: "muted" }, l.headway ? t("everyAbout", l.headway) : t("timesNotPublished"));
         return h(
           "li",
           null,
@@ -133,12 +150,13 @@ export function stopBody(si: number) {
             "button",
             { class: "row", onclick: () => go({ name: "line", line: li, variant: vi }) },
             lineBadge(l.ref, l.colour),
-            h("span", { class: "row-main" }, h("span", null, `${t("towards")} ${vTo(v)}`), when),
+            h("span", { class: "row-main" }, h("bdi", null, `${toArrow()} ${vTo(v)}`), when),
             icon.chevron(),
           ),
         );
       }),
     ),
+    serving.some(({ li }) => net.lines[li].hours) ? h("p", { class: "fine stop-foot" }, t("passesNote")) : null,
     h("p", { class: "fine provenance" }, reportButton({ s: String(s.id) }, nm(s.n) || t("stop"))),
   );
 }

@@ -5,23 +5,48 @@ import { pasteFromClipboard } from "../app/plan.ts";
 import { cardNote, header } from "./common.ts";
 import { installBlock } from "./settings.ts";
 
+// Names of buttons, in bold wherever the help names them, in every language.
+const UI_NAMES = ["« Coller un lien Google Maps »", "« Où allez-vous ? »", "« Copier le lien »", "« Partager »", "« Tobis »", "Paste a Google Maps link", "Copy link", "Where to?", "Share", "كولي لينك ديال Google Maps", "فين غادي؟", "Copier le lien", "Partager"];
+function rich(text: string): Node[] {
+  const out: Node[] = [];
+  let rest = text;
+  for (;;) {
+    let at = -1, hit = "";
+    for (const n of UI_NAMES) {
+      const i = rest.indexOf(n);
+      if (i >= 0 && (at < 0 || i < at || (i === at && n.length > hit.length))) [at, hit] = [i, n];
+    }
+    if (at < 0) break;
+    if (at) out.push(document.createTextNode(rest.slice(0, at)));
+    out.push(h("strong", null, h("bdi", null, hit)));
+    rest = rest.slice(at + hit.length);
+  }
+  if (rest) out.push(document.createTextNode(rest));
+  return out;
+}
+
 /** What the app does, what it doesn't, and how to get round the gaps. */
 export function helpBody(section?: string) {
   const sec = (id: string, title: string, ...body: Node[]) => h("section", { class: "help-section", id: `help-${id}` }, h("h3", { class: "step-title" }, title), ...body);
-  const list = (keys: Parameters<typeof t>[0][], cls = "help-list") => h("ul", { class: cls }, keys.map((k) => h("li", null, t(k))));
+  const list = (keys: Parameters<typeof t>[0][], cls = "help-list") => h("ul", { class: cls }, keys.map((k) => h("li", null, ...rich(t(k)))));
   const el = h(
     "div",
     { class: "help" },
     header(t("help")),
+    // The one thing people come here for, first, as a card.
+    h(
+      "div",
+      { class: "help-card" },
+      sec(
+        "find",
+        t("helpFindTitle"),
+        h("ol", { class: "help-steps" }, (["helpFind1", "helpFind2", "helpFind3", "helpFind4"] as const).map((k) => h("li", null, ...rich(t(k))))),
+        h("p", { class: "tl-note" }, icon.info(), h("span", null, t("helpFindNote"))),
+        h("button", { class: "btn btn-small", onclick: () => pasteFromClipboard("to") }, icon.link(), t("pasteLink")),
+      ),
+    ),
     sec("what", t("helpWhatTitle"), list(["helpWhat1", "helpWhat2", "helpWhat3", "helpWhat4"])),
     sec("cant", t("helpCantTitle"), list(["helpCant1", "helpCant2", "helpCant3", "helpCant4"], "help-list help-cant")),
-    sec(
-      "find",
-      t("helpFindTitle"),
-      h("ol", { class: "help-steps" }, (["helpFind1", "helpFind2", "helpFind3", "helpFind4"] as const).map((k) => h("li", null, t(k)))),
-      h("p", { class: "tl-note" }, icon.info(), h("span", null, t("helpFindNote"))),
-      h("button", { class: "btn btn-small", onclick: () => pasteFromClipboard("to") }, icon.link(), t("pasteLink")),
-    ),
     ...net.lines
       .filter((l) => l.fare?.kind === "flat" && l.fare.firstCard)
       .map((l) => {

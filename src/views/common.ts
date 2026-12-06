@@ -39,15 +39,15 @@ export function linesAt(stop: number, max = 99) {
     net.lines.forEach((l, li) => l.variants.forEach((v) => v.stops.includes(oi) && refs.set(li, l.ref)));
   });
   const items = [...refs.keys()].slice(0, max);
-  return h("span", { class: "badges" }, items.map((li) => lineBadge(net.lines[li].ref, net.lines[li].colour, "sm")), refs.size > max ? h("small", { class: "muted" }, `+${refs.size - max}`) : null);
+  return h("span", { class: "badges" }, items.map((li) => lineBadge(net.lines[li].ref, net.lines[li].colour)), refs.size > max ? h("small", { class: "muted" }, `+${refs.size - max}`) : null);
 }
 
 export function legChips(j: Journey) {
   const parts: Node[] = [];
   j.legs.forEach((l, i) => {
     if (i) parts.push(h("span", { class: "chev" }, icon.chevron()));
-    if (l.kind === "walk") parts.push(h("span", { class: "walk-chip" }, icon.walk(), h("span", null, Math.max(1, Math.round(l.seconds / 60)))));
-    else parts.push(lineBadge(net.lines[l.line].ref, net.lines[l.line].colour, "sm"));
+    if (l.kind === "walk") parts.push(h("span", { class: "walk-chip" }, icon.walk(), h("b", null, Math.max(1, Math.round(l.seconds / 60))), h("span", { class: "unit" }, t("minShort"))));
+    else parts.push(lineBadge(net.lines[l.line].ref, net.lines[l.line].colour));
   });
   return h("div", { class: "legs" }, parts);
 }

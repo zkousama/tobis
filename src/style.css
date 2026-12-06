@@ -27,7 +27,7 @@
   --shadow: 0 1px 2px rgba(16, 24, 32, 0.08), 0 6px 20px rgba(16, 24, 32, 0.1);
   --radius: 12px;
   --sheet-peek: 172px;
-  --sheet-half: 52dvh;
+  --sheet-half: 62dvh;
   --sheet-full: 92dvh;
   color-scheme: light;
   --seg-walk: #6b737b;
@@ -35,6 +35,28 @@
   --seg-wait: #c9ced3;
   /* Side safe areas (notch in landscape), on the side the buttons sit. */
   --safe-end: env(safe-area-inset-right, 0px);
+  /* One type scale: caption, meta, body, row, title, head, hero. */
+  --t-caption: 0.75rem;
+  --t-meta: 0.8125rem;
+  --t-body: 0.9375rem;
+  --t-row: 1.0625rem;
+  --t-title: 1.25rem;
+  --t-head: 1.75rem;
+  --t-hero: 2.5rem;
+  /* States: the same roles in both themes. */
+  --disabled-bg: #e2e5e8;
+  --disabled-ink: #565e66;
+  --selected-bg: #e7eefa;
+  --selected-border: #1f56a8;
+  --selected-ink: #1f56a8;
+  --casing: #ffffff;
+  --handle: #c9ced3;
+}
+/* Darija reads 1px larger at the small sizes. */
+[dir="rtl"] {
+  --t-meta: 0.875rem;
+  --t-body: 1rem;
+  --t-row: 1.125rem;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -58,6 +80,13 @@
     --seg-walk: #9aa3aa;
     --seg-walk-bg: #3a4147;
     --seg-wait: #2f353b;
+    --disabled-bg: #2b3137;
+    --disabled-ink: #8a939b;
+    --selected-bg: #22324a;
+    --selected-border: #7aa7f0;
+    --selected-ink: #9bbcf5;
+    --casing: #111417;
+    --handle: #3a4147;
   }
 }
 :root[data-theme="dark"] {
@@ -81,6 +110,13 @@
   --seg-walk: #9aa3aa;
   --seg-walk-bg: #3a4147;
   --seg-wait: #2f353b;
+  --disabled-bg: #2b3137;
+  --disabled-ink: #8a939b;
+  --selected-bg: #22324a;
+  --selected-border: #7aa7f0;
+  --selected-ink: #9bbcf5;
+  --casing: #111417;
+  --handle: #3a4147;
 }
 [dir="rtl"] {
   --safe-end: env(safe-area-inset-left, 0px);
@@ -202,8 +238,8 @@ small {
 .icon-btn {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   flex: none;
 }
@@ -232,13 +268,18 @@ small {
 }
 /* Offline copy downloading: a thin bar along the top edge of the sheet. */
 .sheet-progress {
-  position: absolute;
+  position: fixed;
   top: 0;
-  inset-inline: 16px;
-  height: 3px;
-  border-radius: 0 0 3px 3px;
-  background: var(--rule);
+  inset-inline: 0;
+  z-index: 50;
+  height: 2px;
   overflow: hidden;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+.sheet-progress[hidden] {
+  display: block;
+  opacity: 0;
 }
 .sheet-progress::after {
   content: "";
@@ -298,7 +339,7 @@ small {
   flex-direction: column;
   height: var(--sheet-half);
   background: var(--surface);
-  border-radius: 16px 16px 0 0;
+  border-radius: 20px 20px 0 0;
   box-shadow: 0 -4px 20px rgba(16, 24, 32, 0.12);
   transition: height 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
@@ -321,13 +362,13 @@ small {
 .sheet-handle::after {
   content: "";
   position: absolute;
-  top: 10px;
+  top: 8px;
   left: 50%;
   width: 36px;
   height: 4px;
   margin-left: -18px;
   border-radius: 2px;
-  background: var(--rule);
+  background: var(--handle);
 }
 .sheet-body {
   flex: 1;
@@ -578,36 +619,48 @@ button:active,
 }
 
 /* ---------- line badges, in the operator's colour ---------- */
+/* One line badge in 3 sizes: S (map callouts, inline), M (strips, rows, chips), L (line header, Ride). */
 .badge {
   display: inline-grid;
   place-items: center;
-  min-width: 32px;
-  height: 26px;
-  padding: 0 7px;
-  border-radius: 6px;
+  min-width: 36px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 7px;
   background: var(--c, var(--ink));
   color: var(--t, #fff);
   font-weight: 700;
-  font-size: 0.875rem;
+  font-size: var(--t-body);
   font-variant-numeric: tabular-nums;
   flex: none;
 }
 .badge-sm {
-  min-width: 26px;
-  height: 22px;
-  font-size: 0.8125rem;
+  min-width: 24px;
+  height: 20px;
+  font-size: var(--t-caption);
   border-radius: 5px;
   padding: 0 5px;
 }
 .badge-lg {
-  min-width: 44px;
-  height: 34px;
-  font-size: 1.125rem;
-  border-radius: 7px;
+  min-width: 52px;
+  height: 40px;
+  padding: 0 12px;
+  font-size: var(--t-title);
+  border-radius: 10px;
 }
 .badge-brt {
-  border-radius: 999px;
-  padding: 0 10px;
+  padding-inline: 10px;
+}
+.badge-lg.badge-brt {
+  padding-inline: 14px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .badge {
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14);
+  }
+}
+:root[data-theme="dark"] .badge {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14);
 }
 .badges {
   display: inline-flex;
@@ -734,14 +787,19 @@ button:active,
 .walk-chip {
   display: inline-flex;
   align-items: center;
-  gap: 1px;
+  gap: 2px;
   color: var(--ink-2);
-  font-size: 0.8125rem;
+  font-size: var(--t-meta);
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.walk-chip .unit {
+  font-weight: 500;
+  color: var(--muted);
 }
 .walk-chip .icon {
-  width: 17px;
-  height: 17px;
+  width: 16px;
+  height: 16px;
 }
 .chev {
   color: var(--muted);
@@ -791,12 +849,14 @@ button:active,
   padding-top: 7px;
 }
 .view-title h2 {
-  font-size: 1.1875rem;
-  font-weight: 650;
+  font-size: var(--t-title);
+  font-weight: 700;
   line-height: 1.25;
+  text-wrap: balance;
 }
 .view-title p {
-  font-size: 0.8438rem;
+  font-size: var(--t-meta);
+  font-weight: 500;
   margin-top: 2px;
 }
 .head-line,
@@ -810,16 +870,31 @@ button:active,
 /* ---------- a trip, as a vertical route ---------- */
 .trip-summary {
   display: flex;
-  align-items: baseline;
-  gap: 10px;
-  flex-wrap: wrap;
-  padding-bottom: 12px;
-  margin-bottom: 4px;
-  border-bottom: 1px solid var(--rule);
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.trip-sum-main {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.trip-sum-meta {
+  font-size: var(--t-body);
+  font-weight: 500;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.trip-summary .share-wa {
+  flex: none;
+  margin: 0;
+  color: var(--ink-2);
 }
 .journey-time {
-  font-size: 1.625rem;
+  font-size: var(--t-head);
   font-weight: 700;
+  line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
 .timeline {
@@ -853,7 +928,7 @@ button:active,
 .tl-walk::before {
   inset-inline-start: 10px;
   width: 0;
-  border-inline-start: 3px dotted var(--muted);
+  border-inline-start: 3px dotted var(--seg-walk);
 }
 .tl-stop::before,
 .tl-ride::before {
@@ -925,8 +1000,8 @@ button:active,
   background: none;
   color: inherit;
   font: inherit;
-  font-size: 1.0625rem;
-  font-weight: 650;
+  font-size: var(--t-title);
+  font-weight: 700;
   text-align: start;
   cursor: pointer;
 }
@@ -935,7 +1010,10 @@ button:active,
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 6px;
+  margin-top: 2px;
+  font-size: var(--t-body);
+  font-weight: 500;
+  color: var(--ink);
 }
 .tl-off-label {
   font-weight: 600;
@@ -1025,6 +1103,18 @@ button:active,
   background: var(--accent-2);
   filter: none;
 }
+.btn-secondary {
+  min-height: 48px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: var(--t-row);
+  font-weight: 600;
+}
+.btn-secondary .icon {
+  width: 20px;
+  height: 20px;
+}
 .btn-small {
   height: 40px;
   padding: 0 14px;
@@ -1067,11 +1157,11 @@ button:active,
   text-align: center;
 }
 .segmented .on {
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  background: var(--selected-bg);
+  color: var(--selected-ink);
+  box-shadow: inset 0 0 0 1.5px var(--selected-border);
   /* On-states not shown by colour alone. */
-  font-weight: 650;
+  font-weight: 600;
 }
 .setting-list {
   display: grid;
@@ -1148,20 +1238,24 @@ button:active,
   padding-inline-start: 38px;
   position: relative;
   border-bottom: 0;
-  min-height: 46px;
+  min-height: 56px;
 }
 .line-stops .row::before {
   content: "";
   position: absolute;
-  inset-inline-start: 8px;
+  inset-inline-start: 9px;
   top: 50%;
-  width: 14px;
-  height: 14px;
-  margin-top: -7px;
+  width: 12px;
+  height: 12px;
+  margin-top: -6px;
   border-radius: 50%;
   background: var(--surface);
-  border: 3px solid var(--c, var(--ink));
+  border: 2.5px solid var(--c, var(--ink));
   box-sizing: border-box;
+}
+/* The ends of the line: filled. */
+.line-stops .end .row::before {
+  background: var(--c, var(--ink));
 }
 .notice {
   padding: 12px 14px;
@@ -1180,6 +1274,101 @@ button:active,
 }
 .ride-body {
   min-height: 86px;
+}
+/* Ride: the verb is the headline, the stop its own line, then the bus to catch as one quiet row. */
+.ride-verb {
+  margin: 4px 0 4px;
+  font-size: 1.875rem;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--ink);
+}
+[dir="rtl"] .ride-verb {
+  font-size: 2rem;
+}
+.ride-stop {
+  margin: 0;
+  font-size: var(--t-title);
+  font-weight: 600;
+  line-height: 1.25;
+}
+.ride-meta {
+  margin: 4px 0 16px;
+  font-size: var(--t-body);
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.ride-bus {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 80px;
+  margin: 0 0 12px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--surface-2);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .ride-bus {
+    box-shadow: inset 0 0 0 1px var(--rule);
+  }
+}
+:root[data-theme="dark"] .ride-bus {
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+.ride-bus-main {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.ride-bus-to {
+  font-size: var(--t-title);
+  font-weight: 600;
+  line-height: 1.2;
+}
+.ride-bus-every {
+  font-size: var(--t-body);
+  font-weight: 500;
+  color: var(--ink-2);
+}
+/* No estimate to show: how often it comes is the row's one large figure. */
+.ride-bus.freq-only .ride-bus-every {
+  font-size: var(--t-title);
+  font-weight: 600;
+  color: var(--ink);
+}
+.ride-bus-eta {
+  display: grid;
+  justify-items: end;
+  text-align: end;
+}
+.ride-bus-eta b {
+  font-size: 1.875rem;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.ride-bus-eta small {
+  font-size: var(--t-caption);
+  font-weight: 500;
+  color: var(--muted);
+}
+.ride-fine {
+  margin: 12px 0 0;
+  font-size: var(--t-meta);
+  font-weight: 500;
+  color: var(--muted);
+}
+.ride .actions {
+  position: static;
+  padding: 0;
+  background: none;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.ride .actions .btn {
+  min-height: 48px;
 }
 .sign {
   display: grid;
@@ -1445,16 +1634,16 @@ button:active,
   font-family: var(--font);
 }
 /* #app raises these above MapLibre's own stylesheet, which loads later. On a phone the launch credit
-   sits at the top, across from the menu: the bottom of the map has the locate button and the messages. */
+   sits in the map's bottom-start corner, 8px above the sheet, across from the locate button. */
 #app .maplibregl-ctrl-bottom-right {
-  top: calc(env(safe-area-inset-top, 0px) + 6px); /* + the control's own 10px margin: level with the menu */
-  bottom: auto;
-  left: 12px;
+  top: auto;
+  bottom: calc(var(--sheet-half) - 2px); /* + the control's own 10px margin = 8px above the sheet */
+  left: 6px;
   right: auto;
 }
 [dir="rtl"] #app .maplibregl-ctrl-bottom-right {
   left: auto;
-  right: 12px;
+  right: 6px;
 }
 #app:has(.sheet[data-size="full"]) .maplibregl-ctrl-bottom-right {
   display: none;
@@ -1556,8 +1745,8 @@ button:active,
   display: grid;
   gap: 8px;
   width: 100%;
-  padding: 12px;
-  border-radius: var(--radius);
+  padding: 14px 16px;
+  border-radius: 16px;
   border: 1px solid var(--rule);
   background: var(--surface);
   text-align: start;
@@ -1567,6 +1756,7 @@ button.option:hover {
 }
 .option.best {
   border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 .opt-top {
   display: grid;
@@ -1696,7 +1886,8 @@ button.option:hover {
   display: inline-flex;
 }
 .opt-trade {
-  font-size: 0.8125rem;
+  margin-inline-start: auto;
+  font-size: var(--t-meta);
   font-weight: 600;
   color: var(--ink-2);
 }
@@ -1773,12 +1964,16 @@ button.option:hover {
   white-space: nowrap;
 }
 .trip-chip > .icon:last-child {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   flex: none;
 }
+/* A chip that opens in place: ▾ closed, ▴ open, in every language. */
 .trip-chip[aria-expanded="true"] > .icon:last-child {
-  transform: rotate(90deg);
+  transform: rotate(180deg);
+}
+.trip-chip {
+  min-height: 36px;
 }
 .trip-panel {
   margin-top: 8px;
@@ -1803,24 +1998,40 @@ button.option:hover {
 }
 /* The choice that's on is filled: seen at a glance, in sun, without reading. */
 .trip-panel .segmented .on {
-  background: var(--accent);
-  color: var(--on-accent);
-  box-shadow: none;
+  background: var(--selected-bg);
+  color: var(--selected-ink);
+  box-shadow: inset 0 0 0 1.5px var(--selected-border);
 }
 /* The time is the thing to read: big, in one box with ‹ › for a quarter of an hour either way. */
+.when-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.when-row .when-time {
+  flex: 1;
+}
+.when-done {
+  flex: none;
+  min-height: 48px;
+  padding-inline: 18px;
+}
+.when-pick .day-chips {
+  margin: 8px 0 0;
+}
 .when-time {
   display: grid;
-  grid-template-columns: 48px 1fr 48px;
+  grid-template-columns: 44px 1fr 44px;
   align-items: center;
-  margin-top: 4px;
-  min-height: 56px;
+  margin-top: 0;
+  min-height: 48px;
   border: 1px solid var(--rule);
   border-radius: 10px;
   background: var(--surface);
 }
 .time-input {
   min-width: 0;
-  min-height: 54px;
+  min-height: 46px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -1835,7 +2046,8 @@ button.option:hover {
 .step-btn {
   display: grid;
   place-items: center;
-  min-height: 54px;
+  min-width: 44px;
+  min-height: 44px;
   color: var(--ink-2);
 }
 .step-btn .icon {
@@ -2074,10 +2286,7 @@ button.option:hover {
   width: 18px;
   height: 18px;
 }
-/* The line's own badge on the ride sign, outlined so a dark line colour still stands out on the dark sign. */
-.sign .badge {
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9);
-}
+
 /* "Prendre un bus ici": two lines, what it does and how you get there. */
 .btn-take {
   justify-content: flex-start;
@@ -2102,7 +2311,13 @@ button.option:hover {
 }
 .trip-start {
   display: grid;
-  margin: 2px 0 14px;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+.trip-start .btn-primary {
+  min-height: 52px;
+  border-radius: 12px;
+  font-size: var(--t-row);
 }
 /* "Envoyer sur WhatsApp": under Start, quieter than it, the same trip for someone else. */
 .share-wa {
@@ -2173,23 +2388,36 @@ button.option:hover {
   line-height: 1.3;
   color: var(--muted);
 }
-.option .opt-clock {
-  font-size: 1rem;
+.opt-head {
+  align-items: baseline;
+}
+.opt-dur {
+  font-size: var(--t-head);
   font-weight: 700;
-  color: var(--ink);
+  line-height: 1.1;
   font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.option .opt-clock {
+  font-size: var(--t-body);
+  font-weight: 500;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
 }
 .option .ticket-fare {
   flex: none;
-  font-size: 0.8125rem;
+  font-size: var(--t-body);
   font-weight: 600;
-  color: var(--ink-2);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
 }
-/* "Trambus à 10:19 de Rue de la Foire": when and where to get on. */
+/* "From Salam Anas Bnou Malek, across the road": where to get on. */
 .opt-catch {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: var(--t-body);
   font-weight: 600;
+  line-height: 1.35;
   color: var(--ink);
 }
 /* "5 min à pied · toutes les 10 min · jusqu'à 55 min": the walk, how often, how late it could be. */
@@ -2199,8 +2427,9 @@ button.option:hover {
   align-items: center;
   gap: 2px 12px;
   margin: 0;
-  font-size: 0.8125rem;
-  color: var(--ink-2);
+  font-size: var(--t-meta);
+  font-weight: 500;
+  color: var(--muted);
 }
 .opt-meta > span {
   display: inline-flex;
@@ -2286,9 +2515,9 @@ dialog.report {
   max-width: 480px;
   max-height: 92dvh;
   margin: auto auto 0;
-  padding: 10px 16px calc(env(safe-area-inset-bottom) + 16px);
+  padding: 0 16px calc(env(safe-area-inset-bottom) + 16px);
   border: 0;
-  border-radius: 16px 16px 0 0;
+  border-radius: 20px 20px 0 0;
   background: var(--surface);
   color: var(--ink);
   box-shadow: var(--shadow);
@@ -2304,6 +2533,11 @@ dialog.report::backdrop {
     padding: 16px 20px 20px;
     border-radius: 14px;
   }
+}
+dialog.report .sheet-handle {
+  display: block;
+  height: 20px;
+  touch-action: auto;
 }
 .report-head {
   display: flex;
@@ -2353,10 +2587,25 @@ dialog.report::backdrop {
 }
 .report-choice input {
   flex: none;
-  width: 20px;
-  height: 20px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
   margin: 0;
-  accent-color: var(--accent);
+  appearance: none;
+  border: 2px solid var(--muted);
+  border-radius: 50%;
+  background: transparent;
+}
+.report-choice input:checked {
+  border-color: var(--accent);
+}
+.report-choice input:checked::after {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
 }
 /* The choice made: the radio's dot, and the words in bold (not by colour alone). */
 .report-choice:has(input:checked) {
@@ -2373,7 +2622,10 @@ dialog.report::backdrop {
   background: var(--surface-2);
   color: var(--ink);
   font: inherit;
-  resize: vertical;
+  resize: none;
+  min-height: 96px;
+  max-height: 160px;
+  field-sizing: content;
 }
 .report-text:focus {
   outline: 0;
@@ -2388,9 +2640,21 @@ dialog.report::backdrop {
   width: 100%;
 }
 .report-form .btn:disabled {
-  opacity: 0.5;
+  opacity: 1;
+  background: var(--disabled-bg);
+  color: var(--disabled-ink);
   cursor: default;
   filter: none;
+}
+.report-pick {
+  margin: 8px 0 0;
+  font-size: var(--t-meta);
+  font-weight: 500;
+  color: var(--muted);
+  text-align: center;
+}
+.report-pick[hidden] {
+  display: none;
 }
 .report-form .fine {
   margin-top: 10px;
@@ -2418,6 +2682,80 @@ dialog.report::backdrop {
   display: grid;
   gap: 2px;
 }
+.facts-shape {
+  font-size: var(--t-body);
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.facts-cost {
+  font-size: var(--t-meta);
+  font-weight: 500;
+  color: var(--muted);
+}
+.head-line > span:last-child {
+  font-size: var(--t-title);
+  font-weight: 700;
+}
+/* All lines: search, then one aligned column of badges. */
+.find-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  margin: 0 0 8px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.find-line {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--t-row);
+  outline: 0;
+}
+.badge-col {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 56px;
+}
+.line-row {
+  gap: 12px;
+}
+.brt-tile {
+  min-width: 36px;
+  padding: 0;
+}
+.brt-tile .icon {
+  width: 18px;
+  height: 18px;
+}
+/* A stop's lines: the next one in minutes, then the clock times. */
+.stop-when {
+  display: flex;
+  flex-direction: column;
+}
+.stop-when small {
+  display: block;
+}
+.stop-when b {
+  font-size: var(--t-row);
+  font-weight: 700;
+  color: var(--ink);
+}
+.stop-when small {
+  font-size: var(--t-meta);
+  font-weight: 500;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.stop-foot {
+  margin-top: 8px;
+}
 
 /* The map credit's links, when open: 44px to tap (OpenStreetMap's credit stays readable and reachable). */
 .maplibregl-ctrl-attrib a {
@@ -2428,12 +2766,23 @@ dialog.report::backdrop {
 }
 /* The credit: a slim pill at launch, with no (i) button; it fades away after 5 s or the first touch. */
 #app .maplibregl-ctrl-attrib.maplibregl-compact {
-  min-height: 32px;
-  padding: 0 12px;
-  border-radius: 16px;
+  min-height: 0;
+  padding: 2px 8px;
+  border-radius: 6px;
   display: flex;
   align-items: center;
-  transition: opacity 0.4s;
+  white-space: nowrap;
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-size: var(--t-caption);
+  color: var(--muted);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  box-shadow: none;
+  transition: opacity 0.2s;
+}
+#app .maplibregl-ctrl-attrib.maplibregl-compact a {
+  color: var(--muted);
+  font-size: var(--t-caption);
 }
 #app .maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-button {
   display: none;
@@ -2442,12 +2791,12 @@ dialog.report::backdrop {
   display: block;
 }
 #app .maplibregl-ctrl-attrib.maplibregl-compact a {
-  min-height: 24px;
+  min-height: 20px;
 }
 #app .maplibregl-ctrl-attrib.credit-gone {
   opacity: 0;
   visibility: hidden;
-  transition: opacity 0.4s, visibility 0s 0.4s;
+  transition: opacity 0.2s, visibility 0s 0.2s;
 }
 @media (prefers-reduced-motion: reduce) {
   #app .maplibregl-ctrl-attrib.maplibregl-compact, #app .maplibregl-ctrl-attrib.credit-gone {
@@ -2479,4 +2828,270 @@ dialog.report::backdrop {
 }
 .maplibregl-ctrl-attrib-inner {
   font-size: 0.8125rem;
+}
+
+/* The close-up of a stop: callouts standing on the street, each on a leader whose foot is the exact spot. */
+.close-tag {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+  font: 500 var(--t-meta) var(--font);
+  color: var(--ink);
+  --pole: 24px;
+}
+.close-label {
+  display: grid;
+  gap: 2px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--surface);
+  white-space: nowrap;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.3);
+}
+.close-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.close-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: var(--c, var(--muted));
+  color: var(--t, #111);
+  font-size: var(--t-caption);
+  font-weight: 700;
+}
+.close-sub {
+  font-size: var(--t-meta);
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.close-pole {
+  position: relative;
+  width: 2px;
+  height: var(--pole);
+  background: currentColor;
+}
+.close-pole::after {
+  content: "";
+  position: absolute;
+  bottom: -4px;
+  left: -3px;
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: currentColor;
+  box-sizing: border-box;
+}
+/* Where to wait: a card with the line's colour on its start edge, on the tallest leader. */
+.close-here {
+  color: var(--ink);
+  --pole: 84px;
+}
+.close-here .close-label {
+  border-inline-start: 3px solid var(--c);
+}
+.close-here .close-badge {
+  min-width: 36px;
+  height: 28px;
+  font-size: var(--t-body);
+}
+.close-here .close-top span {
+  font-size: var(--t-row);
+  font-weight: 700;
+}
+.close-here .close-pole::after {
+  display: none; /* the boarding pin marks the spot */
+}
+/* The other direction: dashed, faded, the one not to wait at. */
+.close-other {
+  color: var(--muted);
+  opacity: 0.85;
+  --pole: 16px;
+}
+.close-other .close-label {
+  background: color-mix(in srgb, var(--surface) 85%, transparent);
+  border: 1.5px dashed var(--muted);
+  box-shadow: none;
+}
+.close-other .close-badge {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.close-other .close-top span {
+  font-weight: 600;
+  color: var(--muted);
+}
+.close-other .close-sub {
+  font-size: var(--t-caption);
+}
+.close-place .close-label {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-weight: 600;
+}
+.close-start {
+  --pole: 28px;
+}
+.close-start .close-label {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--surface);
+  font-weight: 600;
+}
+.close-start .close-pole::after {
+  display: none; /* the start already has its own pin */
+}
+/* In the close-up the sheet steps aside: Start trip is all that's left to do, in a bar. */
+.in-close-up .sheet,
+.in-close-up .fab {
+  visibility: hidden;
+}
+.close-bar {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 5;
+  display: grid;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+  background: var(--surface);
+  border-radius: 20px 20px 0 0;
+  box-shadow: 0 -4px 20px rgba(16, 24, 32, 0.12);
+}
+.close-bar .btn {
+  min-height: 52px;
+  border-radius: 12px;
+  font-size: var(--t-row);
+}
+/* The boarding stop, everywhere it's drawn: the line's colour, a white ring, a white bus. */
+.board-pin {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--c);
+  border: 2px solid #fff;
+  color: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+}
+.board-pin svg {
+  width: 16px;
+  height: 16px;
+}
+.close-back {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 12px);
+  inset-inline-start: 12px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 14px 0 10px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--ink);
+  font: 600 14px var(--font);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.3);
+  cursor: pointer;
+}
+.tl-links {
+  display: flex;
+  gap: 4px;
+}
+/* Both links the same size, same line, each a full finger high. */
+.tl-links .link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-block: -8px;
+  padding-inline-end: 12px;
+  font-size: 0.8125rem;
+}
+.close-bus {
+  width: 20px;
+  height: 44px;
+  pointer-events: none;
+  filter: drop-shadow(0 3px 3px rgb(0 0 0 / 0.35));
+}
+.close-bus svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* ---------- touch: no desktop leftovers ---------- */
+@media (pointer: coarse) {
+  * {
+    scrollbar-width: none;
+  }
+  *::-webkit-scrollbar {
+    display: none;
+  }
+}
+/* A modal sheet or the full sheet owns the screen: the Menu pill steps aside. */
+body:has(dialog[open]) .map-btn,
+#app:has(.sheet[data-size="full"]) .map-btn {
+  visibility: hidden;
+}
+.icon-btn[aria-disabled="true"] {
+  opacity: 0.4;
+  pointer-events: none;
+}
+.pin-dest {
+  position: relative;
+}
+.pin-label {
+  position: absolute;
+  left: calc(100% + 4px);
+  top: 2px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  font-size: var(--t-caption);
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}
+/* Ride: the sheet is as tall as what it says, no empty band under it. */
+.sheet.view-ride[data-size="half"] {
+  height: auto;
+  max-height: 60dvh;
+}
+/* Help: the Google Maps tip first, as a card; then plain sections. */
+.help-card {
+  margin: 0 0 8px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--surface-2);
+}
+.help-card .help-section {
+  margin: 0;
+}
+.help .step-title {
+  margin: 24px 0 8px;
+  font-size: var(--t-row);
+  font-weight: 600;
+  text-wrap: balance;
+}
+.help-card .step-title {
+  margin-top: 0;
+}
+.help li,
+.help p {
+  font-size: var(--t-body);
+  font-weight: 400;
+  line-height: 1.5;
 }

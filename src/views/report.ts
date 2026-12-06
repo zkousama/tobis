@@ -13,7 +13,8 @@ const LABELS: Record<ReportKind, Key> = { missed: "reportMissed", moved: "report
  */
 export function openReport(about: { l: string } | { s: string }, what: string) {
   let kind: ReportKind | undefined;
-  const send = h("button", { class: "btn btn-primary", type: "submit", disabled: true }, t("reportSend"));
+  const send = h("button", { class: "btn btn-primary", type: "submit", disabled: true, "aria-describedby": "report-pick" }, t("reportSend"));
+  const pick = h("p", { id: "report-pick", class: "report-pick" }, t("reportPickFirst"));
   const text = h("textarea", { id: "report-text", class: "report-text", maxLength: MAX_TEXT, rows: 3, dir: "auto", placeholder: t("reportHint") });
   const choice = (k: ReportKind) =>
     h(
@@ -26,6 +27,7 @@ export function openReport(about: { l: string } | { s: string }, what: string) {
         onchange: () => {
           kind = k;
           send.disabled = false;
+          pick.hidden = true;
         },
       }),
       h("span", null, t(LABELS[k])),
@@ -33,6 +35,7 @@ export function openReport(about: { l: string } | { s: string }, what: string) {
   const dialog = h(
     "dialog",
     { class: "report", "aria-labelledby": "report-title" },
+    h("span", { class: "sheet-handle", "aria-hidden": "true" }),
     h(
       "div",
       { class: "report-head" },
@@ -55,6 +58,7 @@ export function openReport(about: { l: string } | { s: string }, what: string) {
       h("label", { class: "label", for: "report-text" }, t("reportText")),
       text,
       send,
+      pick,
       h("p", { class: "fine" }, t("reportAnon")),
     ),
   );

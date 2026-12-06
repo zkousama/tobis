@@ -1,6 +1,7 @@
-import { t } from "../i18n.ts";
+import { fmtMinutes, t } from "../i18n.ts";
 import { h, icon, lineBadge } from "../ui/dom.ts";
-import { net, nm, offlineMB, render, state, vEnds } from "../app/state.ts";
+import { net, nm, offlineMB, render, router, state, vEnds } from "../app/state.ts";
+import { linesAt } from "./common.ts";
 import { canInstall, install } from "../app/install.ts";
 import { go } from "../app/nav.ts";
 import { locate } from "../app/location.ts";
@@ -52,6 +53,19 @@ export function homeBody() {
         )
       : null;
 
+  // Near you: the 2 closest stops (one per name), how far on foot, and the lines that stop there.
+  const seen = new Set<string>();
+  const near = state.me
+    ? router
+        .stopsNear(state.me.ll, 800)
+        .filter((x) => {
+          const k = net.stops[x.stop].n.d ?? String(x.stop);
+          if (seen.has(k)) return false;
+          seen.add(k);
+          return true;
+        })
+        .slice(0, 2)
+    : [];
   const brtLine = brt >= 0 ? net.lines[brt] : undefined;
   const usual = usualTrips();
   return h(
@@ -84,7 +98,26 @@ export function homeBody() {
           h(
             "ul",
             { class: "list" },
-            rec.map((ep) => row(() => setEndpoint("to", ep), h("span", { class: "row-icon" }, icon.clock()), [h("span", null, nm(ep.label)), ep.sub ? h("small", { class: "muted" }, nm(ep.sub)) : null], null)),
+            rec.slice(0, 3).map((ep) => row(() => setEndpoint("to", ep), h("span", { class: "row-icon" }, icon.clock()), [h("span", null, nm(ep.label)), ep.sub ? h("small", { class: "muted" }, nm(ep.sub)) : null])),
+          ),
+        )
+      : null,
+    near.length
+      ? h(
+          "div",
+          { class: "section" },
+          h("h3", { class: "section-title label" }, t("nearYou")),
+          h(
+            "ul",
+            { class: "list near-you" },
+            near.map((x) =>
+              row(
+                () => go({ name: "stop", stop: x.stop }),
+                h("span", { class: "row-icon" }, icon.stop()),
+                [h("span", null, nm(net.stops[x.stop].n)), h("small", { class: "muted" }, `${fmtMinutes((x.crow * 1.3) / 1.25)} ${t("walkMin")}`)],
+                linesAt(x.stop, 4),
+              ),
+            ),
           ),
         )
       : null,
@@ -101,7 +134,7 @@ export function homeBody() {
               brtLine.headway ? h("small", { class: "muted" }, t("noteWait", brtLine.headway)) : null,
             ])
           : null,
-        row(() => go({ name: "lines" }), h("span", { class: "row-icon" }, icon.bus()), [h("span", null, t("allLines")), h("small", { class: "muted" }, `${net.lines.length} ${t("lines").toLowerCase()}`)]),
+        row(() => go({ name: "lines" }), h("span", { class: "row-icon" }, icon.bus()), [h("span", null, t("allLines")), h("small", { class: "muted" }, t("nLines", net.lines.length))]),
       ),
     ),
     h("button", { class: "cta", onclick: () => go({ name: "help" }) }, h("span", { class: "plus" }, "?"), t("helpLink")),

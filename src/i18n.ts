@@ -18,6 +18,15 @@ const S = {
   noMatch: { fr: "Aucun résultat", ar: "ما لقينا والو", en: "No results" },
   lines: { fr: "Lignes", ar: "الخطوط", en: "Lines" },
   allLines: { fr: "Toutes les lignes", ar: "كاع الخطوط", en: "All lines" },
+  nearYou: { fr: "Près de vous", ar: "قريب منك", en: "Near you" },
+  arriveAbout: { fr: "arrivée vers {x}", ar: "توصل تقريبا {x}", en: "arrive about {x}" },
+  leaveArriveAbout: { fr: "{x} → vers {y}", ar: "{x} ← تقريبا {y}", en: "{x} → about {y}" },
+  done: { fr: "OK", ar: "صافي", en: "Done" },
+  findLine: { fr: "Chercher une ligne ou un lieu", ar: "قلب على خط ولا بلاصة", en: "Find a line or a place" },
+  inAbout: { fr: "dans {x} min environ", ar: "من دابا {x} دقيقة تقريبا", en: "in about {x} min" },
+  suggestBrt: { fr: "Proposer le Trambus", ar: "اقترح الترامبيس", en: "Suggest the Trambus" },
+  nLines: { fr: "{x} lignes", ar: "{x} خط", en: "{x} lines" },
+  comma: { fr: ", ", ar: "، ", en: ", " },
   line: { fr: "Ligne", ar: "الخط", en: "Line" },
   stop: { fr: "Arrêt", ar: "لاري", en: "Stop" },
   stops: { fr: "arrêts", ar: "لاريات", en: "stops" },
@@ -36,6 +45,15 @@ const S = {
   wait: { fr: "attente estimée", ar: "التسناية تقريبا", en: "estimated wait" },
   ride: { fr: "trajet", ar: "الطريق", en: "ride" },
   min: { fr: "min", ar: "دقيقة", en: "min" },
+  minShort: { fr: "min", ar: "د", en: "min" },
+  rideCross: { fr: "Traversez la route", ar: "قطع الطريق", en: "Cross the road" },
+  rideWalkStop: { fr: "Marchez jusqu'à l'arrêt", ar: "تمشى للاري", en: "Walk to the stop" },
+  rideWalkDest: { fr: "Marchez jusqu'à l'arrivée", ar: "تمشى حتى توصل", en: "Walk to the end" },
+  rideWaitHere: { fr: "Attendez ici", ar: "تسنى هنا", en: "Wait here" },
+  estimated: { fr: "estimé", ar: "تقريبا", en: "estimated" },
+  inMin: { fr: "{x} min", ar: "{x} دقيقة", en: "{x} min" },
+  voiceOnState: { fr: "Voix activée", ar: "الصوت شاعل", en: "Voice on" },
+  voiceOffState: { fr: "Voix coupée", ar: "الصوت مطفي", en: "Voice off" },
   hour: { fr: "h", ar: "ساعة", en: "h" },
   m: { fr: "m", ar: "م", en: "m" },
   km: { fr: "km", ar: "كلم", en: "km" },
@@ -66,6 +84,10 @@ const S = {
   getOffNext: { fr: "Descendez au prochain arrêt !", ar: "هبط فاللاري الجاية!", en: "Get off at the next stop!" },
   getOffNow: { fr: "Descendez ici !", ar: "هبط هنا!", en: "Get off here!" },
   boardHere: { fr: "Attendez le bus ici", ar: "تسنى الطوبيس هنا", en: "Wait for the bus here" },
+  waitHere: { fr: "Attendez ici", ar: "تسنى هنا", en: "Wait here" },
+  otherDirection: { fr: "Autre sens", ar: "الاتجاه الآخر", en: "Other direction" },
+  seeStop: { fr: "Voir où attendre", ar: "شوف فين تسنى", en: "See where to wait" },
+  backToTrip: { fr: "Retour au trajet", ar: "رجع للرحلة", en: "Back to the trip" },
   boardAcross: { fr: "L'arrêt est de l'autre côté de la route", ar: "اللاري فالجهة الأخرى ديال الطريق", en: "The stop is across the road" },
   locating: { fr: "Recherche de votre position…", ar: "كنقلبو فين نتا…", en: "Finding your location…" },
   noGps: { fr: "Position indisponible. Activez la localisation.", ar: "ما قدرناش نعرفو فين نتا.", en: "Location unavailable. Turn on location." },
@@ -126,7 +148,7 @@ const S = {
   whereIAm: { fr: "là où je suis", ar: "فين ما كنت", en: "where I am" },
   sourceCode: { fr: "Code source sur GitHub", ar: "الكود على GitHub", en: "Source code on GitHub" },
   newTrip: { fr: "Effacer le trajet", ar: "مسح الطريق", en: "Clear this trip" },
-  upTo: { fr: "jusqu'à {x}", ar: "حتى ل {x}", en: "up to {x}" },
+  upTo: { fr: "jusqu'à {x}", ar: "حتى {x}", en: "up to {x}" },
   mapLabel: { fr: "Carte", ar: "الخريطة", en: "Map" },
   dayAndTime: { fr: "Jour et heure", ar: "النهار والساعة", en: "Day and time" },
   routeTitle: { fr: "Itinéraire", ar: "الطريق", en: "Route" },
@@ -144,7 +166,7 @@ const S = {
   fromStop: { fr: "De {x}", ar: "من {x}", en: "From {x}" },
   lineWord: { fr: "Ligne", ar: "الخط", en: "Line" },
   everyN: { fr: "toutes les {x} min", ar: "كل {x} دقيقة", en: "every {x} min" },
-  everyAbout: { fr: "toutes les {x} min environ", ar: "كل {x} دقايق تقريبا", en: "every {x} min or so" },
+  everyAbout: { fr: "environ toutes les {x} min", ar: "كل {x} دقيقة تقريبا", en: "about every {x} min" },
   catchNote: { fr: "Prochain passage vers {x} (estimé) · partez à {y}", ar: "أقرب دوزة حوالي {x} (تقريبا) · خرج مع {y}", en: "Next one around {x} (estimated) · leave at {y}" },
   unconfirmedChange: { fr: "Changement signalé, non confirmé : {x}.", ar: "تبديل مبلّغ عليه، ما مأكّدش: {x}.", en: "Reported change, not confirmed: {x}." },
   reportedBy: { fr: "Signalé par un usager le {x}", ar: "بلّغ عليه واحد من الركاب نهار {x}", en: "Reported by a rider on {x}" },
@@ -166,7 +188,8 @@ const S = {
   reportMissed: { fr: "Le bus n'est pas passé", ar: "الطوبيس ما دازش", en: "The bus didn't come" },
   reportMoved: { fr: "L'arrêt a bougé", ar: "اللاري تبدّلات بلاصتها", en: "The stop has moved" },
   reportRoute: { fr: "Le trajet est faux", ar: "الطريق غالطة", en: "The route is wrong" },
-  reportOther: { fr: "Autre", ar: "حاجة خرا", en: "Other" },
+  reportPickFirst: { fr: "Choisissez d'abord le problème", ar: "ختار المشكل الأول", en: "Pick what's wrong first" },
+  reportOther: { fr: "Autre", ar: "حاجة أخرى", en: "Other" },
   reportText: { fr: "En une phrase (facultatif)", ar: "بجملة وحدة (ماشي ضروري)", en: "In one sentence (optional)" },
   reportHint: { fr: "Sans nom ni numéro de téléphone", ar: "بلا سمية وبلا نمرة ديال التيليفون", en: "No names or phone numbers" },
   reportSend: { fr: "Envoyer", ar: "صيفط", en: "Send" },
@@ -193,7 +216,7 @@ const S = {
   helpCant2: { fr: "Pas de taxis pour l'instant, sauf les prix fixes de l'aéroport : on n'a pas de tarifs fiables pour les autres.", ar: "ما كايناش الطاكسيات دابا، غير الأثمنة الثابتة ديال المطار: ما عندناش أثمنة مضمونة للباقي.", en: "No taxis for now, except the airport's fixed prices: there are no reliable fares for the others." },
   helpCant3: { fr: "Certains lieux manquent (beaucoup de cabinets médicaux). Passez par Google Maps, voir plus bas.", ar: "شي بلايص ما كايناش (بزاف ديال الطبة). دوز من Google Maps، شوف لتحت.", en: "Some places are missing (many doctors' offices). Go through Google Maps, see below." },
   helpCant4: { fr: "Les lignes viennent du site d'ALSA ; elles peuvent changer avec le nouveau réseau.", ar: "الخطوط جايين من السيت ديال ALSA، ويقدرو يتبدلو مع الريزو الجديد.", en: "Lines come from ALSA's website and may change with the new network." },
-  helpFindTitle: { fr: "Un lieu introuvable ? Passez par Google Maps", ar: "ما لقيتيش البلاصة؟ دوز من Google Maps", en: "Can't find a place? Use Google Maps" },
+  helpFindTitle: { fr: "Un lieu introuvable ? Passez par Google\u00a0Maps", ar: "ما لقيتيش البلاصة؟ دوز من Google\u00a0Maps", en: "Can't find a place? Use Google\u00a0Maps" },
   helpFind1: { fr: "Ouvrez le lieu dans Google Maps (par exemple le cabinet de votre médecin).", ar: "حل البلاصة ف Google Maps (بحال الكابيني ديال الطبيب ديالك).", en: "Open the place in Google Maps (your doctor's office, say)." },
   helpFind2: { fr: "Touchez « Partager ».", ar: "ضغط على Partager.", en: "Tap Share." },
   helpFind3: { fr: "Choisissez « Tobis » si l'app est installée sur Android. Sinon, « Copier le lien ».", ar: "ختار Tobis إلا كانت لابليكاسيون مإنسطاليا ف Android. ولا ختار Copier le lien.", en: "Pick Tobis if the app is installed on Android. Otherwise, Copy link." },
@@ -262,7 +285,7 @@ const S = {
   nearTie: { fr: "Presque aussi bien", ar: "تقريبا بحالو", en: "Almost as good" },
   sheetResize: { fr: "Agrandir ou réduire le panneau", ar: "كبّر ولا صغّر", en: "Expand or shrink the panel" },
   loadingLines: { fr: "Chargement des lignes…", ar: "كنشارجيو الخطوط…", en: "Loading the lines…" },
-  samePlace: { fr: "Le départ et l'arrivée sont au même endroit.", ar: "البلاصة اللي غادي منها هي اللي غادي ليها.", en: "The start and the destination are the same place." },
+  samePlace: { fr: "Vous y êtes déjà", ar: "راك ديجا تما", en: "You're already there" },
   clearHistory: { fr: "Effacer l'historique", ar: "مسح التاريخ", en: "Clear history" },
   offlineNow: { fr: "Hors ligne : tout marche, sauf les liens courts Google Maps.", ar: "بلا ريزو: كلشي خدام، غير اللينكات القصار ديال Google Maps.", en: "Offline: everything works except short Google Maps links." },
   rideKeepOpen: { fr: "Gardez l'app ouverte : l'alerte ne marche pas écran éteint.", ar: "خلّي لابليكاسيون محلولة: التنبيه ما كيخدمش ملي كتطفا الشاشة.", en: "Keep the app open: the alert can't work with the screen off." },
@@ -365,10 +388,13 @@ export const t = (k: Key, x?: string | number, y?: string | number, z?: string |
   if (x !== undefined) v = v.replace("{x}", String(x));
   if (y !== undefined) v = v.replace("{y}", String(y));
   if (z !== undefined) v = v.replace("{z}", String(z));
-  return v;
+  return lang === "ar" ? arAgree(v) : v;
 };
 
-const arDigits = (s: string) => s; // Moroccan usage is Western digits; keep them.
+/** Darija counts minutes as Arabic does: 3 to 10 take the plural (8 دقايق), the rest the singular (20 دقيقة). */
+const arAgree = (s: string) =>
+  s.replace(/(\d+)(\u2069?)\s+(دقيقة|دقايق)/g, (_m, n: string, iso: string) => `${n}${iso} ${+n >= 3 && +n <= 10 ? "دقايق" : "دقيقة"}`);
+const arDigits = (s: string) => (lang === "ar" ? arAgree(s) : s); // Moroccan usage is Western digits; keep them.
 export function fmtMinutes(seconds: number): string {
   const m = Math.max(1, Math.round(seconds / 60));
   if (m < 60) return arDigits(`${m} ${t("min")}`);
@@ -376,6 +402,8 @@ export function fmtMinutes(seconds: number): string {
   const r = m % 60;
   return arDigits(`${h} ${t("hour")} ${r ? String(r).padStart(2, "0") : ""}`.trim());
 }
+/** "Towards": the arrow points the way the line reads, so it flips in Arabic. */
+export const toArrow = () => (lang === "ar" ? "←" : "→");
 export function fmtDistance(metres: number): string {
   if (metres < 950) return `${Math.round(metres / 10) * 10} ${t("m")}`;
   return `${(metres / 1000).toFixed(1).replace(".", lang === "en" ? "." : ",")} ${t("km")}`;

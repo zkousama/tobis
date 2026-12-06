@@ -39,6 +39,10 @@ import arrowSvg from "../../node_modules/@tabler/icons/icons/filled/navigation.s
 import roadSvg from "../../node_modules/@tabler/icons/icons/outline/road.svg?raw";
 import destSvg from "../../node_modules/@tabler/icons/icons/filled/map-pin.svg?raw";
 import whatsappSvg from "../../node_modules/@tabler/icons/icons/outline/brand-whatsapp.svg?raw";
+import repeatSvg from "../../node_modules/@tabler/icons/icons/outline/repeat.svg?raw";
+import tramSvg from "../../node_modules/@tabler/icons/icons/outline/train.svg?raw";
+import caretDownSvg from "../../node_modules/@tabler/icons/icons/outline/chevron-down.svg?raw";
+import caretUpSvg from "../../node_modules/@tabler/icons/icons/outline/chevron-up.svg?raw";
 
 type Child = Node | string | number | null | undefined | false | Child[];
 type Attrs = Record<string, unknown> & { class?: string; style?: string };
@@ -144,6 +148,10 @@ export const icon = {
   road: tabler(roadSvg),
   dest: tabler(destSvg, "icon icon-dest"), // where you're going: a filled pin
   whatsapp: tabler(whatsappSvg),
+  repeat: tabler(repeatSvg),
+  tram: tabler(tramSvg),
+  caretDown: tabler(caretDownSvg),
+  caretUp: tabler(caretUpSvg),
 };
 
 
