@@ -59,6 +59,14 @@ const WHOLE = {
   "aghrouda": "Aghroud",
   // Riders say Kamra (reported by a rider, 2026-12-07); the map has it as "Al Kamba".
   "al kamba": "Al Kamra",
+  // The Aerobus's hotel codes, written out as its own stop list writes them (2025).
+  "h.r.atlas": "Royal Atlas",
+  "h.b.club": "Beach Club",
+  "h.riu": "Riu Tikida",
+  "h.amadil": "Amadil",
+  "v.sonaba": "Villa Sonaba",
+  "baguette doree": "Iken Park",
+  "terminus founty": "Entrée Founty",
   "p.e. vallee des oiseaux": "Vallée des Oiseaux",
 };
 

@@ -17,7 +17,9 @@ const cases: [string, string][] = [
   ["Usine Les Enchoix", "Usine Les Enchoix"],
   ["Dar soleil v", "Dar Soleil"],
   ["Iberostarv", "Iberostar"],
-  ["H.R.ATLASV", "H.R. Atlas"],
+  ["H.R.ATLASV", "Royal Atlas"],
+  // A hotel code no stop list writes out still reads as one.
+  ["H.R.TAFOUKT", "H.R. Tafoukt"],
   ["Camping Med V", "Camping Med"],
   ["Mohammed V", "Mohammed V"],
   ["Chouhada Med V 37-V", "Chouhada Mohammed V 37"],
