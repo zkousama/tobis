@@ -637,7 +637,6 @@ export class BusMap {
 
   private callouts: { mk: maplibregl.Marker; path: LngLat[]; on: boolean }[] = [];
   private clearMarkers() {
-    this.setNearStops([]);
     this.markers.forEach((mk) => mk.remove());
     this.markers = [];
     this.callouts = [];
@@ -900,14 +899,34 @@ export class BusMap {
     this.meWalk = coords.length ? { type: "FeatureCollection", features: [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: coords } }] } : empty();
     (this.map.getSource("me-walk") as GeoJSONSource | undefined)?.setData(this.meWalk);
   }
-  /** Home's nearby stops: plain dots above the rider's, so a stop a minute away shows beside it. */
+  /** Home's nearby stops: a stop mark on each direction's kerb, and one tag naming the lines that stop
+   *  there (a tap opens the stop), so the map answers "what can I take here" before any reading. */
   private nearMks: maplibregl.Marker[] = [];
-  setNearStops(lls: LngLat[]) {
+  setNearStops(items: { stops: LngLat[]; lines: { ref: string; colour: string }[]; more: number; open: () => void }[]) {
     this.nearMks.forEach((m) => m.remove());
-    this.nearMks = lls.map((ll) => {
-      const el = document.createElement("div");
-      el.className = "near-stop-dot";
-      return new maplibregl.Marker({ element: el, anchor: "center" }).setLngLat(ll).addTo(this.map);
+    this.nearMks = items.flatMap((it) => {
+      const marks = it.stops.map((ll) => {
+        const el = document.createElement("div");
+        el.className = "near-stop";
+        el.innerHTML = STOP_GLYPH;
+        return new maplibregl.Marker({ element: el, anchor: "center" }).setLngLat(ll).addTo(this.map);
+      });
+      if (!it.lines.length) return marks;
+      const tag = chip("plain", "", { badges: it.lines, tag: "button" });
+      tag.classList.add("near-tag");
+      if (it.more) {
+        const m = document.createElement("span");
+        m.className = "map-chip-more";
+        m.textContent = `+${it.more}`;
+        tag.querySelector(".map-chip-top")?.append(m);
+      }
+      tag.addEventListener("click", (e) => {
+        e.stopPropagation();
+        it.open();
+      });
+      // Above the stops, at their middle: both directions share one tag.
+      const at: LngLat = [it.stops.reduce((a, p) => a + p[0], 0) / it.stops.length, Math.max(...it.stops.map((p) => p[1]))];
+      return [...marks, new maplibregl.Marker({ element: tag, anchor: "bottom", offset: [0, -14] }).setLngLat(at).addTo(this.map)];
     });
   }
   private centred = false;

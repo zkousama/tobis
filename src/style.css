@@ -3115,14 +3115,36 @@ body:has(dialog[open]) .maplibregl-ctrl-attrib {
 }
 
 /* Home, Near you: the stops as plain dots above the rider's own dot. */
-.near-stop-dot {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
+/* Home's nearby stops: the stop mark (the boarding stop's shape, in ink: several lines stop here), and
+   a tag above with those lines. */
+.near-stop {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
   background: var(--surface);
-  box-shadow: inset 0 0 0 3px var(--ink-2);
-  z-index: 3;
+  color: var(--ink);
+  box-shadow: inset 0 0 0 3px var(--ink), 0 1px 3px rgba(0, 0, 0, 0.25);
   pointer-events: none;
+}
+.near-stop svg {
+  width: 13px;
+  height: 13px;
+}
+.maplibregl-marker:has(> .near-stop),
+.maplibregl-marker.near-stop {
+  z-index: 3;
+}
+.maplibregl-marker.near-tag {
+  z-index: 4;
+  cursor: pointer;
+}
+.map-chip-more {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--chip-2);
+  padding-inline: 2px;
 }
 .maplibregl-marker.me-dot,
 .maplibregl-marker:has(> .me-dot) {

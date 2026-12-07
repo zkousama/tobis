@@ -143,11 +143,18 @@ function nearSection(): HTMLElement | null {
       return true;
     })
     .slice(0, 2);
-  // Both directions of a named stop get the same dot, not one dot and one thin network ring.
+  // Both directions of a named stop get a stop mark, and one tag with the lines that stop there.
   bmap?.setNearStops(
-    near.flatMap((x) => {
+    near.map((x) => {
       const s = net.stops[x.stop];
-      return net.stops.filter((o) => o === s || (o.n.d === s.n.d && dist(o.ll, s.ll) < 150)).map((o) => o.ll);
+      const both = net.stops.map((o, i) => ({ o, i })).filter(({ o }) => o === s || (o.n.d === s.n.d && dist(o.ll, s.ll) < 150));
+      const refs = new Map<string, string>();
+      for (const { i } of both) for (const d of departuresAt(i)) {
+        const l = net.lines[d.li];
+        refs.set(l.brt ? "BHNS" : l.ref, l.colour);
+      }
+      const lines = [...refs].map(([ref, colour]) => ({ ref, colour }));
+      return { stops: both.map(({ o }) => o.ll), lines: lines.slice(0, 3), more: Math.max(0, lines.length - 3), open: () => go({ name: "stop", stop: x.stop }) };
     }),
   );
   const el = section(

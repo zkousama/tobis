@@ -148,6 +148,8 @@ function render() {
   closeStreet();
   if (v.name !== "trip" && v.name !== "results" && v.name !== "ride") bmap?.clearTrip();
   if (v.name !== "line") bmap?.clearFocus();
+  // Home's nearby stops are Home's own: drawn by its body, gone everywhere else.
+  if (v.name !== "home") bmap?.setNearStops([]);
   bmap?.focusStop();
   bmap?.showNetwork(["home", "lines", "stop", "point", "search"].includes(v.name));
   switch (v.name) {
