@@ -858,6 +858,39 @@
         "date": "2026-05-04",
         "url": "https://www.tiktok.com/@salah.barni7/video/7635843576156523784"
       }
+    },
+    {
+      "fact": "line:8B:fare",
+      "value": 5,
+      "note": "launch video: \"5 دراهم\", a bus every 20 minutes (machine transcript)",
+      "source": {
+        "type": "rider",
+        "name": "TikTok @souhail_30186",
+        "date": "2026-07-15",
+        "url": "https://www.tiktok.com/@souhail_30186/video/7662877075128241428"
+      }
+    },
+    {
+      "fact": "line:AE:fare",
+      "value": 50,
+      "note": "\"le ticket est à 50 dirhams… quatre-vingt dirhams à les retours… valable pendant 15 jours\"; leaves from arrivals, by the taxis, every hour",
+      "source": {
+        "type": "rider",
+        "name": "TikTok @agadirotrement",
+        "date": "2026-08-20",
+        "url": "https://www.tiktok.com/@agadirotrement/video/7676082666680241440"
+      }
+    },
+    {
+      "fact": "line:AE:fare",
+      "value": 50,
+      "note": "\"the Aero bus is on the left… fifty dirhams… need cash\"",
+      "source": {
+        "type": "rider",
+        "name": "TikTok @solotravelswithfreya6",
+        "date": "2026-05-18",
+        "url": "https://www.tiktok.com/@solotravelswithfreya6/video/7641358838276361494"
+      }
     }
   ],
   "ignored": [
