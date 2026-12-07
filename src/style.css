@@ -1484,91 +1484,8 @@ button:active,
   margin-bottom: 10px;
 }
 
-/* ---------- map markers ---------- */
-.pin-origin {
-  width: 24px;
-  height: 24px;
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
-}
-.pin-origin svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-.pin-dest {
-  width: 30px;
-  height: 37px;
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.4));
-}
-.pin-dest svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-.stop-badge {
-  transform: translateY(-8px);
-}
-/* The line's badge stands just above the arrow at the boarding stop, not on it. */
-.stop-badge-board {
-  padding-bottom: 13px;
-  pointer-events: none;
-}
 /* The boarding stop: an arrow the way the bus leaves, turned with the map. */
-.stop-dir {
-  width: 20px;
-  height: 20px;
-  pointer-events: none;
-}
-.stop-dir svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-.stop-dir circle {
-  fill: var(--c);
-  stroke: var(--surface);
-  stroke-width: 2;
-}
-.stop-dir path {
-  fill: var(--surface);
-}
-.stop-badge span {
-  display: inline-flex;
-  align-items: center;
-  height: 24px;
-  padding: 0 8px;
-  border-radius: 6px;
-  background: var(--c);
-  color: var(--on, #fff);
-  font: 600 12.5px var(--font);
-  white-space: nowrap;
-  position: relative;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
-}
-.stop-badge b {
-  display: block;
-  font: inherit;
-  white-space: nowrap;
-  max-width: min(36vw, 150px);
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.stop-badge span::after {
-  content: "";
-  position: absolute;
-  left: calc(50% + var(--ax, 0px));
-  bottom: -5px;
-  margin-left: -5px;
-  border: 5px solid transparent;
-  border-bottom: 0;
-  border-top-color: var(--c);
-}
-.stop-badge-alight span {
-  background: #15191d;
-}
-.stop-badge-alight span::after {
-  border-top-color: #15191d;
-}
+
 .me-dot {
   width: 18px;
   height: 18px;
@@ -2441,35 +2358,6 @@ button.option:hover {
   width: 16px;
   height: 16px;
 }
-/* Route callouts on the map: each trip's time and lines; the chosen one filled, as in a maps app. */
-.route-callout {
-  display: grid;
-  gap: 1px;
-  padding: 4px 9px 5px;
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
-  text-align: start;
-  line-height: 1.2;
-  transform: translateY(-6px);
-}
-.route-callout strong {
-  font-size: 0.875rem;
-  font-weight: 700;
-}
-.route-callout small {
-  font-size: 0.8125rem;
-  color: var(--ink-2);
-}
-.route-callout.on {
-  background: var(--accent);
-  color: var(--on-accent, #fff);
-}
-.route-callout.on small {
-  color: inherit;
-  opacity: 0.85;
-}
 /* The trip chosen on the map is outlined in the list. */
 .option.chosen {
   box-shadow: 0 0 0 2px var(--accent);
@@ -2811,181 +2699,6 @@ dialog.report .sheet-handle {
   font-size: 0.8125rem;
 }
 
-/* The close-up of a stop: callouts standing on the street, each on a leader whose foot is the exact spot. */
-.close-tag {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  pointer-events: none;
-  font: 500 var(--t-meta) var(--font);
-  color: var(--ink);
-  --pole: 24px;
-}
-.close-label {
-  display: grid;
-  gap: 2px;
-  padding: 6px 10px;
-  border-radius: 10px;
-  background: var(--surface);
-  white-space: nowrap;
-  box-shadow: 0 2px 10px rgb(0 0 0 / 0.3);
-}
-.close-top {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.close-badge {
-  display: inline-grid;
-  place-items: center;
-  min-width: 24px;
-  height: 20px;
-  padding: 0 5px;
-  border-radius: 5px;
-  background: var(--c, var(--muted));
-  color: var(--t, #111);
-  font-size: var(--t-caption);
-  font-weight: 700;
-}
-.close-sub {
-  font-size: var(--t-meta);
-  font-weight: 500;
-  color: var(--ink-2);
-}
-.close-pole {
-  position: relative;
-  width: 2px;
-  height: var(--pole);
-  background: currentColor;
-}
-.close-pole::after {
-  content: "";
-  position: absolute;
-  bottom: -4px;
-  left: -3px;
-  width: 8px;
-  height: 8px;
-  border: 2px solid var(--surface);
-  border-radius: 50%;
-  background: currentColor;
-  box-sizing: border-box;
-}
-/* Where to wait: a card with the line's colour on its start edge, on the tallest leader. */
-.close-here {
-  color: var(--ink);
-  --pole: 84px;
-}
-.close-here .close-label {
-  border-inline-start: 3px solid var(--c);
-}
-.close-here .close-badge {
-  min-width: 36px;
-  height: 28px;
-  font-size: var(--t-body);
-}
-.close-here .close-top span {
-  font-size: var(--t-row);
-  font-weight: 700;
-}
-.close-here .close-pole::after {
-  display: none; /* the boarding pin marks the spot */
-}
-/* The other direction: dashed, faded, the one not to wait at. */
-.close-other {
-  color: var(--muted);
-  opacity: 0.85;
-  --pole: 16px;
-}
-.close-other .close-label {
-  background: color-mix(in srgb, var(--surface) 85%, transparent);
-  border: 1.5px dashed var(--muted);
-  box-shadow: none;
-}
-.close-other .close-badge {
-  background: var(--surface-2);
-  color: var(--muted);
-}
-.close-other .close-top span {
-  font-weight: 600;
-  color: var(--muted);
-}
-.close-other .close-sub {
-  font-size: var(--t-caption);
-}
-.close-place .close-label {
-  padding: 3px 10px;
-  border-radius: 999px;
-  font-weight: 600;
-}
-.close-start {
-  --pole: 28px;
-}
-.close-start .close-label {
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: var(--ink);
-  color: var(--surface);
-  font-weight: 600;
-}
-.close-start .close-pole::after {
-  display: none; /* the start already has its own pin */
-}
-/* In the close-up the sheet steps aside: Start trip is all that's left to do, in a bar. */
-.in-close-up .sheet,
-.in-close-up .fab {
-  visibility: hidden;
-}
-.close-bar {
-  position: absolute;
-  inset-inline: 0;
-  bottom: 0;
-  z-index: 5;
-  display: grid;
-  padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
-  background: var(--surface);
-  border-radius: 20px 20px 0 0;
-  box-shadow: 0 -4px 20px rgba(16, 24, 32, 0.12);
-}
-.close-bar .btn {
-  min-height: 52px;
-  border-radius: 12px;
-  font-size: var(--t-row);
-}
-/* The boarding stop, everywhere it's drawn: the line's colour, a white ring, a white bus. */
-.board-pin {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: var(--c);
-  border: 2px solid #fff;
-  color: #fff;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
-  pointer-events: none;
-}
-.board-pin svg {
-  width: 16px;
-  height: 16px;
-}
-.close-back {
-  position: absolute;
-  top: calc(env(safe-area-inset-top) + 12px);
-  inset-inline-start: 12px;
-  z-index: 3;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 40px;
-  padding: 0 14px 0 10px;
-  border: 0;
-  border-radius: 20px;
-  background: var(--surface);
-  color: var(--ink);
-  font: 600 14px var(--font);
-  box-shadow: 0 2px 10px rgb(0 0 0 / 0.3);
-  cursor: pointer;
-}
 .tl-links {
   display: flex;
   gap: 4px;
@@ -2998,17 +2711,6 @@ dialog.report .sheet-handle {
   margin-block: -8px;
   padding-inline-end: 12px;
   font-size: 0.8125rem;
-}
-.close-bus {
-  width: 28px;
-  height: 60px;
-  pointer-events: none;
-  filter: drop-shadow(0 3px 3px rgb(0 0 0 / 0.35));
-}
-.close-bus svg {
-  display: block;
-  width: 100%;
-  height: 100%;
 }
 
 /* ---------- touch: no desktop leftovers ---------- */
@@ -3029,23 +2731,7 @@ body:has(dialog[open]) .map-btn,
   opacity: 0.4;
   pointer-events: none;
 }
-.pin-dest {
-  position: relative;
-}
-.pin-label {
-  position: absolute;
-  left: calc(100% + 4px);
-  top: 2px;
-  padding: 2px 8px;
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
-  font-size: var(--t-caption);
-  font-weight: 600;
-  white-space: nowrap;
-  pointer-events: none;
-}
+
 /* Ride: the sheet is as tall as what it says, no empty band under it. */
 .sheet.view-ride[data-size="half"] {
   height: auto;
@@ -3077,10 +2763,8 @@ body:has(dialog[open]) .map-btn,
   line-height: 1.5;
 }
 
-/* Darija: the close-up's back chevron points the way back (right), and the empty note box starts on the right. */
-[dir="rtl"] .close-back svg {
-  transform: scaleX(-1);
-}
+/* Darija: the empty note box starts on the right. */
+
 [dir="rtl"] .report-text:placeholder-shown {
   direction: rtl;
   unicode-bidi: isolate;
@@ -3097,9 +2781,7 @@ body:has(dialog[open]) .map-btn,
   height: 18px;
 }
 .badge-sm.badge-brt .icon,
-.badge-sm.badge-brt svg,
-.close-badge svg,
-.stop-badge svg {
+.badge-sm.badge-brt svg {
   width: 14px;
   height: 14px;
 }
@@ -3108,23 +2790,13 @@ body:has(dialog[open]) .map-btn,
   width: 24px;
   height: 24px;
 }
-.close-badge svg,
-.stop-badge svg {
-  stroke: currentColor;
-  stroke-width: 2;
-  fill: none;
-  display: block;
-}
+
 .badge-taxi {
   padding-inline: 10px;
 }
 /* Our map markers and callouts are in the app's font, and text on the accent reads in both themes. */
 #app .maplibregl-map {
   font-family: var(--font);
-}
-.has-wait-tag .stop-badge-board,
-.in-close-up .stop-badge-board {
-  display: none;
 }
 
 /* Results card (round 03): 4 rows, 16px padding, 8px apart. */
@@ -3384,9 +3056,7 @@ body:has(dialog[open]) .maplibregl-ctrl-attrib {
   gap: 12px;
   margin-top: 12px;
 }
-.close-hang .close-pole {
-  display: none;
-}
+
 /* Page sheets (Settings, Help, lines, a line, a stop): 16px from the handle to the title. */
 .sheet:has(.sheet-body > * > .view-head:first-child, .sheet-body > .view-head:first-child) .sheet-handle {
   height: 20px;
@@ -3425,62 +3095,6 @@ body:has(dialog[open]) .maplibregl-ctrl-attrib {
 .trip-sum-meta {
   font-size: 0.9375rem;
   font-weight: 400;
-}
-
-/* A landmark in the close-up: its own dot with a building glyph, its name on a 24px leader. The name moves
-   below, then beside the dot when another callout is there (placePills). */
-.close-lm-dot {
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: var(--surface);
-  box-shadow: 0 0 0 1.5px var(--ink-2);
-  color: var(--ink-2);
-  pointer-events: none;
-}
-.close-lm-dot svg,
-.close-start .close-sub svg {
-  width: 12px;
-  height: 12px;
-  stroke-width: 2;
-}
-.close-start .close-sub {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  color: color-mix(in srgb, var(--surface) 80%, transparent);
-  font-size: 0.75rem;
-}
-.close-place {
-  --pole: 24px;
-}
-.close-place .close-pole::after {
-  display: none; /* the dot marks the spot */
-}
-.close-place .close-label {
-  font-size: 0.8125rem;
-  color: var(--ink);
-  background: var(--surface);
-  padding: 4px 8px;
-  border-radius: 8px;
-}
-.close-place.close-below {
-  translate: 0 calc(100% + 20px); /* the marker's own transform positions it; translate adds to that */
-}
-.close-place.close-below .close-pole {
-  display: none;
-}
-.close-place.close-end,
-.close-place.close-startside {
-  --pole: 0px;
-}
-.close-place.close-end {
-  translate: calc(50% + 14px) calc(50% - 10px);
-}
-.close-place.close-startside {
-  translate: calc(-50% - 14px) calc(50% - 10px);
 }
 
 /* Home, Near you: the stops as plain dots above the rider's own dot. */
@@ -3798,11 +3412,6 @@ dialog.report {
   height: 40px;
 }
 
-/* A close-up card leans to one side of its pole (set after the camera settles); the pole stays on its point. */
-.close-tag .close-label {
-  translate: var(--dx, 0px) 0;
-}
-
 /* Ride: Voice is a switch, like the settings. */
 .btn-voice {
   gap: 10px;
@@ -3915,25 +3524,6 @@ dialog.report {
   }
 }
 
-/* The other direction's stop: a 14px hollow ring at the foot of its tag, easy to find outdoors. */
-.close-other .close-pole::after {
-  width: 14px;
-  height: 14px;
-  left: -6px;
-  bottom: -7px;
-  background: var(--surface);
-  border: 3px solid var(--muted);
-}
-/* Dark: the close-up's Back pill gets an edge, like the map buttons. */
-:root[data-theme="dark"] .close-back {
-  border: 1px solid rgba(255, 255, 255, 0.16);
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .close-back {
-    border: 1px solid rgba(255, 255, 255, 0.16);
-  }
-}
-
 /* The Leave now menu over the trips: what's under it steps back, so no half-hidden text shows beside it. */
 .results:has(.when-pop:not([hidden])) .options,
 .results:has(.when-pop:not([hidden])) .near-block {
@@ -4017,21 +3607,6 @@ dialog.report {
   opacity: 1;
 }
 
-/* A card set wholly beside its pole: an elbow from the pole's top into the card's near edge. */
-.close-pole::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: var(--elbow, 0px);
-  height: 2px;
-  background: currentColor;
-}
-.close-elbow-end .close-pole::before {
-  left: auto;
-  right: 0;
-}
-
 /* The time panel: Now / Leave at / Arrive by as one segmented control, as on Settings. */
 .when-menu.segmented {
   display: grid;
@@ -4089,11 +3664,6 @@ dialog.report {
     box-shadow: 0 -1px 0 rgba(255, 255, 255, 0.14), 0 -6px 20px rgba(0, 0, 0, 0.45);
   }
 }
-/* The close-up's Start button: the same arrow as on Trip. */
-.close-bar .btn svg {
-  width: 20px;
-  height: 20px;
-}
 /* Line header: one size for its facts; how often the line comes in the main ink. */
 .line .facts-shape,
 .line .facts-cost,
@@ -4107,24 +3677,502 @@ dialog.report {
   font-weight: 600;
 }
 
-/* A stop's card below its point: the pole hangs from the point, the card under it. */
-.close-tag.close-flip {
-  flex-direction: column-reverse;
-  translate: 0 100%;
-}
-.close-flip .close-pole::after {
-  bottom: auto;
-  top: -4px;
-}
-.close-flip .close-pole::before {
-  top: auto;
-  bottom: 0;
-}
-
 /* Line header: the fare's 2 facts each on their own line, no separator. */
 .line .facts-cost.fact-row {
   display: grid;
 }
 .line .facts-cost .fact::after {
   content: none;
+}
+
+/* ---------- the map's marks: one label, one stop, one start ---------- */
+/* Map paper and ink, in both themes: the labels and the street drawing use them. */
+:root {
+  --map-paper: #f1eee8;
+  --map-block: #e5e0d7;
+  --map-road: #ffffff;
+  --map-pave: #f1eee8;
+  --map-line: #e2ddd3;
+  --chip: #ffffff;
+  --chip-ink: #15191d;
+  --chip-2: #5e666e;
+  --chip-strong: #15191d;
+  --chip-strong-ink: #ffffff;
+  --chip-quiet: rgba(255, 255, 255, 0.92);
+}
+:root[data-theme="dark"] {
+  --map-paper: #171a1d;
+  --map-block: #1c2024;
+  --map-road: #353c43;
+  --map-pave: #282d32;
+  --map-line: #4a525b;
+  --chip: #2a3036;
+  --chip-ink: #eceff1;
+  --chip-2: #aab2ba;
+  --chip-strong: #eceff1;
+  --chip-strong-ink: #15191d;
+  --chip-quiet: rgba(42, 48, 54, 0.92);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --map-paper: #171a1d;
+    --map-block: #1c2024;
+    --map-road: #353c43;
+    --map-pave: #282d32;
+    --map-line: #4a525b;
+    --chip: #2a3036;
+    --chip-ink: #eceff1;
+    --chip-2: #aab2ba;
+    --chip-strong: #eceff1;
+    --chip-strong-ink: #15191d;
+    --chip-quiet: rgba(42, 48, 54, 0.92);
+  }
+}
+/* A label: rounded, a short tail down onto its spot. */
+.map-chip {
+  display: block;
+  padding: 0 0 6px;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--chip-ink);
+  text-align: start;
+  cursor: default;
+}
+button.map-chip {
+  cursor: pointer;
+}
+.map-chip-body {
+  position: relative;
+  display: grid;
+  gap: 1px;
+  padding: 5px 9px;
+  border-radius: 10px;
+  background: var(--chip);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.12);
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.map-chip-body::after {
+  content: "";
+  position: absolute;
+  left: calc(50% - 5px + var(--ax, 0px));
+  bottom: -5px;
+  width: 10px;
+  height: 10px;
+  background: inherit;
+  transform: rotate(45deg);
+  border-radius: 0 0 2px 0;
+}
+.map-chip-top {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.map-chip-top strong {
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.map-chip-top strong:empty {
+  display: none;
+}
+.map-chip-sub {
+  font-size: 0.75rem;
+  color: var(--chip-2);
+  max-width: min(52vw, 200px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.map-chip-strong .map-chip-body {
+  background: var(--chip-strong);
+  color: var(--chip-strong-ink);
+}
+.map-chip-strong .map-chip-sub {
+  color: inherit;
+  opacity: 0.8;
+}
+.map-chip-quiet .map-chip-body {
+  background: var(--chip-quiet);
+  color: var(--chip-2);
+  box-shadow: none;
+}
+.map-chip-quiet .map-chip-top strong {
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+/* Hung below its spot instead (2 stops a road apart). */
+.map-chip.below {
+  translate: 0 calc(100% + 34px);
+}
+.map-chip.below .map-chip-body::after {
+  bottom: auto;
+  top: -5px;
+}
+.map-line {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 5px;
+  background: var(--c);
+  color: var(--t, #fff);
+  font: 700 0.75rem var(--font);
+  font-variant-numeric: tabular-nums;
+}
+.map-line svg {
+  width: 14px;
+  height: 14px;
+}
+/* A stop's name (where you get off, the stop page) is a plain label; where you get on, the line's badge. */
+.stop-badge {
+  pointer-events: none;
+}
+.stop-badge .map-chip-top strong {
+  display: block;
+  max-width: min(40vw, 160px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.stop-badge-board .map-chip-body {
+  padding: 3px;
+  border-radius: 8px;
+}
+.has-wait-tag .stop-badge-board {
+  display: none;
+}
+/* The start: a ring, as in the From field. The destination: a red pin with its name beside it. */
+.pin-origin {
+  width: 20px;
+  height: 20px;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.3));
+}
+.pin-origin svg,
+.pin-dest svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.pin-dest {
+  position: relative;
+  width: 28px;
+  height: 35px;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
+}
+.pin-label {
+  position: absolute;
+  left: calc(100% + 2px);
+  top: 4px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: var(--chip);
+  color: var(--chip-ink);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.12);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  max-width: min(44vw, 180px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+[dir="rtl"] .pin-label {
+  left: auto;
+  right: calc(100% + 2px);
+}
+/* Where you get on: a rounded square ringed in the line's colour, a bus inside. */
+.board-pin {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 3.5px var(--c), 0 1px 3px rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+}
+.board-pin svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* ---------- where to wait, drawn ---------- */
+.street {
+  position: relative;
+  width: 100%;
+  background: var(--map-paper);
+  overflow: hidden;
+}
+.street svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.st-ground {
+  fill: var(--map-block);
+}
+.st-pave {
+  fill: var(--map-pave);
+}
+.st-road {
+  fill: var(--map-road);
+}
+.st-centre {
+  fill: none;
+  stroke: var(--map-line);
+  stroke-width: 2;
+  stroke-dasharray: 10 10;
+}
+.st-arrow-on,
+.st-arrow-off {
+  fill: none;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.st-arrow-off {
+  stroke: var(--map-line);
+}
+.st-bus {
+  stroke: var(--map-road);
+  stroke-width: 2;
+}
+.st-glass {
+  fill: #1b2430;
+  opacity: 0.85;
+}
+.st-shelter-on {
+  fill: var(--ink);
+  stroke-width: 3;
+}
+.st-shelter-off {
+  fill: var(--map-road);
+  stroke: var(--map-line);
+  stroke-width: 2;
+}
+.st-walk {
+  fill: none;
+  stroke: var(--ink-2);
+  stroke-width: 3.5;
+  stroke-dasharray: 0 7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.st-start {
+  fill: var(--surface);
+  stroke: var(--origin);
+  stroke-width: 4;
+}
+.st-place {
+  fill: var(--muted);
+}
+.st-num {
+  fill: var(--ink);
+}
+.st-num-t {
+  fill: var(--surface);
+  font: 700 13px var(--font);
+}
+/* Words on the drawing, each beside its point. */
+.st-label {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  font-size: 0.8125rem;
+  line-height: 1.25;
+  color: var(--ink-2);
+  max-width: 34%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.st-label[data-where="right"] {
+  translate: 8px -50%;
+  max-width: calc(100% - var(--x) - 16px);
+}
+.st-label[data-where="left"] {
+  translate: calc(-100% - 8px) -50%;
+  text-align: right;
+  max-width: calc(var(--x) - 16px);
+}
+.st-label[data-where="below"] {
+  translate: -50% 4px;
+  text-align: center;
+  max-width: 30%;
+}
+.st-label[data-where="above"] {
+  translate: -50% calc(-100% - 4px);
+  text-align: center;
+  max-width: 30%;
+}
+.st-label[data-where="start"] {
+  translate: -50% 0;
+  text-align: center;
+  font-weight: 600;
+  color: var(--ink);
+  max-width: 30%;
+}
+.st-label[data-where="right-up"] {
+  left: auto;
+  right: 8px;
+  translate: 0 calc(-100% - 6px);
+}
+.st-label[data-where="below-right"] {
+  translate: -30% 2px;
+}
+.st-label[data-where="above-left"] {
+  translate: -70% calc(-100% - 2px);
+}
+.st-here {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: none;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--chip-strong);
+  color: var(--chip-strong-ink);
+  font-size: 0.875rem;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+}
+.st-step {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--chip-strong-ink);
+  color: var(--chip-strong);
+  font-size: 0.75rem;
+}
+.st-other {
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: var(--chip-quiet);
+  color: var(--chip-2);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  max-width: none;
+}
+.street-wide .st-label {
+  font-size: 0.75rem;
+}
+.street-wide .st-here {
+  padding: 4px 8px;
+  font-size: 0.8125rem;
+}
+/* In the trip's step: the drawing small, a tap opens it full screen. */
+.street-card {
+  display: block;
+  width: 100%;
+  margin: 10px 0 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: none;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+.street-card .street {
+  pointer-events: none;
+}
+/* Full screen: Back at the top, the drawing, then the steps and Start trip. */
+.street-view {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  background: var(--map-paper);
+}
+.street-stage {
+  position: relative;
+  display: grid;
+  min-height: 0;
+  overflow: hidden;
+}
+.street-stage .street {
+  align-self: stretch;
+}
+.street-back {
+  position: absolute;
+  top: calc(var(--safe-top) + 12px);
+  inset-inline-start: 12px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 16px 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  font: 600 0.875rem var(--font);
+}
+[dir="rtl"] .street-back {
+  padding: 0 10px 0 16px;
+}
+[dir="rtl"] .street-back svg {
+  transform: scaleX(-1);
+}
+.street-panel {
+  display: grid;
+  gap: 16px;
+  padding: 18px 20px calc(env(safe-area-inset-bottom, 0px) + 16px);
+  border-radius: 20px 20px 0 0;
+  background: var(--surface);
+  box-shadow: 0 -2px 16px rgba(0, 0, 0, 0.08);
+}
+.st-steps {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.st-li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  font-size: var(--t-row);
+  line-height: 1.35;
+}
+.st-li .badge {
+  vertical-align: -3px;
+}
+.st-li-n {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 0.8125rem;
+}
+.st-li-n svg {
+  width: 15px;
+  height: 15px;
+}
+.st-li-quiet {
+  color: var(--muted);
+  font-size: var(--t-body);
+}
+.st-li-dot {
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--rule);
+}
+.in-street #app > .sheet,
+.in-street #app > .topbar {
+  visibility: hidden;
 }

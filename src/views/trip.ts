@@ -1,13 +1,14 @@
 import { waitFor, type Journey, type RideLeg } from "../router.ts";
-import { bearing, dist, projectNear, sliceLine, type LngLat } from "../geo.ts";
+import { bearing, type LngLat } from "../geo.ts";
 import { fmtDistance, fmtMinutes, fmtStops, getLang, t, sep } from "../i18n.ts";
 import { h, icon, lineBadge } from "../ui/dom.ts";
 import { visible } from "../ui/colour.ts";
 import { fareFor, fmtDH, hasCard } from "../fares.ts";
 import { bmap, net, nm, render, state, vTo, toward } from "../app/state.ts";
-import { go, setSheet } from "../app/nav.ts";
+import { go } from "../app/nav.ts";
 import { rideRefs, startTime, tripHash } from "../app/plan.ts";
 import { clock } from "./tripopts.ts";
+import { openStreet, streetAt, streetView } from "./street.ts";
 import { departFor, shownDepart, shownUpTo } from "../depart.ts";
 import { cardNote, header, journeyFare, legChips, lineNotices, mustCross, stopLine, variantOf } from "./common.ts";
 
@@ -46,73 +47,17 @@ function whatsappUrl(j: Journey) {
 const stopName = (stop: number, board?: RideLeg) =>
   h("button", { class: "tl-stop-name", onclick: () => (board ? showStop(stop, board) : bmap?.flyTo(net.stops[stop].ll, 17.5)) }, nm(net.stops[stop].n));
 
-/**
- * The line's last ~90 m before the stop where you get on: the bus in the close-up drives it. The route
- * runs down the middle of the road and the stop is on the kerb, so over the last 35 m the bus eases
- * across to the kerb, as it does when it pulls in.
- */
-function lead(leg: RideLeg) {
-  const v = variantOf(leg);
-  const along = v.along[leg.board];
-  if (along === undefined) return undefined;
-  // Where the stop meets its line, the same point the trip's coloured line starts from.
-  const at = projectNear(v.shape, net.stops[v.stops[leg.board]].ll, along).along;
-  if (at < 30) return undefined;
-  const raw = sliceLine(v.shape, Math.max(0, at - 90), at);
-  if (raw.length < 2) return undefined;
-  const pts: LngLat[] = [raw[0]]; // every ~4 m, so the pull-in is a curve and not one sideways step
-  for (let i = 1; i < raw.length; i++) {
-    const n = Math.max(1, Math.round(dist(raw[i - 1], raw[i]) / 4));
-    for (let k = 1; k <= n; k++) pts.push([raw[i - 1][0] + ((raw[i][0] - raw[i - 1][0]) * k) / n, raw[i - 1][1] + ((raw[i][1] - raw[i - 1][1]) * k) / n]);
-  }
-  const end = pts.at(-1)!, kerb = net.stops[v.stops[leg.board]].ll;
-  if (dist(end, kerb) > 30) return pts; // the stop is far off the drawn route: don't swerve to it
-  const off = [kerb[0] - end[0], kerb[1] - end[1]];
-  let left = 0; // metres to the end
-  for (let i = pts.length - 1; i >= 0; i--) {
-    if (i < pts.length - 1) left += dist(pts[i], pts[i + 1]);
-    const w = Math.max(0, 1 - left / 35);
-    const ease = w * w * (3 - 2 * w);
-    pts[i] = [pts[i][0] + off[0] * ease, pts[i][1] + off[1] * ease];
-  }
-  return pts;
+function showStop(stop: number, leg: RideLeg) {
+  const st = streetAt(stop, leg);
+  if (!st) return bmap?.flyTo(net.stops[stop].ll, 17.5);
+  openStreet(st, () => go({ name: "ride", index: state.journeys.findIndex((x) => x.legs.includes(leg)) }));
 }
 
-function showStop(stop: number, leg: RideLeg) {
-  const s = net.stops[stop];
-  const hd = s.hd;
-  if (hd === undefined || !bmap) return bmap?.flyTo(s.ll, 17.5);
-  const line = net.lines[leg.line];
-  const twin = s.tw !== undefined ? net.stops[s.tw] : undefined;
-  const from = state.from && dist(state.from.ll, s.ll) < 250 ? state.from : undefined;
-  // Every place the sheet names is in the picture (one beside the start hangs below its spot).
-  const places = [s.near, twin?.near]
-    .filter((p): p is number => p !== undefined)
-    .filter((p, i, a) => a.indexOf(p) === i)
-    .map((p) => net.places[p])
-    .filter((p) => dist(p.ll, s.ll) < 120);
-  // The stop across the road, with where its buses go: it tells you which bus not to wait for.
-  const away = twin ? line.variants.find((x) => x !== variantOf(leg) && x.stops.includes(s.tw!)) : undefined;
-  // The panel steps aside so the street has the screen, with Start trip in a bar; back when it ends.
-  setSheet("peek");
-  const map = bmap;
-  setTimeout(() => void map.closeUp({
-    ll: s.ll,
-    hd,
-    text: t("waitHere"),
-    back: t("backToTrip"),
-    badge: line.brt ? "Trambus" : line.ref,
-    colour: line.colour,
-    twin: twin ? { ll: twin.ll, text: t("otherDirection"), badge: away ? (line.brt ? "Trambus" : line.ref) : undefined } : undefined,
-    twinTo: away ? toward(vTo(away)) : undefined,
-    to: toward(vTo(variantOf(leg))),
-    go: { text: t("startTrip"), icon: icon.arrow(), onclick: () => go({ name: "ride", index: state.journeys.findIndex((x) => x.legs.includes(leg)) }) },
-    landmarks: places.map((p) => ({ ll: p.ll, text: nm(p.n), below: !!from && dist(p.ll, from.ll) < 60 })),
-    path: lead(leg),
-    // Where you set off from, when it's in the picture: so "cross the road" is something you can see.
-    start: from ? { ll: from.ll, text: from.kind === "me" ? t("myLocation") : nm(from.label) } : undefined,
-    onBack: () => setSheet("half"),
-  }), 280);
+/** Where to wait, drawn small in the step: tapping it opens the drawing full screen. */
+function streetCard(stop: number, leg: RideLeg) {
+  const st = streetAt(stop, leg);
+  if (!st) return null;
+  return h("button", { class: "street-card", "aria-label": t("seeStop"), onclick: () => showStop(stop, leg) }, streetView(st, "wide"));
 }
 
 export function tripBody(index: number) {
@@ -187,6 +132,7 @@ export function tripBody(index: number) {
           h("div", { class: "tl-board" }, lineBadge(line.ref, line.colour, "sm"), h("span", null, toward(vTo(v)))),
           stopLine(boardStop),
           note(icon.clock(), waitNote),
+          firstRide ? streetCard(boardStop, leg) : null,
           firstRide ? h("button", { class: "link tl-other", onclick: () => go({ name: "pickStop", which: "board" }) }, t("otherStop")) : null,
           lineNotices(line, true),
         ),

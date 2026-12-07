@@ -1,3 +1,4 @@
+import { closeStreet } from "./views/street.ts";
 import { dist } from "./geo.ts";
 import "./style.css";
 import "./theme.ts"; // applies the saved theme before anything is built, as before
@@ -144,7 +145,7 @@ function render() {
     bmap?.setWaitTag();
     bmap?.setMeWalk();
   }
-  if (bmap?.inCloseUp && v.name !== "trip") bmap.endCloseUp(false);
+  closeStreet();
   if (v.name !== "trip" && v.name !== "results" && v.name !== "ride") bmap?.clearTrip();
   if (v.name !== "line") bmap?.clearFocus();
   bmap?.focusStop();
