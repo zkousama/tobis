@@ -8,6 +8,8 @@
 //   APIFY_TOKEN=... node scripts/fetch-tiktok.mjs --own-voice <minutes>
 //     speech-to-text for the videos that use his own sound (the others play someone's music),
 //     longest-watched first, until <minutes> of video: run the full read first
+//   APIFY_TOKEN=... node scripts/fetch-tiktok.mjs --search [videos per search, default 25]
+//     other accounts: Agadir bus searches and hashtags (SEARCHES below), into tiktok-search.json
 //   APIFY_TOKEN=... node scripts/fetch-tiktok.mjs --from-run <run id>
 //     reads an earlier run's results again (free: nothing is scraped or transcribed)
 //
@@ -19,6 +21,12 @@ import { mkdir, writeFile } from "node:fs/promises";
 export const ACCOUNT = "salah.barni7";
 const DIR = "data/council/inbox";
 const OUT = `${DIR}/tiktok-${ACCOUNT}.json`;
+const OUT_SEARCH = `${DIR}/tiktok-search.json`;
+// What riders and bus fans post under: the lines, the Trambus, the airport bus, and the open questions.
+export const SEARCHES = {
+  searchQueries: ["طوبيس أكادير", "حافلات أكادير", "أمل واي أكادير", "amalway agadir", "bus agadir alsa", "طوبيس 37 أكادير", "مطار أكادير طوبيس", "8B أكادير", "باص واي أكادير", "محطات أمل واي"],
+  hashtags: ["amalway", "amalwayagadir", "طوبيس_أكادير", "حافلات_أكادير", "busway_agadir"],
+};
 
 /** WebVTT or SRT as lines of "m:ss text", without cue numbers or styling. */
 export function subtitleText(raw) {
@@ -126,7 +134,8 @@ export function keep(item) {
   const id = String(item.id ?? item.webVideoUrl?.match(/video\/(\d+)/)?.[1] ?? "");
   return {
     id,
-    url: item.webVideoUrl ?? `https://www.tiktok.com/@${ACCOUNT}/video/${id}`,
+    url: item.webVideoUrl ?? `https://www.tiktok.com/@${item.authorMeta?.name ?? ACCOUNT}/video/${id}`,
+    author: item.authorMeta?.name,
     time: item.createTimeISO ?? (item.createTime ? new Date(item.createTime * 1000).toISOString() : undefined),
     text: item.text ?? "",
     hashtags: (item.hashtags ?? []).map((h) => h.name ?? h).filter(Boolean),
@@ -144,6 +153,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   if (!token) throw new Error("set APIFY_TOKEN (Apify console → Settings → API & Integrations)");
   const fromRun = process.argv[2] === "--from-run" ? process.argv[3] : undefined;
   if (process.argv[2] === "--from-run" && !/^\w+$/.test(fromRun ?? "")) throw new Error("give the run id Apify printed");
+  const search = process.argv[2] === "--search";
+  const out = search ? OUT_SEARCH : OUT;
   const own = process.argv[2] === "--own-voice";
   const transcribe = process.argv[2] === "--transcribe" || own;
   let urls = process.argv[2] === "--transcribe" ? process.argv.slice(3) : [];
@@ -158,11 +169,17 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   }
   if (transcribe && !urls.length) throw new Error("give the video links to transcribe");
   if (urls.some((u) => !/^https:\/\/(www\.)?tiktok\.com\/@[\w.]+\/video\/\d+/.test(u))) throw new Error("those aren't TikTok video links");
-  const count = transcribe ? urls.length : Number(process.argv[2] || 300);
+  const count = transcribe ? urls.length : search ? Number(process.argv[3] || 25) : Number(process.argv[2] || 300);
+  if (search) {
+    const n = (SEARCHES.searchQueries.length + SEARCHES.hashtags.length) * count;
+    console.log(`searching ${SEARCHES.searchQueries.length} phrases and ${SEARCHES.hashtags.length} hashtags, up to ${n} videos (about $${(n * 0.003).toFixed(2)} on the free plan)`);
+  }
 
   const api = (path, init = {}) =>
     fetch(`https://api.apify.com/v2${path}`, { ...init, headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, signal: AbortSignal.timeout(60_000) });
-  const [actor, input] = transcribe
+  const [actor, input] = search
+    ? ["clockworks~tiktok-scraper", { ...SEARCHES, resultsPerPage: count, searchSection: "/video", downloadSubtitlesOptions: "DOWNLOAD_SUBTITLES", shouldDownloadVideos: false }]
+    : transcribe
     ? ["clockworks~tiktok-scraper", { postURLs: urls, resultsPerPage: urls.length, downloadSubtitlesOptions: "TRANSCRIBE_ALL_VIDEOS", shouldDownloadVideos: false }]
     : ["clockworks~tiktok-profile-scraper", { profiles: [ACCOUNT], resultsPerPage: count, profileSorting: "latest", downloadSubtitlesOptions: "DOWNLOAD_SUBTITLES", shouldDownloadVideos: false }];
   let run;
@@ -187,7 +204,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 
   const videos = [];
   for (const item of items) {
-    if (item.authorMeta?.name && item.authorMeta.name !== ACCOUNT) continue;
+    if (!search && item.authorMeta?.name && item.authorMeta.name !== ACCOUNT) continue;
     const v = keep(item);
     if (!v.id) continue;
     for (const ref of subtitleRefs(item)) {
@@ -210,7 +227,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   }
 
   // Add to what was read before: a transcript run fills in videos the full read already has.
-  const before = existsSync(OUT) ? JSON.parse(readFileSync(OUT, "utf8")) : [];
+  const before = existsSync(out) ? JSON.parse(readFileSync(out, "utf8")) : [];
   const byId = new Map(before.map((v) => [v.id, v]));
   for (const v of videos) {
     const old = byId.get(v.id);
@@ -218,8 +235,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   }
   const all = [...byId.values()].sort((a, b) => String(b.time).localeCompare(String(a.time)));
   await mkdir(DIR, { recursive: true });
-  await writeFile(OUT, JSON.stringify(all, null, 2) + "\n");
+  await writeFile(out, JSON.stringify(all, null, 2) + "\n");
   const withSubs = videos.filter((v) => v.subtitles.length || v.transcript).length;
-  console.log(`${videos.length} videos read (${withSubs} with subtitles or a transcript, run ${run.id}); ${all.length} in ${OUT}`);
-  if (!transcribe && videos.length && !withSubs) console.log("No video has TikTok subtitles: try --transcribe on 3 route videos to see if speech-to-text understands him.");
+  console.log(`${videos.length} videos read (${withSubs} with subtitles or a transcript, run ${run.id}); ${all.length} in ${out}`);
+  if (!transcribe && !search && videos.length && !withSubs) console.log("No video has TikTok subtitles: try --transcribe on 3 route videos to see if speech-to-text understands him.");
 }
