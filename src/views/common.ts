@@ -1,4 +1,5 @@
-import type { Journey, RideLeg } from "../router.ts";
+import { waitFor, type Journey, type RideLeg } from "../router.ts";
+import { nextPasses } from "../passes.ts";
 import type { Line } from "../network.ts";
 import { dist, onFarSide, type LngLat } from "../geo.ts";
 import { getLang, t, sep } from "../i18n.ts";
@@ -111,7 +112,8 @@ export function previewTrip(i: number) {
   if (!j) return;
   // The other bus trips on offer go on the map too, faint, as a maps app shows them.
   const alts = current().name === "results" ? state.journeys.filter((x, k) => k !== i && x.rides > 0) : [];
-  bmap?.showTrip(j, state.from?.ll, state.to?.ll, { board: "", alight: t("getOff"), origin: nm(state.from?.label), dest: nm(state.to?.label) }, alts);
+  // On Ride the rider's own dot is the start: no second pin under it.
+  bmap?.showTrip(j, current().name === "ride" ? undefined : state.from?.ll, state.to?.ll, { board: "", alight: t("getOff"), origin: nm(state.from?.label), dest: nm(state.to?.label) }, alts);
   if (current().name !== "results") return;
   // Each bus trip labelled on the map with its time and lines; tapping one chooses it, as in a maps app.
   state.journeys.forEach((x, k) => {
@@ -150,7 +152,11 @@ export function stopLine(stop: number, landmark = true, withArea = true) {
   // The area, unless the stop's name already says it ("Les Amicales Mosquée" in Les Amicales).
   const fold = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const areaRaw = withArea && s.area !== undefined ? net.places[s.area] : undefined;
-  const area = areaRaw && !fold(nm(s.n)).includes(fold(nm(areaRaw.n))) && !fold(nm(areaRaw.n)).includes(fold(nm(s.n))) ? areaRaw : undefined;
+  // Compared on the data's Latin names, in every language, so the test doesn't depend on which script a
+  // name is shown in; a landmark that already carries the area's name drops it too.
+  const latin = (n: (typeof s)["n"]) => fold(n.d ?? n.fr ?? nm(n));
+  const shown = [s.n, (across ?? near)?.n].filter((n) => n !== undefined);
+  const area = areaRaw && !shown.some((n) => latin(n).includes(latin(areaRaw.n)) || latin(areaRaw.n).includes(latin(n))) ? areaRaw : undefined;
   const iso = (x: string) => `\u2068${x}\u2069`;
   const bits = [across ? `${t("across")} ${iso(nm(across.n))}` : near ? `${t("near")} ${iso(nm(near.n))}` : null, area ? iso(nm(area.n)) : null].filter(Boolean);
   return bits.length ? h("small", { class: "muted" }, bits.join(sep())) : null;
@@ -211,3 +217,22 @@ export function reportUrl(ref?: string) {
 
 /** Whether someone at `from`, a short walk away, must cross the road to wait at `stop`. */
 export const mustCross = (from: LngLat, stop: number, walkMetres: number, margin?: number) => onFarSide(from, net.stops[stop], walkMetres, margin);
+
+/**
+ * The lines you can board at a stop, in one order everywhere (Home's departures and the stop page):
+ * the soonest estimated pass first, then the most frequent. A pass more than an hour away isn't shown
+ * (in practice the Trambus before it starts).
+ */
+export function departuresAt(si: number, now = new Date()) {
+  const rows: { li: number; vi: number; inMin?: number; passes: Date[]; every: number }[] = [];
+  net.lines.forEach((l, li) =>
+    l.variants.forEach((v, vi) => {
+      const at = v.stops.indexOf(si);
+      if (at < 0 || at >= v.stops.length - 1 || l.taxi) return;
+      const passes = nextPasses(l, vi, at, now).filter((p) => p.getTime() - now.getTime() <= 3600_000);
+      const inMin = passes.length ? Math.max(0, Math.round((passes[0].getTime() - now.getTime()) / 60000)) : undefined;
+      rows.push({ li, vi, inMin, passes, every: l.headway ?? Math.max(1, Math.round((waitFor(l) * 2) / 60)) });
+    }),
+  );
+  return rows.sort((a, b) => (a.inMin ?? 1e9) - (b.inMin ?? 1e9) || a.every - b.every);
+}

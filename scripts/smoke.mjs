@@ -482,7 +482,8 @@ async function runProfile(P) {
     await open(SITE + "?evening" + TRIP);
     await tripOptions();
     await setWhen(1, "21:15");
-    await until("21:15 results", () => /21:\d\d/.test(document.querySelector(".opt-clock")?.textContent ?? ""));
+    // The time chip says when you leave; the cards say only when you'd arrive.
+    await until("21:15 results", () => /21:15/.test(document.querySelector(".trip-chips")?.textContent ?? "") && document.querySelector(".opt-tag-warn"));
     ok(/Peut-être pas de bus/.test(await text(".opt-tag-warn")), "no 'may not run' tag at 21:15");
     ok(await run(() => !document.querySelector(".compare > .tip-night")), "the late-night note shows at 21:15 (it's for 22:00)");
   });

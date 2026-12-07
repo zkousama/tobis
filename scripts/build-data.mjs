@@ -1252,6 +1252,33 @@ for (const [si, s] of stops.entries()) {
     }
   }
   if (given) console.log(`${given} stop names in Arabic script`);
+  // One Arabic form per place: the operator's spelling replaces the map's (scripts/arabic-names.ts).
+  const placesAr = fs.existsSync(`cities/${city}-places-ar.json`) ? JSON.parse(fs.readFileSync(`cities/${city}-places-ar.json`, "utf8")) : {};
+  for (const p of places) if (p.n.d && placesAr[p.n.d]) p.n.ar = placesAr[p.n.d];
+  // An area named like a stop takes the stop's spelling, so the title and the line under it agree.
+  const stopAr = new Map(stops.filter((st) => st.n.ar).map((st) => [st.n.d, st.n.ar]));
+  for (const p of places) if (p.n.ar && stopAr.has(p.n.d) && stopAr.get(p.n.d) !== p.n.ar) p.n.ar = stopAr.get(p.n.d);
+  // Two areas with one Latin name (OSM maps the same district twice) take one spelling: the one more
+  // stops sit in, else the fuller one (with its hamza or article).
+  const areaForms = new Map();
+  for (const st of stops) {
+    const p = st.area !== undefined ? places[st.area] : undefined;
+    if (!p?.n.ar) continue;
+    const m = areaForms.get(p.n.d) ?? areaForms.set(p.n.d, new Map()).get(p.n.d);
+    m.set(p.n.ar, (m.get(p.n.ar) ?? 0) + 1);
+  }
+  for (const [latin, m] of areaForms) {
+    if (m.size < 2) continue;
+    const best = [...m].sort((x, y) => y[1] - x[1] || y[0].length - x[0].length)[0][0];
+    for (const p of places) if (p.n.d === latin && p.n.ar) p.n.ar = best;
+  }
+  // A Latin name a rider sees as a stop or an area must have one Arabic form only.
+  const forms = new Map();
+  const note = (latin, ar) => { if (latin && ar) (forms.get(latin) ?? forms.set(latin, new Set()).get(latin)).add(ar); };
+  for (const st of stops) note(st.n.d, st.n.ar);
+  for (const st of stops) if (st.area !== undefined) note(places[st.area]?.n.d, places[st.area]?.n.ar);
+  const clash = [...forms].filter(([, s]) => s.size > 1);
+  if (clash.length) throw new Error(`names with 2 Arabic forms: ${clash.map(([l, s]) => `${l} = ${[...s].join(" / ")}`).join("; ")}`);
 }
 
 // Stops that no line uses can't be routed through; keep only used ones.

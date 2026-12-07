@@ -1,5 +1,5 @@
 import { waitFor, type Journey, type RideLeg } from "../router.ts";
-import { bearing, dist, sliceLine, type LngLat } from "../geo.ts";
+import { bearing, dist, projectNear, sliceLine, type LngLat } from "../geo.ts";
 import { fmtDistance, fmtMinutes, fmtStops, getLang, t, toArrow, sep } from "../i18n.ts";
 import { h, icon, lineBadge } from "../ui/dom.ts";
 import { visible } from "../ui/colour.ts";
@@ -30,7 +30,7 @@ function tripSpan(j: Journey) {
   if (w.mode === "arrive") return { minutes: Math.round(j.seconds / 60), text: t("whenSummaryArrive", clock(new Date(w.at))) };
   const d = shownDepart.get(j) ?? departFor(net, j, startTime());
   const minutes = Math.max(1, Math.round((d.arrive.getTime() - d.leave.getTime()) / 60000));
-  return { minutes, text: w.mode === "depart" ? t("leaveArriveAbout", clock(d.leave), clock(d.arrive)) : t("arriveAbout", clock(d.arrive)) };
+  return { minutes, text: t("arriveAbout", clock(d.arrive)) };
 }
 
 /** WhatsApp with a message ready: where the trip goes, and a link that opens the same trip in Tobis. */
@@ -53,8 +53,11 @@ const stopName = (stop: number, board?: RideLeg) =>
  */
 function lead(leg: RideLeg) {
   const v = variantOf(leg);
-  const at = v.along[leg.board];
-  if (at === undefined || at < 30) return undefined;
+  const along = v.along[leg.board];
+  if (along === undefined) return undefined;
+  // Where the stop meets its line, the same point the trip's coloured line starts from.
+  const at = projectNear(v.shape, net.stops[v.stops[leg.board]].ll, along).along;
+  if (at < 30) return undefined;
   const raw = sliceLine(v.shape, Math.max(0, at - 90), at);
   if (raw.length < 2) return undefined;
   const pts: LngLat[] = [raw[0]]; // every ~4 m, so the pull-in is a curve and not one sideways step

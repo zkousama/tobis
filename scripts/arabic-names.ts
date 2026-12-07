@@ -128,5 +128,32 @@ for (const name of [...used].sort()) {
   else for (const h of r.how) if (h.startsWith("unknown:")) missing[h.slice(8)] = (missing[h.slice(8)] ?? 0) + 1;
 }
 writeFileSync("cities/agadir-names-ar.json", `${JSON.stringify(out, null, 1)}\n`);
+
+// One Arabic form per place. Where the map spells a place one way and the operator another ("ليزاميكال"
+// vs ALSA's "الأميكال"), the operator's form wins, in the place's own name and inside every name built on
+// it ("صيدلية ليزاميكال" becomes "صيدلية الأميكال").
+// Read from the map's own (raw) names: the built data already carries the replacements.
+const swap = new Map<string, string>();
+const raw = JSON.parse(readFileSync("data/raw/agadir/places.json", "utf8")).elements as { tags?: Record<string, string> }[];
+for (const e of raw) {
+  const tg = e.tags ?? {};
+  const k = normalise(tg["name:fr"] ?? tg["name:en"] ?? latinOf({ d: tg.name }));
+  if (tg["name:ar"] && KNOWN[k] && tg["name:ar"] !== KNOWN[k] && tg["name:ar"].length > 2) swap.set(tg["name:ar"], KNOWN[k]);
+}
+const placesAr: Record<string, string> = {};
+for (const p of net.places) {
+  if (!p.n.ar || !p.n.d) continue;
+  let ar = p.n.ar;
+  for (const [from, to] of swap) ar = ar.replace(new RegExp(`(^|\\s)${from}(?=\\s|$)`, "g"), `$1${to}`);
+  if (ar !== p.n.ar) placesAr[p.n.d] = ar;
+}
+// The built data this reads already carries last run's replacements, so earlier entries are kept.
+let kept: Record<string, string> = {};
+try {
+  kept = JSON.parse(readFileSync("cities/agadir-places-ar.json", "utf8"));
+} catch {}
+Object.assign(kept, placesAr);
+writeFileSync("cities/agadir-places-ar.json", `${JSON.stringify(kept, null, 1)}\n`);
+console.log(`${swap.size} map spellings replaced by the operator's, in ${Object.keys(placesAr).length} place names`);
 console.log(`${ok} of ${used.size} stop and direction names in Arabic from sources`);
 console.log("most common unknown words:", Object.entries(missing).sort((a, b) => b[1] - a[1]).slice(0, 40).map(([w, n]) => `${w} ${n}`).join(", "));

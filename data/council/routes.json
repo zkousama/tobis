@@ -3,7 +3,7 @@
   "routes": [
     {
       "ref": "8B",
-      "name": "Tadart – Port",
+      "name": "Taddart – Port",
       "source": {
         "type": "operator-announcement",
         "name": "ALSA Facebook",
@@ -29,7 +29,7 @@
       "note": "drawn after ALSA's September map (enlarged and lined up with the streets on the Hassania turn and the Cimenterie junction, checked on the weekly market): round the west and north of Tadart, Souk Anza, up the RN1 to Hay Al Hassania and back (also a rider's drawing, issue #1), a loop through old Anza west of the RN1, then the road beside the RN1 to the Port; waypoints are where the map shows the bus, not stops; the Port hub is the Trambus Port station, where the 8B ⇄ Trambus transfer happens",
       "directions": [
         {
-          "from": "Tadart",
+          "from": "Taddart",
           "to": "Pôle d'échange du Port",
           "stops": [
             {
@@ -64,9 +64,9 @@
             },
             {
               "name": {
-                "fr": "Blocs C/D (Tadart)",
+                "fr": "Blocs C/D (Taddart)",
                 "ar": "البلوك C / D (تدارت)",
-                "en": "Blocs C/D (Tadart)"
+                "en": "Blocs C/D (Taddart)"
               }
             },
             {
@@ -135,7 +135,7 @@
         },
         {
           "from": "Pôle d'échange du Port",
-          "to": "Tadart",
+          "to": "Taddart",
           "stops": [
             {
               "id": "12471096227",
@@ -201,9 +201,9 @@
             },
             {
               "name": {
-                "fr": "Blocs C/D (Tadart)",
+                "fr": "Blocs C/D (Taddart)",
                 "ar": "البلوك C / D (تدارت)",
-                "en": "Blocs C/D (Tadart)"
+                "en": "Blocs C/D (Taddart)"
               }
             },
             {

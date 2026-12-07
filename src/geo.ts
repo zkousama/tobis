@@ -120,3 +120,16 @@ export function onFarSide(from: LngLat, stop: { ll: LngLat; hd?: number }, walkM
   const ahead = hx * ox + hy * oy;
   return right < -margin && Math.abs(ahead) < 120;
 }
+
+/** Where a stop falls on its line, looked for only near where the data says it is (within win metres
+ *  along), so a route passing the same street twice never snaps to the wrong pass. */
+export function projectNear(line: LngLat[], p: LngLat, alongM: number, win = 200) {
+  let cum = 0, from = 0, to = line.length - 1;
+  for (let i = 0; i < line.length - 1; i++) {
+    const next = cum + dist(line[i], line[i + 1]);
+    if (next < alongM - win) from = i + 1;
+    if (cum > alongM + win) { to = i; break; }
+    cum = next;
+  }
+  return projectOnLine(line, p, Math.min(from, line.length - 2), Math.max(to, from + 1));
+}

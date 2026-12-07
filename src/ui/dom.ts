@@ -9,7 +9,6 @@ import closeSvg from "../../node_modules/@tabler/icons/icons/outline/x.svg?raw";
 import chevronSvg from "../../node_modules/@tabler/icons/icons/outline/chevron-right.svg?raw";
 import menuSvg from "../../node_modules/@tabler/icons/icons/outline/menu-2.svg?raw";
 import searchSvg from "../../node_modules/@tabler/icons/icons/outline/search.svg?raw";
-import stopSvg from "../../node_modules/@tabler/icons/icons/outline/bus-stop.svg?raw";
 import placeSvg from "../../node_modules/@tabler/icons/icons/outline/building-store.svg?raw";
 import clockSvg from "../../node_modules/@tabler/icons/icons/outline/clock.svg?raw";
 import offlineSvg from "../../node_modules/@tabler/icons/icons/outline/cloud-off.svg?raw";
@@ -104,6 +103,15 @@ const towardMark = () => {
   s.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 12h12"/><path d="M12 5.5l6.5 6.5-6.5 6.5"/></svg>';
   return s;
 };
+/** A stop: the bus seen from the front, the same glyph as in the map's stop disc. */
+export const STOP_GLYPH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17h-1v-11a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v11h-1M6 13h12M6 9h12M8 17a1 1 0 1 0 2 0a1 1 0 1 0-2 0M14 17a1 1 0 1 0 2 0a1 1 0 1 0-2 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const stopMark = () => {
+  const s = document.createElement("span");
+  s.className = "icon icon-stop";
+  s.setAttribute("aria-hidden", "true");
+  s.innerHTML = STOP_GLYPH;
+  return s;
+};
 export const icon = {
   github: ghMark,
   origin: originMark,
@@ -118,7 +126,7 @@ export const icon = {
   chevron: tabler(chevronSvg, "icon flip-rtl"),
   menu: tabler(menuSvg),
   search: tabler(searchSvg),
-  stop: tabler(stopSvg),
+  stop: stopMark,
   place: tabler(placeSvg),
   clock: tabler(clockSvg),
   offline: tabler(offlineSvg),

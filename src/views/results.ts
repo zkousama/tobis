@@ -120,7 +120,8 @@ export function compareBlock(extraNote: Node | null = null) {
       // Clock times are estimates: they say "about". Leaving now, only the arrival is worth a clock.
       const leave = d?.leave ?? startTime();
       const arrive = clock(d?.arrive ?? new Date(leave.getTime() + o.seconds * 1000));
-      times = w.mode === "depart" ? t("leaveArriveAbout", clock(leave), arrive) : t("arriveAbout", arrive);
+      // The time chip above already says when you leave; the card says when you'd get there.
+      times = t("arriveAbout", arrive);
     }
     void walk;
     return { times, minutes, catchLine, walkLine: every };
@@ -199,6 +200,11 @@ export interface CardTimes {
 }
 
 // A trip, the way a maps app lists it: times and duration, the lines, when and where to get on, the walk.
+/** "+8 min": the sign stays with its number in Arabic too (an isolated "+8", then the unit). */
+function signedMinutes(dMin: number) {
+  const [num, ...unit] = fmtMinutes(Math.abs(dMin) * 60).split(" ");
+  return [h("bdi", { dir: "ltr" }, `${dMin > 0 ? "+" : "−"}${num}`), `\u00a0${unit.join(" ")}`];
+}
 export function optionRow(o: Option, first: boolean, tags: string[], _longest: number, trade: string | null, dMin: number, when: CardTimes, onChoose: () => void) {
   const j = o.journey !== undefined ? state.journeys[o.journey] : undefined;
   let head: Node;
@@ -223,13 +229,13 @@ export function optionRow(o: Option, first: boolean, tags: string[], _longest: n
     h(
       "div",
       { class: "opt-row opt-head" },
-      h("span", { class: "opt-dur-wrap" }, h("span", { class: "opt-dur" }, fmtMinutes(when.minutes * 60)), Math.abs(dMin) >= 1 ? h("span", { class: "opt-delta" }, `${dMin > 0 ? "+" : "−"}${fmtMinutes(Math.abs(dMin) * 60)}`) : null),
+      h("span", { class: "opt-dur-wrap" }, h("span", { class: "opt-dur" }, fmtMinutes(when.minutes * 60)), Math.abs(dMin) >= 1 ? h("span", { class: "opt-delta" }, signedMinutes(dMin)) : null),
       h("span", { class: "opt-clock" }, when.times),
     ),
     // 2: the legs, with a unit on every walk; at the end, the fare.
     h("div", { class: "opt-row" }, head, h("span", { class: "ticket-fare" }, price, card ? h("span", { class: "fare-card" }, t("cardPlus", fmtDH(card))) : null)),
     // 3: where to get on, and which side of the road.
-    when.catchLine ? h("p", { class: "opt-catch" }, icon.bus(), h("span", null, when.catchLine)) : null,
+    when.catchLine ? h("p", { class: "opt-catch" }, icon.stop(), h("span", null, when.catchLine)) : null,
     // 4: how often it comes and how long it can take; on the others, what this one costs you.
     when.walkLine || range || trade
       ? h(

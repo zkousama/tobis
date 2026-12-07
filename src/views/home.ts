@@ -1,7 +1,9 @@
-import { fmtMinutes, t } from "../i18n.ts";
+import { fmtMinutes, sep, t, toArrow } from "../i18n.ts";
 import { h, icon, lineBadge } from "../ui/dom.ts";
-import { net, nm, offlineMB, render, router, state, vEnds } from "../app/state.ts";
-import { linesAt } from "./common.ts";
+import { bmap, current, net, nm, offlineMB, render, router, state, vEnds, vTo } from "../app/state.ts";
+import type { Names } from "../network.ts";
+import { dist, type LngLat } from "../geo.ts";
+import { departuresAt } from "./common.ts";
 import { canInstall, install } from "../app/install.ts";
 import { go } from "../app/nav.ts";
 import { locate } from "../app/location.ts";
@@ -53,19 +55,7 @@ export function homeBody() {
         )
       : null;
 
-  // Near you: the 2 closest stops (one per name), how far on foot, and the lines that stop there.
-  const seen = new Set<string>();
-  const near = state.me
-    ? router
-        .stopsNear(state.me.ll, 800)
-        .filter((x) => {
-          const k = net.stops[x.stop].n.d ?? String(x.stop);
-          if (seen.has(k)) return false;
-          seen.add(k);
-          return true;
-        })
-        .slice(0, 2)
-    : [];
+
   const brtLine = brt >= 0 ? net.lines[brt] : undefined;
   const usual = usualTrips();
   return h(
@@ -98,29 +88,12 @@ export function homeBody() {
           h(
             "ul",
             { class: "list" },
-            rec.slice(0, 3).map((ep) => row(() => setEndpoint("to", ep), h("span", { class: "row-icon" }, icon.clock()), [h("span", null, nm(ep.label)), ep.sub ? h("small", { class: "muted" }, nm(ep.sub)) : null])),
+            // Named as the map names the place now, in the reader's language (a recent place is stored in Latin).
+            rec.slice(0, 3).map((ep) => row(() => setEndpoint("to", ep), h("span", { class: "row-icon" }, icon.clock()), [h("span", null, nm(placeNames(ep.label, ep.ll))), ep.sub ? h("small", { class: "muted" }, nm(placeNames(ep.sub))) : null])),
           ),
         )
       : null,
-    near.length
-      ? h(
-          "div",
-          { class: "section" },
-          h("h3", { class: "section-title label" }, t("nearYou")),
-          h(
-            "ul",
-            { class: "list near-you" },
-            near.map((x) =>
-              row(
-                () => go({ name: "stop", stop: x.stop }),
-                h("span", { class: "row-icon" }, icon.stop()),
-                [h("span", null, nm(net.stops[x.stop].n)), h("small", { class: "muted" }, `${fmtMinutes((x.crow * 1.3) / 1.25)} ${t("walkMin")}`)],
-                linesAt(x.stop, 4),
-              ),
-            ),
-          ),
-        )
-      : null,
+    nearSection(),
     h(
       "div",
       { class: "section" },
@@ -139,4 +112,83 @@ export function homeBody() {
     ),
     h("button", { class: "cta", onclick: () => go({ name: "help" }) }, h("span", { class: "plus" }, "?"), t("helpLink")),
   );
+}
+
+/** A stored name, as the map's own place of that name has it (its Arabic too), when there is one nearby. */
+function placeNames<T extends Names | string | undefined>(n: T, ll?: LngLat): T | Names {
+  if (!n || typeof n === "string" || !n.d) return n;
+  const p = net.places.find((x) => x.n.d === n.d && (!ll || dist(x.ll, ll) < 3000));
+  return p ? p.n : n;
+}
+
+/**
+ * Near you: the 2 closest stops you can board at (one per name, within 800 m), how far on foot, and under
+ * each the first 2 lines in the stop page's order, with when or how often they come. Redrawn every minute
+ * while Home shows. No section without a position the rider allowed.
+ */
+let nearTimer = 0;
+function nearSection(): HTMLElement | null {
+  clearInterval(nearTimer);
+  if (!state.me) {
+    bmap?.setNearStops([]);
+    return state.locPerm === "granted" ? section(h("p", { class: "near-empty muted" }, t("locating"))) : null;
+  }
+  const seen = new Set<string>();
+  const near = router
+    .stopsNear(state.me.ll, 800)
+    .filter((x) => {
+      const k = net.stops[x.stop].n.d ?? String(x.stop);
+      if (seen.has(k) || !departuresAt(x.stop).length) return false;
+      seen.add(k);
+      return true;
+    })
+    .slice(0, 2);
+  bmap?.setNearStops(near.map((x) => net.stops[x.stop].ll));
+  const el = section(
+    near.length
+      ? h(
+          "ul",
+          { class: "list near-you" },
+          near.map((x) => {
+            const deps = departuresAt(x.stop);
+            const shown = deps.slice(0, 2);
+            const walk = `${fmtMinutes((x.crow * 1.3) / 1.25)} ${t("walkMin")}`;
+            const more = deps.length > shown.length ? t("nLines", deps.length) : null;
+            const open = () => go({ name: "stop", stop: x.stop });
+            return h(
+              "li",
+              null,
+              h("button", { class: "row", onclick: open }, h("span", { class: "row-icon" }, icon.stop()), h("span", { class: "row-main" }, h("span", null, nm(net.stops[x.stop].n)), h("small", { class: "muted" }, [walk, more].filter(Boolean).join(sep()))), icon.chevron()),
+              h(
+                "ul",
+                { class: "near-deps" },
+                shown.map((d) => {
+                  const l = net.lines[d.li];
+                  return h(
+                    "li",
+                    null,
+                    h(
+                      "button",
+                      { class: "near-dep", onclick: open },
+                      lineBadge(l.brt ? "BHNS" : l.ref, l.colour),
+                      h("bdi", { class: "near-dep-to" }, `${toArrow()} ${vTo(l.variants[d.vi])}`),
+                      h("span", { class: "near-dep-eta" }, h("small", null, d.inMin !== undefined ? t("figInAbout") : t("figEvery")), h("b", null, fmtMinutes((d.inMin ?? d.every) * 60))),
+                    ),
+                  );
+                }),
+              ),
+            );
+          }),
+        )
+      : h("p", { class: "near-empty muted" }, t("noStopNear")),
+  );
+  nearTimer = window.setInterval(() => {
+    if (current().name !== "home" || !el.isConnected) return clearInterval(nearTimer);
+    const next = nearSection();
+    if (next) el.replaceWith(next);
+  }, 60_000);
+  return el;
+}
+function section(body: HTMLElement) {
+  return h("div", { class: "section near" }, h("h3", { class: "section-title label" }, t("nearYou")), body);
 }

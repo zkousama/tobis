@@ -41,9 +41,12 @@ async function boot() {
   // numbers on screen are the street ones from the first draw and never change under the rider.
   let walkIn = false;
   let plannedWithout = false;
+  let walkLoaded: WalkFn | undefined;
   const walkReady = loadWalkGraph(`${base}data/${CITY}-walk.bin`)
     .then((walk: WalkFn) => {
       router.setWalk(walk);
+      walkLoaded = walk;
+      if (bmap) bmap.walkFn = walk;
       walkIn = true;
       // Only a plan made before the streets came in (after the 3 s wait) is redone.
       if (plannedWithout && current().name === "results" && state.from && state.to) plan();
@@ -84,6 +87,7 @@ async function boot() {
       go({ name: "point", ll });
     },
   }));
+  if (walkLoaded) bmap!.walkFn = walkLoaded;
   await bmap!.ready;
   if (state.me) bmap?.setMe(state.me.ll, state.me.acc);
   // Redraw so the screen's map layers appear, except mid-search: that would erase what the rider is typing.
@@ -97,6 +101,30 @@ async function boot() {
 }
 
 // ---------- rendering ----------
+/** A short page (a stop, no route) rests at its content's height, up to the usual half, with no empty band. */
+function fitToContent() {
+  if (innerWidth >= 900) return;
+  const top = sheet.getBoundingClientRect().top;
+  // The content's own end (scrollHeight is the body's height when the content is shorter).
+  const last = Math.max(...[...sheetBody.children].map((c) => c.getBoundingClientRect().bottom));
+  const bottom = last - top + 24;
+  if (bottom < innerHeight * 0.62) document.documentElement.style.setProperty("--sheet-half", `${Math.round(bottom)}px`);
+}
+/** The Trip sheet rests just under the last timeline row it can show whole, keeping 280px of map. */
+function foldBetweenRows() {
+  if (innerWidth >= 900) return;
+  const top = sheet.getBoundingClientRect().top - sheetBody.scrollTop;
+  const room = innerHeight - 280;
+  let best = 0;
+  const rows = [...sheetBody.querySelectorAll(".trip-start, .tl")];
+  rows.forEach((el, i) => {
+    // 16px under the row, but never into the next one: none of it shows above the fold.
+    const next = rows[i + 1]?.getBoundingClientRect().top;
+    const bottom = Math.min(el.getBoundingClientRect().bottom + 16, next ?? Infinity) - top;
+    if (bottom <= room && bottom > best) best = bottom;
+  });
+  if (best > innerHeight * 0.4) document.documentElement.style.setProperty("--sheet-half", `${Math.round(best)}px`);
+}
 function render() {
   const v = current();
   document.title = t("appName");
@@ -108,6 +136,7 @@ function render() {
   mapEl.setAttribute("aria-label", t("mapLabel"));
   sheetBody.replaceChildren();
   sheet.className = `sheet view-${v.name}`;
+  document.documentElement.style.removeProperty("--sheet-half");
   ride?.stop();
   setRide(undefined);
   bmap?.setGuidance(v.name === "ride");
@@ -137,6 +166,8 @@ function render() {
       // Changing the time or the options keeps their panel open, and the room it was given.
       setSheet(tripPanelOpen() ? "full" : "half");
       sheetBody.append(planner("results"), resultsBody());
+      // No route (or already there): the sheet is its message, with no empty band under it.
+      if (!tripPanelOpen() && sheetBody.querySelector(".empty-state")) fitToContent();
       if (state.journeys[0]) previewTrip(0);
       else {
         bmap?.setPins(state.from?.ll, state.to?.ll);
@@ -150,6 +181,7 @@ function render() {
       } catch {}
       setSheet("half");
       sheetBody.append(tripBody(v.index));
+      foldBetweenRows();
       previewTrip(v.index);
       break;
     case "ride":
@@ -170,7 +202,8 @@ function render() {
     case "stop":
       setSheet("half");
       sheetBody.append(stopBody(v.stop));
-      bmap?.flyTo(net.stops[v.stop].ll, Math.max((bmap?.map.getZoom() ?? 16), 16));
+      fitToContent();
+      bmap?.flyTo(net.stops[v.stop].ll, 16);
       {
         // In the colour of the first line that stops here.
         const li = net.lines.findIndex((l) => l.variants.some((x) => x.stops.includes(v.stop)));
