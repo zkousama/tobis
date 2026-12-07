@@ -2200,9 +2200,26 @@ button.option:hover {
   justify-content: center;
   gap: 6px;
 }
-.icon-toward {
-  width: 18px;
-  height: 18px;
+/* "Towards" a place: a small heading mark before the name, in the text's colour, a little lighter. */
+/* The mark never ends a line on its own; the name still wraps inside. */
+.toward {
+  white-space: nowrap;
+}
+.toward > bdi {
+  white-space: normal;
+}
+.toward .icon-toward {
+  display: inline-block;
+  width: 0.72em;
+  height: 0.72em;
+  margin-inline-end: 0.32em;
+  vertical-align: 0.02em;
+  opacity: 0.7;
+}
+.toward .icon-toward svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 /* "Prendre un bus ici": two lines, what it does and how you get there. */

@@ -3,7 +3,7 @@ import { fmtDistance, fmtMinutes, fmtStops, t, sep } from "../i18n.ts";
 import { visible } from "../ui/colour.ts";
 import { h, icon, lineBadge } from "../ui/dom.ts";
 import { fmtDH } from "../fares.ts";
-import { net, nm, phrase, render, router, state, type Endpoint, vEnds, vTo, toward } from "../app/state.ts";
+import { net, nm, phrase, render, router, state, type Endpoint, vEnds, vTo, towardTo } from "../app/state.ts";
 import { go } from "../app/nav.ts";
 import { catchBusHere, plan, setEndpoint } from "../app/plan.ts";
 import { clock } from "./tripopts.ts";
@@ -71,7 +71,7 @@ export function lineBody(li: number, vi: number) {
                 // Screen readers hear "direction Taghazout"; the eye sees the arrow.
                 "aria-label": `${t("towards")} ${vTo(x)}`,
               },
-              h("span", null, toward(vTo(x))),
+              towardTo(vTo(x)),
             ),
           ),
         )
@@ -141,7 +141,7 @@ export function stopBody(si: number) {
             "button",
             { class: "row", onclick: () => go({ name: "line", line: li, variant: vi }) },
             h("span", { class: "badge-col" }, l.brt ? h("span", { class: "badge brt-tile", style: `--c:${l.colour}` }, icon.tram()) : lineBadge(l.ref, l.colour)),
-            h("span", { class: "row-main stop-row" }, h("span", null, toward(vTo(v))), when),
+            h("span", { class: "row-main stop-row" }, towardTo(vTo(v)), when),
             icon.chevron(),
           ),
         );

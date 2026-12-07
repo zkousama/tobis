@@ -4,6 +4,7 @@ import { SearchIndex } from "../search.ts";
 import { nameOf, type Names, type Network } from "../network.ts";
 import type { LngLat } from "../geo.ts";
 import { getLang, t, type Key } from "../i18n.ts";
+import { towardEl } from "../ui/dom.ts";
 import type { RideTracker } from "../ride.ts";
 
 // Shared state and the pieces every screen reads. Bindings that other
@@ -72,13 +73,8 @@ export const keepName = (s: string) =>
     // A short name holds together; a long one breaks only before its last 2 words ("محمد السادس" stays whole).
     .map((p) => (p.replace(/[\u2066-\u2069]/g, "").length <= 24 ? p.replace(/ /g, "\u00a0") : p.replace(/ (\S+) (\S+)$/, " $1\u00a0$2")))
     .join(" – ");
-/** "→ El Houda Banques": in Darija the arrow comes first on the right even before a Latin name (the name is
- *  isolated inside a right-to-left run), and the name holds together. */
-export const toward = (name: string, keep = true) => {
-  const n = keep ? keepName(name) : name;
-  // The arrow never stands alone at a line's end: a no-break space joins it to the name.
-  return getLang() === "ar" ? `\u2067←\u00a0\u2068${n}\u2069\u2069` : `→\u00a0${n}`;
-};
+/** "Towards" as an element: the heading mark and the name. */
+export const towardTo = (name: string, keep = true) => towardEl(keep ? keepName(name) : name);
 export const vEnds = (v: { from: string; to: string; ar?: { from?: string; to?: string } }) => {
   const ar = getLang() === "ar";
   if (!ar) return `${v.from} – ${v.to}`;

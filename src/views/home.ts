@@ -1,6 +1,6 @@
 import { fmtMinutes, sep, t } from "../i18n.ts";
 import { h, icon, lineBadge } from "../ui/dom.ts";
-import { bmap, current, net, nm, offlineMB, render, router, state, vTo, toward } from "../app/state.ts";
+import { bmap, current, net, nm, offlineMB, render, router, state, vTo, towardTo } from "../app/state.ts";
 import type { Names } from "../network.ts";
 import { dist, type LngLat } from "../geo.ts";
 import { departuresAt, endsEl } from "./common.ts";
@@ -180,7 +180,7 @@ function nearSection(): HTMLElement | null {
                       h(
                         "span",
                         { class: "near-dep-main" },
-                        h("span", { class: "near-dep-to" }, toward(vTo(l.variants[d.vi]))),
+                        h("span", { class: "near-dep-to" }, towardTo(vTo(l.variants[d.vi]))),
                         // One sentence with the figure in bold: "about every 20 min".
                         (() => {
                           const [a, b] = t(d.inMin !== undefined ? "etaIn" : "etaEvery", "\u0000").split("\u0000");

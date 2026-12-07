@@ -22,7 +22,6 @@ const S = {
   // (check) Darija
   noStopNear: { fr: "Aucun arrêt à moins de 800\u00a0m", ar: "ما كاين حتى لاري فـ 800\u00a0م", en: "No stop within 800\u00a0m" },
   arriveAbout: { fr: "arrivée vers {x}", ar: "توصل تقريبا {x}", en: "arrive about {x}" },
-  leaveArriveAbout: { fr: "{x} → vers {y}", ar: "{x} ← تقريبا {y}", en: "{x} → about {y}" },
   done: { fr: "OK", ar: "صافي", en: "Done" },
   findLine: { fr: "Chercher une ligne ou un lieu", ar: "قلب على خط ولا بلاصة", en: "Find a line or a place" },
   inAbout: { fr: "dans {x} min environ", ar: "من دابا {x} دقيقة تقريبا", en: "in about {x} min" },
@@ -419,7 +418,6 @@ export function fmtMinutes(seconds: number): string {
 /** "Towards": the arrow points the way the line reads, so it flips in Arabic. */
 /** The separator between parts of a line: "،" in Darija, so a dot never sits against a digit. */
 export const sep = () => (lang === "ar" ? "، " : " · ");
-export const toArrow = () => (lang === "ar" ? "←" : "→");
 export function fmtDistance(metres: number): string {
   if (metres < 950) return `${Math.round(metres / 10) * 10}\u00a0${t("m")}`;
   return `${(metres / 1000).toFixed(1).replace(".", lang === "en" ? "." : ",")}\u00a0${t("km")}`;

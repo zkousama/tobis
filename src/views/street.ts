@@ -7,7 +7,7 @@ import { dist, onFarSide, type LngLat } from "../geo.ts";
 import { t } from "../i18n.ts";
 import { h, icon, lineBadge } from "../ui/dom.ts";
 import { badgeFill } from "../ui/colour.ts";
-import { net, nm, state, toward, vTo } from "../app/state.ts";
+import { net, nm, state, vTo, towardTo } from "../app/state.ts";
 import { variantOf } from "./common.ts";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -20,7 +20,7 @@ interface Spot {
 export interface Street {
   colour: string; // the line's
   ref: string; // "3", or "BHNS" for the Trambus
-  to: string; // "→ Vallée des Oiseaux"
+  to: string; // where the bus goes: "Vallée des Oiseaux"
   twin?: Spot & { to?: string };
   start?: Spot & { text: string; cross: boolean };
   places: (Spot & { text: string })[];
@@ -54,8 +54,8 @@ export function streetAt(stopIdx: number, leg: RideLeg): Street | undefined {
   return {
     colour: line.colour,
     ref: line.brt ? "BHNS" : line.ref,
-    to: toward(vTo(v)),
-    twin: twin ? { ...local(at, twin.ll), to: away ? toward(vTo(away)) : undefined } : undefined,
+    to: vTo(v),
+    twin: twin ? { ...local(at, twin.ll), to: away ? vTo(away) : undefined } : undefined,
     start: from ? { ...local(at, from.ll), text: from.kind === "me" ? t("myLocation") : nm(from.label), cross: onFarSide(from.ll, s, dist(from.ll, s.ll), 0) } : undefined,
     places,
   };
@@ -214,7 +214,7 @@ function tag(cls: string, x: number, y: number, D: { W: number; H: number }, whe
 /** The full view: the drawing, then the steps, then Start trip; Back closes it. */
 export function openStreet(st: Street, onGo: () => void) {
   closeStreet();
-  const twinNote = st.twin?.to ? h("li", { class: "st-li st-li-quiet" }, h("span", { class: "st-li-n st-li-dot" }), h("span", null, `${cap(t("acrossRoad"))}\u00a0`, lineBadge(st.ref, st.colour, "sm"), " ", st.twin.to)) : null;
+  const twinNote = st.twin?.to ? h("li", { class: "st-li st-li-quiet" }, h("span", { class: "st-li-n st-li-dot" }), h("span", null, `${cap(t("acrossRoad"))}\u00a0`, lineBadge(st.ref, st.colour, "sm"), " ", towardTo(st.twin.to))) : null;
   const cross = st.start?.cross;
   const view = h(
     "div",
@@ -228,7 +228,7 @@ export function openStreet(st: Street, onGo: () => void) {
         "ol",
         { class: "st-steps" },
         cross ? h("li", { class: "st-li" }, h("b", { class: "st-li-n" }, "1"), h("span", null, t("rideCross"))) : null,
-        h("li", { class: "st-li" }, h("b", { class: "st-li-n" }, cross ? "2" : icon.stop()), h("span", null, `${t("waitHere")} `, lineBadge(st.ref, st.colour, "sm"), " ", st.to)),
+        h("li", { class: "st-li" }, h("b", { class: "st-li-n" }, cross ? "2" : icon.stop()), h("span", null, `${t("waitHere")} `, lineBadge(st.ref, st.colour, "sm"), " ", towardTo(st.to))),
         twinNote,
       ),
       h("button", { class: "btn btn-primary", onclick: () => (closeStreet(), onGo()) }, icon.arrow(), t("startTrip")),

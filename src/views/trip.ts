@@ -4,7 +4,7 @@ import { fmtDistance, fmtMinutes, fmtStops, getLang, t, sep } from "../i18n.ts";
 import { h, icon, lineBadge } from "../ui/dom.ts";
 import { visible } from "../ui/colour.ts";
 import { fareFor, fmtDH, hasCard } from "../fares.ts";
-import { bmap, net, nm, render, state, vTo, toward } from "../app/state.ts";
+import { bmap, net, nm, render, state, vTo, towardTo } from "../app/state.ts";
 import { go } from "../app/nav.ts";
 import { rideRefs, startTime, tripHash } from "../app/plan.ts";
 import { clock } from "./tripopts.ts";
@@ -129,7 +129,7 @@ export function tripBody(index: number) {
           { class: "tl-main" },
           stopName(boardStop, leg),
           // The bus to take here and where it goes: the same "[3] → Vallée des Oiseaux" as on Ride.
-          h("div", { class: "tl-board" }, lineBadge(line.ref, line.colour, "sm"), h("span", null, toward(vTo(v)))),
+          h("div", { class: "tl-board" }, lineBadge(line.ref, line.colour, "sm"), towardTo(vTo(v))),
           stopLine(boardStop),
           note(icon.clock(), waitNote),
           firstRide ? streetCard(boardStop, leg) : null,

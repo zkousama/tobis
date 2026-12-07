@@ -57,6 +57,8 @@ const WHOLE = {
   "rue de fez-cinema salam": "Rue de Fez – Cinéma Salam",
   "chouhada med 5-arret 2": "Chouhada Mohammed V – Arrêt 2",
   "aghrouda": "Aghroud",
+  // Riders say Kamra (reported by a rider, 2026-12-07); the map has it as "Al Kamba".
+  "al kamba": "Al Kamra",
   "p.e. vallee des oiseaux": "Vallée des Oiseaux",
 };
 

@@ -4,7 +4,7 @@ import { PMTiles, Protocol } from "pmtiles";
 import { RangeOrWholeSource } from "./tilesource.ts";
 import { isDark, onThemeChange } from "./theme.ts";
 import { badgeFill, visible } from "./ui/colour.ts";
-import { STOP_GLYPH } from "./ui/dom.ts";
+import { STOP_GLYPH, towardEl } from "./ui/dom.ts";
 import tramSvg from "../node_modules/@tabler/icons/icons/outline/train.svg?raw";
 import { layers, namedFlavor } from "@protomaps/basemaps";
 // The package only exports its source entry, so point at the built file directly.
@@ -274,8 +274,8 @@ export class BusMap {
     this.waitPlace = undefined;
     document.body.classList.toggle("has-wait-tag", !!c);
     if (!c) return;
-    this.waitMk = new maplibregl.Marker({ element: chip("strong", c.text, { badges: [{ ref: c.badge, colour: c.colour }], sub: c.to }), anchor: "bottom", offset: [0, -16] }).setLngLat(c.ll).addTo(this.map);
-    this.twinMk = c.twin ? new maplibregl.Marker({ element: chip("quiet", c.twin.text, { sub: c.twin.to }), anchor: "bottom", offset: [0, -10] }).setLngLat(c.twin.ll).addTo(this.map) : undefined;
+    this.waitMk = new maplibregl.Marker({ element: chip("strong", c.text, { badges: [{ ref: c.badge, colour: c.colour }], sub: towardEl(c.to) }), anchor: "bottom", offset: [0, -16] }).setLngLat(c.ll).addTo(this.map);
+    this.twinMk = c.twin ? new maplibregl.Marker({ element: chip("quiet", c.twin.text, { sub: c.twin.to ? towardEl(c.twin.to) : undefined }), anchor: "bottom", offset: [0, -10] }).setLngLat(c.twin.ll).addTo(this.map) : undefined;
     // The 2 stops are a road apart: the one higher on the screen keeps its label above, the other's hangs below.
     const here = this.waitMk, twin = this.twinMk;
     this.waitPlace = () => {
@@ -988,7 +988,7 @@ function safeTop() {
  * The one label on the map: a rounded tag with a short tail onto its spot. Strong (dark) for the one thing
  * that matters on the screen, plain (white) for names, quiet for what not to do. It may carry line badges.
  */
-function chip(kind: "strong" | "plain" | "quiet", title: string, o: { badges?: { ref: string; colour: string }[]; sub?: string; tag?: "div" | "button" } = {}) {
+function chip(kind: "strong" | "plain" | "quiet", title: string, o: { badges?: { ref: string; colour: string }[]; sub?: string | Node; tag?: "div" | "button" } = {}) {
   const el = document.createElement(o.tag ?? "div");
   el.className = `map-chip map-chip-${kind}`;
   const body = document.createElement("span");
@@ -1001,9 +1001,9 @@ function chip(kind: "strong" | "plain" | "quiet", title: string, o: { badges?: {
   for (const x of o.badges ?? []) top.append(lineChip(x.ref, x.colour));
   body.append(top);
   if (o.sub) {
-    const u = document.createElement("bdi");
+    const u = document.createElement("span");
     u.className = "map-chip-sub";
-    u.textContent = o.sub;
+    u.append(o.sub);
     body.append(u);
   }
   el.append(body);

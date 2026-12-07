@@ -94,15 +94,19 @@ const originMark = () => {
   s.innerHTML = '<svg viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17zM12 8.6a3.4 3.4 0 1 1 0 6.8a3.4 3.4 0 1 1 0-6.8z"/></svg>';
   return s;
 };
-// "Towards": a short shaft and a big open head, so it reads as an arrow at text size
-// (the font's "→" is a long line with a tiny head). Points the other way in Darija.
+// "Towards": a small filled heading mark, like a navigation arrow seen from above, rather than the
+// font's "→". Points the other way in Darija.
 const towardMark = () => {
   const s = document.createElement("span");
   s.className = "icon icon-toward flip-rtl";
   s.setAttribute("aria-hidden", "true");
-  s.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 12h12"/><path d="M12 5.5l6.5 6.5-6.5 6.5"/></svg>';
+  s.innerHTML = '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M5.4 4.3c0-.9 1-1.5 1.8-1l13 7.6c.8.5.8 1.7 0 2.2l-13 7.6c-.8.5-1.8-.1-1.8-1v-.2l2.2-7.5-2.2-7.5z"/></svg>';
   return s;
 };
+/** "Towards" a place: the heading mark, then the name (already made unbreakable where it should be). */
+export function towardEl(name: string) {
+  return h("span", { class: "toward" }, towardMark(), h("bdi", null, name));
+}
 /** A stop: the bus seen from the front, the same glyph as in the map's stop disc. */
 export const STOP_GLYPH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17h-1v-11a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v11h-1M6 13h12M6 9h12M8 17a1 1 0 1 0 2 0a1 1 0 1 0-2 0M14 17a1 1 0 1 0 2 0a1 1 0 1 0-2 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const stopMark = () => {
