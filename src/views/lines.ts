@@ -3,10 +3,11 @@ import { fmtDistance, fmtMinutes, fmtStops, t, toArrow, sep } from "../i18n.ts";
 import { visible } from "../ui/colour.ts";
 import { h, icon, lineBadge } from "../ui/dom.ts";
 import { fmtDH } from "../fares.ts";
-import { net, nm, phrase, render, router, state, type Endpoint, vEnds, vTo } from "../app/state.ts";
+import { keepName, net, nm, phrase, render, router, state, type Endpoint, vEnds, vTo } from "../app/state.ts";
 import { go } from "../app/nav.ts";
 import { catchBusHere, plan, setEndpoint } from "../app/plan.ts";
 import { clock } from "./tripopts.ts";
+import { waitFor } from "../router.ts";
 import { departuresAt, header, lineNotices, linesAt, provenanceLine, reportButton, stopLine } from "./common.ts";
 
 export function linesBody() {
@@ -15,9 +16,10 @@ export function linesBody() {
     const v = l.variants[0];
     const routable = l.variants.some((x) => x.stops.length >= 2);
     const fare = l.fare?.kind === "flat" ? fmtDH(l.fare.normal) : undefined;
-    const title = l.brt ? `${t("brt")}${sep()}${vEnds(v)}` : vEnds(v);
-    // How often, where it's known, then the fare: the same order as Home's Lines row.
-    const meta = [l.headway ? t("noteWait", l.headway) : null, fare ?? t("fareUnknown")].filter(Boolean).join(sep());
+    const title = keepName(l.brt ? `${t("brt")}${sep()}${vEnds(v)}` : vEnds(v));
+    // How often (the figure the stop page gives), then the fare when it's published.
+    const often = l.taxi ? null : l.headway ? t("everyN", l.headway) : t("everyAbout", Math.max(1, Math.round((waitFor(l) * 2) / 60)));
+    const meta = [often, fare].filter(Boolean).join(sep()) || t("fareUnknown");
     // What a search matches: the number, the ends, and every stop's name.
     const words = [l.ref, l.brt ? t("brt") : "", ...l.variants.flatMap((x) => [vEnds(x), ...x.stops.map((s) => nm(net.stops[s].n))])].join(" ").toLowerCase();
     const li_ = h(
@@ -77,12 +79,14 @@ export function lineBody(li: number, vi: number) {
   // Two short lines: the line itself, then what it costs.
   const shape = [fmtStops(v.stops.length), fmtDistance(v.length), l.headway ? t("noteWait", l.headway) : null].filter(Boolean).join(sep());
   const cost = [l.fare?.kind === "flat" ? fmtDH(l.fare.normal) : null, l.fare?.kind === "flat" && l.fare.firstCard ? t("cardLine", fmtDH(l.fare.firstCard + l.fare.normal)) : null].filter(Boolean).join(sep());
-  const facts = h("span", { class: "facts" }, h("span", { class: "facts-shape" }, shape), cost ? h("span", { class: "facts-cost" }, cost) : null);
+  // Each fact holds together; a line breaks only between facts.
+  const factRow = (cls: string, s: string) => h("span", { class: `${cls} fact-row` }, ...s.split(sep()).map((x) => h("span", { class: "fact" }, x)));
+  const facts = h("span", { class: "facts" }, factRow("facts-shape", shape), cost ? factRow("facts-cost", cost) : null);
   return h(
     "div",
     { class: "line" },
     // Badge, then what it is ("Trambus", "Line 3") over where it goes.
-    header(h("span", { class: "head-line" }, lineBadge(l.ref, l.colour, "lg"), h("span", { class: "head-line-text" }, h("small", { class: "eyebrow" }, l.brt ? t("brt") : `${t("lineWord")} ${l.ref}`), h("span", null, vEnds(v)))), facts),
+    header(h("span", { class: "head-line" }, lineBadge(l.ref, l.colour, "lg"), h("span", { class: "head-line-text" }, h("small", { class: "eyebrow" }, l.brt ? t("brt") : `${t("lineWord")} ${l.ref}`), h("span", null, keepName(vEnds(v))))), facts),
     dirs,
     lineNotices(l),
     v.inferred ? h("p", { class: "fine", style: "margin:0 0 8px" }, t("orderInferred")) : null,
@@ -120,9 +124,13 @@ export function stopBody(si: number) {
         const v = l.variants[vi];
         // Like a maps app's stop card: the next pass in minutes, then the clock times, where the line has
         // estimated times; else how often it's thought to come.
-        const when = passes.length
-          ? h("span", { class: "stop-when" }, h("b", null, t("inAbout", inMin!)), h("small", null, passes.map(clock).join(sep())))
-          : h("small", { class: "muted" }, l.headway ? t("everyN", every) : t("everyAbout", every));
+        // One form for every row: where it goes, then the figure in bold, then the published times if any.
+        const when = h(
+          "span",
+          { class: "stop-when" },
+          h("b", null, passes.length ? t("inAbout", inMin!) : l.headway ? t("everyN", every) : t("everyAbout", every)),
+          passes.length ? h("small", null, passes.map(clock).join(sep())) : null,
+        );
         return h(
           "li",
           null,
@@ -130,7 +138,7 @@ export function stopBody(si: number) {
             "button",
             { class: "row", onclick: () => go({ name: "line", line: li, variant: vi }) },
             lineBadge(l.ref, l.colour),
-            h("span", { class: "row-main" }, h("bdi", null, `${toArrow()} ${vTo(v)}`), when),
+            h("span", { class: "row-main stop-row" }, h("bdi", null, `${toArrow()} ${keepName(vTo(v))}`), when),
             icon.chevron(),
           ),
         );

@@ -101,7 +101,9 @@ export function compareBlock(extraNote: Node | null = null) {
     const j = o.journey !== undefined ? state.journeys[o.journey] : undefined;
     const d = j ? departFor(net, j, startTime()) : undefined;
     if (j && d) shownDepart.set(j, d);
-    const minutes = Math.max(1, Math.round((d ? d.arrive.getTime() - d.leave.getTime() : o.seconds * 1000) / 60000));
+    // From the clock minutes shown (10:05 → 10:43 is 38 min), so a duration and a "+7 min" always match the times on screen.
+    const clockMin = (x: Date) => Math.floor(x.getTime() / 60000);
+    const minutes = Math.max(1, d ? clockMin(d.arrive) - clockMin(d.leave) : Math.round(o.seconds / 60));
     const line = d?.line !== undefined ? net.lines[d.line] : undefined;
     // Both directions often share a name: say when this one is across the road from the start.
     const first = j?.legs[0];
@@ -152,7 +154,7 @@ export function compareBlock(extraNote: Node | null = null) {
           [...(unsure(o) ? [t("nightUnsure")] : []), ...(i === 0 ? [] : [nearTie(ranked[0], o, prefs) && t("nearTie"), win.fast === o && t("prioFast"), win.cheap === o && t("prioCheap"), win.walk === o && t("prioWalk")])].filter(Boolean) as string[],
           longest,
           i === 0 ? null : tradeText(ranked[0], o),
-          i === 0 ? 0 : tradeoff(ranked[0], o).dMin,
+          i === 0 ? 0 : cardTimes(o).minutes - cardTimes(ranked[0]).minutes,
           cardTimes(o),
           () => {
             // Picking something other than the top option teaches the app a little.
@@ -202,7 +204,7 @@ export interface CardTimes {
 // A trip, the way a maps app lists it: times and duration, the lines, when and where to get on, the walk.
 /** "+8 min": the sign stays with its number in Arabic too (an isolated "+8", then the unit). */
 function signedMinutes(dMin: number) {
-  const [num, ...unit] = fmtMinutes(Math.abs(dMin) * 60).split(" ");
+  const [num, ...unit] = fmtMinutes(Math.abs(dMin) * 60).split(/[ \u00a0]/);
   return [h("bdi", { dir: "ltr" }, `${dMin > 0 ? "+" : "−"}${num}`), `\u00a0${unit.join(" ")}`];
 }
 export function optionRow(o: Option, first: boolean, tags: string[], _longest: number, trade: string | null, dMin: number, when: CardTimes, onChoose: () => void) {

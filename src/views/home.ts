@@ -1,6 +1,6 @@
 import { fmtMinutes, sep, t, toArrow } from "../i18n.ts";
 import { h, icon, lineBadge } from "../ui/dom.ts";
-import { bmap, current, net, nm, offlineMB, render, router, state, vEnds, vTo } from "../app/state.ts";
+import { bmap, current, keepName, net, nm, offlineMB, render, router, state, vEnds, vTo } from "../app/state.ts";
 import type { Names } from "../network.ts";
 import { dist, type LngLat } from "../geo.ts";
 import { departuresAt } from "./common.ts";
@@ -143,7 +143,13 @@ function nearSection(): HTMLElement | null {
       return true;
     })
     .slice(0, 2);
-  bmap?.setNearStops(near.map((x) => net.stops[x.stop].ll));
+  // Both directions of a named stop get the same dot, not one dot and one thin network ring.
+  bmap?.setNearStops(
+    near.flatMap((x) => {
+      const s = net.stops[x.stop];
+      return net.stops.filter((o) => o === s || (o.n.d === s.n.d && dist(o.ll, s.ll) < 150)).map((o) => o.ll);
+    }),
+  );
   const el = section(
     near.length
       ? h(
@@ -171,8 +177,16 @@ function nearSection(): HTMLElement | null {
                       "button",
                       { class: "near-dep", onclick: open },
                       lineBadge(l.brt ? "BHNS" : l.ref, l.colour),
-                      h("bdi", { class: "near-dep-to" }, `${toArrow()} ${vTo(l.variants[d.vi])}`),
-                      h("span", { class: "near-dep-eta" }, h("small", null, d.inMin !== undefined ? t("figInAbout") : t("figEvery")), h("b", null, fmtMinutes((d.inMin ?? d.every) * 60))),
+                      h(
+                        "span",
+                        { class: "near-dep-main" },
+                        h("bdi", { class: "near-dep-to" }, `${toArrow()} ${keepName(vTo(l.variants[d.vi]))}`),
+                        // One sentence with the figure in bold: "about every 20 min".
+                        (() => {
+                          const [a, b] = t(d.inMin !== undefined ? "etaIn" : "etaEvery", "\u0000").split("\u0000");
+                          return h("span", { class: "near-dep-eta" }, a, h("b", null, fmtMinutes((d.inMin ?? d.every) * 60)), b);
+                        })(),
+                      ),
                     ),
                   );
                 }),

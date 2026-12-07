@@ -50,6 +50,9 @@ const S = {
   minShort: { fr: "min", ar: "د", en: "min" },
   figInAbout: { fr: "dans environ", ar: "من دابا تقريبا", en: "in about" },
   figEvery: { fr: "environ toutes les", ar: "تقريبا كل", en: "about every" },
+  // Home's departure line: the figure ({x}) is bold, so it sits inside the sentence.
+  etaEvery: { fr: "environ toutes les {x}", ar: "تقريبا كل {x}", en: "about every {x}" },
+  etaIn: { fr: "dans environ {x}", ar: "فـ {x} تقريبا", en: "in about {x}" }, // ar (check)
   reportStop: { fr: "Arrêt : {x}", ar: "لاري: {x}", en: "Stop: {x}" },
   rideCross: { fr: "Traversez la route", ar: "قطع الطريق", en: "Cross the road" },
   rideWalkStop: { fr: "Marchez jusqu'à l'arrêt", ar: "تمشى للاري", en: "Walk to the stop" },
@@ -57,6 +60,7 @@ const S = {
   rideWaitHere: { fr: "Attendez ici", ar: "تسنى هنا", en: "Wait here" },
   estimated: { fr: "estimé", ar: "تقريبا", en: "estimated" },
   inMin: { fr: "{x} min", ar: "{x} دقيقة", en: "{x} min" },
+  voiceLabel: { fr: "Voix", ar: "الصوت", en: "Voice" },
   voiceOnState: { fr: "Voix activée", ar: "الصوت شاعل", en: "Voice on" },
   voiceOffState: { fr: "Voix coupée", ar: "الصوت مطفي", en: "Voice off" },
   hour: { fr: "h", ar: "ساعة", en: "h" },
@@ -214,7 +218,7 @@ const S = {
   helpWhatTitle: { fr: "Ce que l'app fait", ar: "شنو كتدير", en: "What it does" },
   helpWhat1: { fr: "Vous dit quel bus ou Trambus prendre, où monter, combien d'arrêts, et où descendre.", ar: "كتقولّيك شمن طوبيس ولا ترامبيس تشد، فين تطلع، شحال من لاري، وفين تهبط.", en: "Tells you which bus or Trambus to take, where to board, how many stops, and where to get off." },
   helpWhat2: { fr: "Calcule la marche jusqu'à l'arrêt et depuis l'arrêt, par les rues.", ar: "كتحسب ليك شحال غادي تمشى حتى للاري ومن اللاري، فالزناقي.", en: "Works out the walk to and from the stop, along real streets." },
-  helpWhat3: { fr: "Pendant le trajet, vous suit au GPS et vibre avant votre arrêt.", ar: "فالطريق، كتبعك بالGPS وكتزنزن قبل اللاري ديالك.", en: "During the ride, follows you by GPS and vibrates before your stop." },
+  helpWhat3: { fr: "Pendant le trajet, vous suit au GPS et vibre avant votre arrêt.", ar: "فالطريق، كتبعك بالـ ⁨GPS⁩ وكتزنزن قبل اللاري ديالك.", en: "During the ride, follows you by GPS and vibrates before your stop." },
   helpWhat4: { fr: "Marche sans réseau une fois ouverte une première fois.", ar: "كتخدم بلا ريزو من بعد ما تحلّها أول مرة.", en: "Works with no signal once opened the first time." },
   helpCantTitle: { fr: "Ce qu'elle ne fait pas (encore)", ar: "شنو ما كتديرش (مازال)", en: "What it can't do (yet)" },
   helpCant1: { fr: "Pas d'horaires en direct : ALSA ne les publie pas. Les durées sont des estimations.", ar: "ما كايناش الأوكات ديال الطوبيس دابا: ALSA ما كتنشرهمش. الوقت تقريبي.", en: "No live times: ALSA doesn't publish them. Durations are estimates." },
@@ -226,7 +230,7 @@ const S = {
   helpFind2: { fr: "Touchez « Partager ».", ar: "ضغط على «مشاركة» (⁨Partager⁩).", en: "Tap Share." },
   helpFind3: { fr: "Choisissez « Tobis » si l'app est installée sur Android. Sinon, « Copier le lien ».", ar: "ختار Tobis إلا كانت لابليكاسيون مإنسطاليا ف Android. ولا ختار «نسخ الرابط» (⁨Copier le lien⁩).", en: "Pick Tobis if the app is installed on Android. Otherwise, Copy link." },
   helpFind4: { fr: "Si vous avez copié : revenez ici, touchez « Où allez-vous ? » puis « Coller un lien Google Maps ».", ar: "إلا كوبيتي: رجع لهنا، ضغط على فين غادي؟ ومن بعد كولي لينك ديال Google Maps.", en: "If you copied it: come back here, tap Where to? then Paste a Google Maps link." },
-  helpFindNote: { fr: "Le lien a besoin d'internet une fois pour être ouvert. Un plus code (comme C9FP+83) marche même sans réseau.", ar: "اللينك خاصو الريزو مرة وحدة باش يتحل. والplus code (بحال C9FP+83) كيخدم حتى بلا ريزو.", en: "The link needs internet once to open. A plus code (like C9FP+83) works even offline." },
+  helpFindNote: { fr: "Le lien a besoin d'internet une fois pour être ouvert. Un plus code (comme C9FP+83) marche même sans réseau.", ar: "اللينك خاصو الريزو مرة وحدة باش يتحل. والـ ⁨plus code⁩ (بحال C9FP+83) كيخدم حتى بلا ريزو.", en: "The link needs internet once to open. A plus code (like C9FP+83) works even offline." },
   helpInstallTitle: { fr: "Installer l'app sur le téléphone", ar: "إنسطالي لابليكاسيون فالتيليفون", en: "Put the app on your phone" },
   helpInstallAndroid: { fr: "Android (Chrome) : touchez « Installer » ci-dessous, ou le menu ⋮ puis « Installer l'application ».", ar: "Android (Chrome): ضغط على إنسطالي لتحت، ولا ⋮ ومن بعد «تثبيت التطبيق» (⁨Installer l'application⁩).", en: "Android (Chrome): tap Install below, or the ⋮ menu then Install app." },
   helpInstallIos: { fr: "iPhone (Safari) : touchez Partager, puis « Sur l'écran d'accueil ». Ouvrez-la ensuite une fois avec du réseau pour qu'elle marche hors ligne.", ar: "iPhone (Safari): ضغط على «مشاركة» (⁨Partager⁩)، ومن بعد «الشاشة الرئيسية» (⁨Sur l'écran d'accueil⁩). حلّها مرة وحدة بالريزو باش تخدم بلا ريزو.", en: "iPhone (Safari): tap Share, then Add to Home Screen. Then open it once with signal so it works offline." },
@@ -237,7 +241,7 @@ const S = {
   helpLocTitle: { fr: "Votre position", ar: "فين نتا", en: "Your location" },
   helpLoc: { fr: "Le GPS sert seulement à partir d'où vous êtes et à vous suivre pendant le trajet. En chemin, l'app apprend votre rythme de marche pour mieux estimer les temps. Tout reste sur ce téléphone, sauf si vous partagez vos temps de trajet (Réglages) : seulement les durées entre arrêts, sans position.", ar: "الGPS كيتخدم غير باش تبدا من فين نتا وباش يتبعك فالطريق. وفالطريق، لابليكاسيون كتعلم شحال كتمشى بالزربة باش تحسب الوقت مزيان. كلشي كيبقى فالتيليفون، إلا إلا شاركتي الأوقات ديال الطريق (الإعدادات): غير المدة بين المحطات، بلا بلاصة.", en: "GPS is only used to start from where you are and to follow you during the ride. Along the way, the app learns your walking pace to estimate times better. It all stays on this phone, unless you share your ride times (Settings): then only the time between stops, no position." },
   locDenied: { fr: "Localisation refusée. Autorisez-la pour ce site dans les réglages du navigateur.", ar: "رفضتي اللوكاليزاسيون. خلّيها لهاد السيت من الباراميترات ديال المتصفح.", en: "Location was refused. Allow it for this site in your browser settings." },
-  locOff: { fr: "GPS indisponible. Activez la localisation du téléphone.", ar: "الGPS ما خدامش. شعل اللوكاليزاسيون فالتيليفون.", en: "GPS unavailable. Turn on your phone's location." },
+  locOff: { fr: "GPS indisponible. Activez la localisation du téléphone.", ar: "الـ ⁨GPS⁩ ما خدامش. شعل اللوكاليزاسيون فالتيليفون.", en: "GPS unavailable. Turn on your phone's location." },
   locTimeout: { fr: "Pas de signal GPS. Réessayez, ou choisissez le départ sur la carte.", ar: "ما كاينش السينيال ديال GPS. عاود جرب، ولا ختار منين تبدا فالكارطة.", en: "No GPS signal. Try again, or pick your start on the map." },
   useMyLocation: { fr: "Partir d'où je suis", ar: "نبدا من فين أنا", en: "Start from where I am" },
   useMyLocationSub: { fr: "Autorisez la localisation une fois", ar: "خلّي اللوكاليزاسيون مرة وحدة", en: "Allow location once" },
@@ -312,6 +316,7 @@ const S = {
   stepArrive: { fr: "Marchez jusqu'à", ar: "تمشى حتى ل", en: "Walk to" },
   noteGetReady: { fr: "juste après {x}, préparez-vous", ar: "مورا {x}، وجّد راسك", en: "right after {x}, get ready" },
   noteWait: { fr: "toutes les {x} min", ar: "كل {x} دقايق", en: "every {x} min" },
+  avgWait: { fr: "attente moyenne {x}", ar: "التسناية {x} فالمتوسط", en: "average wait {x}" }, // ar (check)
   noteWaitUnknown: { fr: "attente estimée {x}", ar: "التسناية شي {x} تقريبا", en: "estimated wait {x}" },
   fare: { fr: "Tarif", ar: "التيكي", en: "Fare" },
   cardPlus: { fr: "+ carte {x}", ar: "+ الكارط {x}", en: "+ {x} card" },
@@ -393,8 +398,13 @@ export const t = (k: Key, x?: string | number, y?: string | number, z?: string |
   if (x !== undefined) v = v.replace("{x}", String(x));
   if (y !== undefined) v = v.replace("{y}", String(y));
   if (z !== undefined) v = v.replace("{z}", String(z));
-  return lang === "ar" ? arAgree(v) : v;
+  return glue(lang === "ar" ? arAgree(v) : v);
 };
+/** A button's name and its French label in brackets stay on one line: «نسخ الرابط» (Copier le lien). */
+const holdLabels = (s: string) => s.replace(/«[^»]{1,24}»\s*\([^)]{1,24}\)|«[^»]{1,24}»/g, (m) => m.replace(/ /g, "\u00a0"));
+/** A number and its unit never split across lines: "20\u00a0min", "5\u00a0DH". */
+export const glue = (s: string) =>
+  holdLabels(s).replace(/([0-9\u0660-\u0669])[ ](?=(?:min|km|m|DH|h|دقيقة|دقايق|درهم|دراهم|ساعة|ساعات|م|كم)(?![\p{L}]))/gu, "$1\u00a0");
 
 /** Darija counts minutes as Arabic does: 3 to 10 take the plural (8 دقايق), the rest the singular (20 دقيقة). */
 const arAgree = (s: string) =>
@@ -402,18 +412,18 @@ const arAgree = (s: string) =>
 const arDigits = (s: string) => (lang === "ar" ? arAgree(s) : s); // Moroccan usage is Western digits; keep them.
 export function fmtMinutes(seconds: number): string {
   const m = Math.max(1, Math.round(seconds / 60));
-  if (m < 60) return arDigits(`${m} ${t("min")}`);
+  if (m < 60) return arDigits(`${m}\u00a0${t("min")}`);
   const h = Math.floor(m / 60);
   const r = m % 60;
-  return arDigits(`${h} ${t("hour")} ${r ? String(r).padStart(2, "0") : ""}`.trim());
+  return arDigits(`${h}\u00a0${t("hour")} ${r ? String(r).padStart(2, "0") : ""}`.trim());
 }
 /** "Towards": the arrow points the way the line reads, so it flips in Arabic. */
 /** The separator between parts of a line: "،" in Darija, so a dot never sits against a digit. */
 export const sep = () => (lang === "ar" ? "، " : " · ");
 export const toArrow = () => (lang === "ar" ? "←" : "→");
 export function fmtDistance(metres: number): string {
-  if (metres < 950) return `${Math.round(metres / 10) * 10} ${t("m")}`;
-  return `${(metres / 1000).toFixed(1).replace(".", lang === "en" ? "." : ",")} ${t("km")}`;
+  if (metres < 950) return `${Math.round(metres / 10) * 10}\u00a0${t("m")}`;
+  return `${(metres / 1000).toFixed(1).replace(".", lang === "en" ? "." : ",")}\u00a0${t("km")}`;
 }
 export function fmtStops(n: number): string {
   return n === 1 ? t("oneStop") : `${n} ${t("stops")}`;

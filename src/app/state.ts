@@ -65,6 +65,12 @@ export let ride: RideTracker | undefined;
 /** A direction's ends as the rider reads them: in Arabic script for Darija, when known. */
 export const vTo = (v: { to: string; ar?: { to?: string } }) => (getLang() === "ar" && v.ar?.to) || v.to;
 /** "From – to": each end by its own name, so a place reads the same here as everywhere else. */
+/** A place name of 24 characters or fewer never breaks inside: lines break at " – " or after "→". */
+export const keepName = (s: string) =>
+  s
+    .split(" – ")
+    .map((p) => (p.length <= 24 ? p.replace(/ /g, "\u00a0") : p))
+    .join(" – ");
 export const vEnds = (v: { from: string; to: string; ar?: { from?: string; to?: string } }) => {
   const ar = getLang() === "ar";
   const end = (x: string | undefined, latin: string) => (!ar ? latin : x ? x : `\u2068${latin}\u2069`);

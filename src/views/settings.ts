@@ -86,7 +86,9 @@ export function aboutBody() {
     ),
     h("p", { class: "fine" }, t("shareTimesNote")),
     h("h3", { class: "section-title label" }, t("helpOfflineTitle")),
-    h("p", { class: "fine offline-state" }, offline.total && offline.done >= offline.total ? [icon.check(), h("span", null, t("offlineReady"))] : offline.total ? `${t("downloading")} · ${Math.floor((offline.done / offline.total) * 100)} %` : t("helpOffline")),
+    offline.total && offline.done >= offline.total
+      ? h("div", { class: "setting-list" }, h("div", { class: "setting-row setting-state" }, icon.check(), h("span", { class: "setting-label" }, t("offlineReady"))))
+      : h("p", { class: "fine" }, offline.total ? `${t("downloading")} · ${Math.floor((offline.done / offline.total) * 100)} %` : t("helpOffline")),
     h("h3", { class: "section-title label" }, t("helpInstallTitle")),
     installBlock(),
     h("button", { class: "cta", onclick: () => go({ name: "help" }) }, h("span", { class: "plus" }, "?"), t("helpLink")),

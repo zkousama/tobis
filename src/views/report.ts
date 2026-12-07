@@ -38,9 +38,9 @@ export function openReport(about: { l: string } | { s: string }, what: string) {
     h("span", { class: "sheet-handle", "aria-hidden": "true" }),
     h(
       "div",
-      { class: "report-head" },
-      h("div", { class: "report-title" }, h("h2", { id: "report-title", tabindex: "-1" }, t("reportError")), h("p", { class: "report-about" }, "s" in about ? icon.stop() : null, h("span", null, "s" in about ? t("reportStop", `\u2068${what}\u2069`) : what))),
-      h("button", { class: "icon-btn", type: "button", "aria-label": t("close"), onclick: () => dialog.close() }, icon.close()),
+      { class: "view-head" },
+      h("button", { class: "icon-btn", type: "button", "aria-label": t("close"), onclick: () => dialog.close() }, icon.back()),
+      h("div", { class: "view-title" }, h("h2", { id: "report-title", tabindex: "-1" }, t("reportError")), h("p", { class: "muted report-about" }, "s" in about ? icon.stop() : null, h("span", null, "s" in about ? t("reportStop", `\u2068${what}\u2069`) : what))),
     ),
     h(
       "form",

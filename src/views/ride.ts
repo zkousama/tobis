@@ -1,6 +1,6 @@
 import type { RideLeg } from "../router.ts";
 import { fmtDistance, fmtMinutes, t, toArrow, sep } from "../i18n.ts";
-import { h, icon, lineBadge } from "../ui/dom.ts";
+import { h, lineBadge } from "../ui/dom.ts";
 import { canSpeak, say, setSpeaking, speaking } from "../speak.ts";
 import { RideTracker } from "../ride.ts";
 import { asked, flush, setSharing, shouldAsk } from "../triptimes.ts";
@@ -48,11 +48,11 @@ export function rideBody(index: number) {
   const body = h("div", { class: "ride-body" });
   // Spoken announcements: a switch on this screen, remembered; turning it on also says so (which,
   // being a tap, is what lets an iPhone speak later in the ride).
-  const voiceBtn = h("button", { class: "btn btn-voice", type: "button" });
+  // A switch, as in Settings: the label never changes, the knob's side shows the state.
+  const voiceBtn = h("button", { class: "btn btn-voice", type: "button", role: "switch" });
   const drawVoice = () => {
-    voiceBtn.setAttribute("aria-pressed", speaking() ? "true" : "false");
-    voiceBtn.setAttribute("aria-label", t("voice"));
-    voiceBtn.replaceChildren(speaking() ? icon.volume() : icon.volumeOff(), h("span", null, t(speaking() ? "voiceOnState" : "voiceOffState")));
+    voiceBtn.setAttribute("aria-checked", speaking() ? "true" : "false");
+    voiceBtn.replaceChildren(h("span", null, t("voiceLabel")), h("span", { class: "switch" }));
   };
   voiceBtn.onclick = () => {
     setSpeaking(!speaking());
@@ -129,7 +129,11 @@ export function rideBody(index: number) {
       if (next && stop !== undefined) {
         const nl = net.lines[next.line];
         bmap?.setMeWalk(u.me ?? undefined, net.stops[stop].ll);
-        bmap?.setWaitTag({ ll: net.stops[stop].ll, text: t("waitHere"), colour: nl.colour, badge: nl.brt ? "Trambus" : nl.ref, to: `${toArrow()} ${vTo(variantOf(next))}` });
+        // Within 300m of a stop that has a twin across the road, the twin is named too: the one not to wait at.
+        const tw = net.stops[stop].tw;
+        const away = tw !== undefined ? nl.variants.find((x) => x !== variantOf(next) && x.stops.includes(tw)) : undefined;
+        const twin = tw !== undefined && u.remaining !== undefined && u.remaining < 300 ? { ll: net.stops[tw].ll, text: t("otherDirection"), badge: away ? (nl.brt ? "Trambus" : nl.ref) : undefined, to: away ? `${toArrow()} ${vTo(away)}` : undefined } : undefined;
+        bmap?.setWaitTag({ ll: net.stops[stop].ll, text: t("waitHere"), colour: nl.colour, badge: nl.brt ? "Trambus" : nl.ref, to: `${toArrow()} ${vTo(variantOf(next))}`, twin });
       } else {
         bmap?.setWaitTag();
         bmap?.setMeWalk();

@@ -12,7 +12,7 @@ import { handle, locateBtn, mapEl, offlineBanner, onOfflineProgress, settingsBtn
 import { go, setSheet } from "./app/nav.ts";
 import { relocateOnReturn, watchLocationPermission } from "./app/location.ts";
 import { clearTripState, handleShare, plan, restoreFromHash, setEndpoint } from "./app/plan.ts";
-import { previewTrip } from "./views/common.ts";
+import { departuresAt, previewTrip } from "./views/common.ts";
 import { planner, searchBody } from "./views/search.ts";
 import { homeBody } from "./views/home.ts";
 import { resultsBody } from "./views/results.ts";
@@ -203,7 +203,9 @@ function render() {
       setSheet("half");
       sheetBody.append(stopBody(v.stop));
       fitToContent();
-      bmap?.flyTo(net.stops[v.stop].ll, 16);
+      bmap?.flyTo(net.stops[v.stop].ll, 15);
+      // Every line the page lists, drawn in its colour: the map says what the list says.
+      bmap?.showStopLines(departuresAt(v.stop, new Date()).map((d) => ({ li: d.li, vi: d.vi })));
       {
         // In the colour of the first line that stops here.
         const li = net.lines.findIndex((l) => l.variants.some((x) => x.stops.includes(v.stop)));

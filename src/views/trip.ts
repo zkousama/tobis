@@ -171,7 +171,8 @@ export function tripBody(index: number) {
         ? t("taxiLeaves")
         : line.headway
           ? t("noteWait", line.headway)
-          : t("noteWaitUnknown", fmtMinutes(waitFor(line)));
+          : // The frequency first, as Ride says it, then what it means for the wait.
+            `${t("everyAbout", Math.max(1, Math.round((waitFor(line) * 2) / 60)))}${sep()}${t("avgWait", fmtMinutes(waitFor(line)))}`;
     steps.push(
       h(
         "li",

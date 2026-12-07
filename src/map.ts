@@ -11,7 +11,7 @@ import { layers, namedFlavor } from "@protomaps/basemaps";
 // The package only exports its source entry, so point at the built file directly.
 import rtlPluginUrl from "../node_modules/@mapbox/mapbox-gl-rtl-text/dist/mapbox-gl-rtl-text.js?url";
 import type { LngLat } from "./geo.ts";
-import { bearing, dist, projectNear, sliceLine } from "./geo.ts";
+import { bearing, clearOf, dist, projectNear, projectOnLine, sliceLine } from "./geo.ts";
 import { nameOf, type Network } from "./network.ts";
 import type { Journey } from "./router.ts";
 
@@ -68,7 +68,7 @@ export class BusMap {
       center: net.center,
       zoom: net.zoom,
       minZoom: 9,
-      maxZoom: 18.5,
+      maxZoom: 19.5,
       // The offline map covers this box only: panning stops at its edge.
       maxBounds: [
         [w, s],
@@ -90,6 +90,9 @@ export class BusMap {
           for (const ev of ["dragstart", "zoomstart", "rotatestart"] as const) this.map.on(ev, (e) => e.originalEvent && (this.riderMoved = true));
           this.map.on("resize", () => this.refit());
           this.map.on("moveend", () => this.callouts.length && this.layoutCallouts());
+          this.map.on("moveend", () => this.yieldStart());
+          // The close-up's callouts are placed again after any move (a zoom-out, the rider's pan).
+          this.map.on("moveend", () => this.closeOn && this.closePlaced && this.closePlace());
           this.foldCredit();
           // A stop label near the edge slides back inside the map; its pointer stays on the stop.
           this.map.on("move", () => this.keepLabelsInside());
@@ -243,13 +246,27 @@ export class BusMap {
 
   /** On Ride, the same "Wait here" callout as in the close-up, standing on the stop to walk to. */
   private waitMk?: maplibregl.Marker;
+  private twinMk?: maplibregl.Marker;
   private waitKey = "";
-  setWaitTag(c?: { ll: LngLat; text: string; colour: string; badge: string; to: string }) {
-    const key = c ? `${c.ll}|${c.badge}|${c.to}` : "";
+  private waitPlace?: () => void;
+  setWaitTag(c?: { ll: LngLat; text: string; colour: string; badge: string; to: string; twin?: { ll: LngLat; text: string; badge?: string; to?: string } }) {
+    const key = c ? `${c.ll}|${c.badge}|${c.to}|${c.twin?.ll ?? ""}` : "";
     if (key === this.waitKey) return;
     this.waitKey = key;
     this.waitMk?.remove();
+    this.twinMk?.remove();
+    if (this.waitPlace) this.map.off("moveend", this.waitPlace);
+    this.waitPlace = undefined;
     this.waitMk = c ? new maplibregl.Marker({ element: closeTag("here", c.text, c.colour, c.badge, c.to), anchor: "bottom" }).setLngLat(c.ll).addTo(this.map) : undefined;
+    // The stop across the road, named as in the close-up ("Other direction"), never a bare ring: a rider
+    // standing at it sees their dot under the tag.
+    this.twinMk = c?.twin ? new maplibregl.Marker({ element: closeTag("other", c.twin.text, undefined, c.twin.badge, c.twin.to), anchor: "bottom" }).setLngLat(c.twin.ll).addTo(this.map) : undefined;
+    if (this.waitMk) {
+      const marks = [this.waitMk, ...(this.twinMk ? [this.twinMk] : [])];
+      this.waitPlace = () => this.placeTags(marks);
+      this.map.on("moveend", this.waitPlace);
+      requestAnimationFrame(() => this.waitPlace?.());
+    }
     // The "Wait here" callout names the line: the small line chip on the stop would say it twice.
     document.body.classList.toggle("has-wait-tag", !!c);
   }
@@ -580,6 +597,7 @@ export class BusMap {
 
   private callouts: { mk: maplibregl.Marker; path: LngLat[]; on: boolean }[] = [];
   private clearMarkers() {
+    this.setNearStops([]);
     this.markers.forEach((mk) => mk.remove());
     this.markers = [];
     this.callouts = [];
@@ -598,8 +616,53 @@ export class BusMap {
 
   setPins(origin?: LngLat, dest?: LngLat, labels?: { origin: string; dest: string }) {
     this.clearMarkers();
-    if (origin) this.marker(origin, pin("origin", labels?.origin), "center");
+    // Start and destination at the same spot: the destination's pin alone (one marker per place).
+    if (origin && dest && dist(origin, dest) < 20) origin = undefined;
+    this.startLl = origin;
+    this.startMk = origin ? this.marker(origin, pin("origin", labels?.origin), "center") : undefined;
+    this.boardLl = undefined;
     if (dest) this.marker(dest, pin("dest", labels?.dest));
+    this.syncMe();
+  }
+  // One marker per place: the start's pin stands for the rider too when they're standing there, and it
+  // steps aside for the boarding stop's pin when the two would touch on screen (the From field still names it).
+  private startLl?: LngLat;
+  private startMk?: maplibregl.Marker;
+  private boardLl?: LngLat;
+  private meLl?: LngLat;
+  private syncMe() {
+    const el = this.meMarker?.getElement();
+    if (!el) return;
+    const at = this.closeOn ? this.closeStartLl : this.startLl;
+    el.style.display = at && this.meLl && dist(this.meLl, at) < 40 ? "none" : "";
+  }
+  private closeStartLl?: LngLat;
+  private closePlaced = false;
+  private closeFramed: LngLat[] = [];
+  /** Places the close-up's callouts; if "Wait here" only fits beside the route with the street slid over, slides it once. */
+  private closePlace() {
+    if (!this.closeOn) return;
+    const need = this.placeTags(this.closeMarks, this.closeBar?.getBoundingClientRect().height ?? 88);
+    // Only if every framed point stays on screen after the slide.
+    const ok = need && this.closeFramed.every((p) => {
+      const q = this.map.project(p);
+      return q.x - need > 16 && q.x - need < this.map.getContainer().clientWidth - 16;
+    });
+    if (ok && !this.closePanned) {
+      this.closePanned = true;
+      this.map.panBy([need, 0], { duration: motion(300) });
+    }
+  }
+  private closePanned = false;
+  private yieldStart() {
+    const el = this.startMk?.getElement();
+    if (!el) return;
+    let hide = false;
+    if (this.startLl && this.boardLl && !this.closeOn) {
+      const a = this.map.project(this.startLl), b = this.map.project(this.boardLl);
+      hide = Math.hypot(a.x - b.x, a.y - b.y) < 28;
+    }
+    el.style.visibility = hide ? "hidden" : "";
   }
 
   showTrip(j: Journey | null, origin?: LngLat, dest?: LngLat, labels?: { board: string; alight: string; origin: string; dest: string }, alts: Journey[] = []) {
@@ -645,6 +708,7 @@ export class BusMap {
         features.push({ type: "Feature", properties: { kind: "stop", colour, stop: v.stops[i] }, geometry: { type: "Point", coordinates: this.net.stops[v.stops[i]].ll } });
       // Where to wait: the boarding stop pin, the same on the trip, the close-up, Ride and the stop page.
       const on = this.net.stops[v.stops[leg.board]];
+      this.boardLl ??= on.ll;
       this.marker(on.ll, boardPin(line.colour), "center");
       this.marker(on.ll, badge(line.brt ? "Trambus" : line.ref, line.colour, "board"), "bottom").setOffset([0, -18]);
       const off = this.net.stops[v.stops[leg.alight]];
@@ -652,11 +716,15 @@ export class BusMap {
       const dest = j.legs.at(-1)!.kind === "walk" ? (j.legs.at(-1) as { to: LngLat }).to : off.ll;
       if (dist(off.ll, dest) > 400) this.marker(off.ll, badge(nameOf(off.n, this.lang) || (labels?.alight ?? ""), colour, "alight"), "bottom");
     }
+    // Walks drawn beside the bus lines, not on them.
+    const rides = features.filter((f) => f.properties?.kind === "ride").map((f) => (f.geometry as GeoJSON.LineString).coordinates as LngLat[]);
+    for (const f of features) if (f.properties?.kind === "walk") (f.geometry as GeoJSON.LineString).coordinates = clearOf((f.geometry as GeoJSON.LineString).coordinates as LngLat[], rides);
     this.lastTrip = { type: "FeatureCollection", features };
     src?.setData(this.lastTrip);
     // Frame the other trips too, so their stops are on screen.
     for (const f of this.lastAlt?.features ?? []) if (f.geometry.type === "LineString") f.geometry.coordinates.forEach((c) => bounds.extend(c as [number, number]));
     if (!bounds.isEmpty()) this.fit(bounds);
+    this.yieldStart();
   }
 
   /** A trip's walks and rides as lines (no stops or labels): for the faint alternatives. */
@@ -687,6 +755,16 @@ export class BusMap {
     if (!b.isEmpty()) this.fit(b);
   }
 
+  /** The stop page: every line it lists, in its colour, with no stops or end names; the network's lines step back. */
+  showStopLines(lines: { li: number; vi: number }[]) {
+    const features: GeoJSON.Feature[] = lines.map(({ li, vi }) => {
+      const line = this.net.lines[li];
+      return { type: "Feature", properties: { colour: visible(line.colour, this.dark ? "#111417" : "#ffffff") }, geometry: { type: "LineString", coordinates: line.variants[vi].shape } };
+    });
+    this.lastFocus = { type: "FeatureCollection", features };
+    (this.map.getSource("focus") as GeoJSONSource | undefined)?.setData(this.lastFocus);
+    if (this.map.getLayer("bus-lines")) this.map.setLayoutProperty("bus-lines", "visibility", features.length ? "none" : "visible");
+  }
   /** The stop page's stop: the same pin as where you get on, centred. */
   private focusMk?: maplibregl.Marker;
   focusStop(ll?: LngLat, colour = "#1f56a8") {
@@ -755,20 +833,22 @@ export class BusMap {
     // where the trip starts (within about 24px on screen) becomes the start's second line instead: one dot,
     // one label.
     const atStart = (l: { ll: LngLat }) => c.start !== undefined && dist(l.ll, c.start.ll) < 12;
-    const pills: maplibregl.Marker[] = [];
     for (const l of c.landmarks) {
       if (atStart(l)) continue;
       const dot = document.createElement("div");
       dot.className = "close-lm-dot";
       dot.innerHTML = buildingSvg;
       this.closeMark(l.ll, dot, "center");
-      pills.push(this.closeMark(l.ll, closeTag("place", l.text)));
+      this.closeMark(l.ll, closeTag("place", l.text));
     }
     if (c.start) {
       const merged = c.landmarks.find(atStart);
       const tag = closeTag("start", c.start.text, undefined, undefined, merged?.text);
       if (merged) tag.querySelector(".close-sub")?.insertAdjacentHTML("afterbegin", buildingSvg);
       this.closeMark(c.start.ll, tag);
+      // The start's own mark, as on the trip map and in the From field; the rider's dot steps aside for it.
+      this.closeMark(c.start.ll, pin("origin"), "center");
+      this.closeStartLl = c.start.ll;
     }
     this.closeMark(c.ll, closeTag("here", c.text, c.colour, c.badge, c.to));
     this.closeMark(c.ll, boardPin(c.colour), "center");
@@ -786,6 +866,7 @@ export class BusMap {
       this.closeBar = bar;
     }
     document.body.classList.add("in-close-up");
+    this.syncMe();
     // Street names drawn over the buildings, still placed after our reserved space; at the tilt they face
     // the screen so they stay readable.
     for (const id of ["roads_labels_minor", "roads_labels_major"])
@@ -794,7 +875,7 @@ export class BusMap {
         m.setLayoutProperty(id, "text-pitch-alignment", "viewport");
         m.setLayoutProperty(id, "text-size", id.endsWith("major") ? 16 : 15);
       }
-    if (c.path && c.path.length > 1) this.driveIn(c.path, c.colour, c.badge);
+    if (c.path && c.path.length > 1) this.driveIn(c.path, c.colour, c.badge, c.hd);
     const back = document.createElement("button");
     back.className = "close-back";
     back.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -808,39 +889,113 @@ export class BusMap {
     // Framed on what matters: the stop, the other side's stop, the start when it's close, the landmarks and
     // where the bus stops; tilted 40°, so the street has depth but its names stay readable.
     const fb = new maplibregl.LngLatBounds(c.ll, c.ll);
+    this.closeFramed = [c.ll, ...(c.twin ? [c.twin.ll] : []), ...(c.start && dist(c.start.ll, c.ll) < 150 ? [c.start.ll] : [])];
     if (c.twin) fb.extend(c.twin.ll);
     if (c.start && dist(c.start.ll, c.ll) < 150) fb.extend(c.start.ll);
     c.landmarks.forEach((l) => fb.extend(l.ll));
     if (c.path?.length) fb.extend(c.path.at(-1)!);
     const bar = this.closeBar?.getBoundingClientRect().height ?? 88;
     this.clearPadding();
-    const cam = m.cameraForBounds(fb, { bearing: c.hd, padding: { top: 168, bottom: bar + 32, left: 40, right: 40 }, maxZoom: 18.5 });
-    m.easeTo({ ...cam, zoom: Math.min(cam?.zoom ?? 18.5, 18.5), pitch: 40, bearing: c.hd, duration: motion(1200) });
+    // Facing the way the bus goes, the stop is on the right of the road: its "Wait here" card leans right,
+    // so the frame keeps the card's width free on that side (the stop at most W − 16 − (card − 16)).
+    const card = document.querySelector(".close-here .close-label")?.getBoundingClientRect().width ?? 160;
+    const cam = m.cameraForBounds(fb, { bearing: c.hd, padding: { top: 168, bottom: bar + 32, left: 40, right: Math.max(40, card) }, maxZoom: 19.5 });
     // The fit above is computed flat; once tilted, zoom out once if anything framed fell outside. Then each
     // landmark's name finds a side of its dot clear of the other callouts: above, below, then beside.
     m.once("moveend", () => {
       if (!this.closeOn) return;
-      this.placePills(pills);
       const box = { top: 168, bottom: m.getContainer().clientHeight - bar - 32, left: 40, right: m.getContainer().clientWidth - 40 };
       const pts = [c.ll, ...(c.twin ? [c.twin.ll] : []), ...c.landmarks.map((l) => l.ll), ...(c.start && dist(c.start.ll, c.ll) < 150 ? [c.start.ll] : [])].map((p) => m.project(p));
-      if (pts.some((p) => p.y < box.top || p.y > box.bottom || p.x < box.left || p.x > box.right)) m.easeTo({ zoom: m.getZoom() - 0.6, duration: motion(400) });
+      const place = () => {
+        this.closePlaced = true;
+        this.closePlace();
+      };
+      if (pts.some((p) => p.y < box.top || p.y > box.bottom || p.x < box.left || p.x > box.right)) {
+        m.once("moveend", place);
+        m.easeTo({ zoom: m.getZoom() - 0.6, duration: motion(400) });
+      } else place();
     });
+    // Registered before the move: with reduced motion the move ends at once.
+    m.easeTo({ ...cam, zoom: Math.min(cam?.zoom ?? 19.5, 19.5), pitch: 40, bearing: c.hd, duration: motion(1200) });
   }
-  /** Moves each landmark pill to the first side of its dot where it overlaps no other callout. */
-  private placePills(pills: maplibregl.Marker[]) {
-    const others = () =>
-      [...this.map.getContainer().querySelectorAll(".close-tag:not(.close-place) .close-label")].map((e) => e.getBoundingClientRect());
-    const hit = (a: DOMRect, b: DOMRect) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-    for (const mk of pills) {
-      const el = mk.getElement();
-      const tries: [string, [number, number]][] = [["", [0, 0]], ["close-below", [0, 0]], ["close-end", [0, 0]], ["close-startside", [0, 0]]];
-      for (const [cls] of tries) {
-        el.classList.remove("close-below", "close-end", "close-startside");
-        if (cls) el.classList.add(cls);
-        const r = el.querySelector(".close-label")!.getBoundingClientRect();
-        if (!others().some((o) => hit(r, o))) break;
+  /**
+   * Every callout of the close-up (and Ride's), placed after the camera settles: its card leans to the side
+   * of its point away from the route, clears the route and the walk by 8px and the other cards by 6px,
+   * stays 16px inside the screen, and only then lifts on a taller pole. The pole always stands on its point.
+   */
+  private placeTags(marks: maplibregl.Marker[], bottomBar = 0): number {
+    let need = 0; // how far the map would have to slide sideways for "Wait here" to fit on its free side
+    const m = this.map;
+    const W = m.getContainer().clientWidth, H = m.getContainer().clientHeight;
+    const top = safeTop() + 64, bottom = H - bottomBar - 16;
+    // The route and the walk on screen, as segments.
+    const segs: [number, number, number, number, string][] = [];
+    for (const f of this.lastTrip?.features ?? [])
+      if (f.geometry.type === "LineString") {
+        const pts = (f.geometry.coordinates as [number, number][]).map((p) => m.project(p));
+        for (let i = 1; i < pts.length; i++) segs.push([pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y, String(f.properties?.kind)]);
       }
+    const segHits = (r: DOMRect, pad: number, kinds: string[]) => segs.some(([x1, y1, x2, y2, k]) => kinds.includes(k) && segRect(x1, y1, x2, y2, r.left - pad, r.top - pad, r.right + pad, r.bottom + pad));
+    const placed: DOMRect[] = [];
+    const overlaps = (r: DOMRect) => placed.some((o) => r.left < o.right + 6 && o.left < r.right + 6 && r.top < o.bottom + 6 && o.top < r.bottom + 6);
+    const tags = marks.map((mk) => mk.getElement()).filter((el) => el.classList.contains("close-tag"));
+    // Most important first: where to wait, the other direction, the start, then the places.
+    const rank = (el: HTMLElement) => ["close-here", "close-other", "close-start", "close-place"].findIndex((c) => el.classList.contains(c));
+    tags.sort((a, b) => rank(a) - rank(b));
+    for (const el of tags) {
+      const label = el.querySelector<HTMLElement>(".close-label");
+      if (!label) continue;
+      el.classList.remove("close-below", "close-end", "close-startside");
+      el.style.removeProperty("--dx");
+      el.style.removeProperty("--pole");
+      const base = parseFloat(getComputedStyle(el).getPropertyValue("--pole")) || 24;
+      const w = label.getBoundingClientRect().width;
+      const foot = el.getBoundingClientRect();
+      const fx = (foot.left + foot.right) / 2, fy = foot.bottom;
+      // Which side is away from the route: where the route runs in the band above the point, where the card
+      // goes (not the route's own stub at the stop).
+      let away = 1;
+      const xs: number[] = [];
+      for (const [x1, y1, x2, y2, k] of segs) {
+        if (k !== "ride") continue;
+        for (let f = 0; f <= 1; f += 0.1) {
+          const x = x1 + (x2 - x1) * f, y = y1 + (y2 - y1) * f;
+          if (y < fy - 24 && y > fy - 200) xs.push(x);
+        }
+      }
+      if (xs.length) away = fx >= xs.reduce((a, b) => a + b, 0) / xs.length ? 1 : -1;
+      const lean = Math.max(0, w / 2 - 16);
+      const sides = [away * lean, -away * lean, 0];
+      const poles = el.classList.contains("close-place") ? [base, base + 12, base + 24] : [base, base + 12, base + 24, base + 36, base + 48, base + 60].filter((p) => p <= Math.max(base, 120));
+      const kinds = el.classList.contains("close-start") ? ["ride", "walk"] : ["ride"];
+      let chosen: [number, number] = [sides[0], base];
+      let bestBad = Infinity;
+      search: for (const pole of poles)
+        for (const dx of sides) {
+          el.style.setProperty("--dx", `${dx}px`);
+          el.style.setProperty("--pole", `${pole}px`);
+          const r = label.getBoundingClientRect();
+          const bad = (segHits(r, el.classList.contains("close-start") ? 6 : 8, kinds) ? 2 : 0) + (overlaps(r) ? 3 : 0) + (r.left < 16 || r.right > W - 16 || r.top < top || r.bottom > bottom ? 1 : 0);
+          if (bad < bestBad) {
+            bestBad = bad;
+            chosen = [dx, pole];
+          }
+          if (!bad) break search;
+        }
+      el.style.setProperty("--dx", `${chosen[0]}px`);
+      el.style.setProperty("--pole", `${chosen[1]}px`);
+      if (bestBad && el.classList.contains("close-here") && lean) {
+        // Leaning away from the route, the card spans fx−16 … fx−16+w (or its mirror): slide the map so it fits.
+        const shift = away > 0 ? fx - 16 + w - (W - 16) : fx + 16 - w - 16;
+        if ((away > 0 && shift > 0) || (away < 0 && shift < 0)) if (Math.abs(shift) <= 140) need = shift;
+      }
+      // Last, inside the screen: the card slides in, its pole stays on the point.
+      const r = label.getBoundingClientRect();
+      const shift = r.left < 16 ? 16 - r.left : r.right > W - 16 ? W - 16 - r.right : 0;
+      if (shift) el.style.setProperty("--dx", `${chosen[0] + shift}px`);
+      placed.push(label.getBoundingClientRect());
     }
+    return need;
   }
   private closeMark(ll: LngLat, el: HTMLElement, anchor: "bottom" | "bottom-left" | "center" | "top" | "right" = "bottom") {
     const mk = new maplibregl.Marker({ element: el, anchor, pitchAlignment: "viewport", rotationAlignment: "viewport" }).setLngLat(ll).addTo(this.map);
@@ -860,6 +1015,10 @@ export class BusMap {
     this.closeBar?.remove();
     this.closeBar = undefined;
     document.body.classList.remove("in-close-up");
+    this.closePlaced = false;
+    this.closePanned = false;
+    this.closeStartLl = undefined;
+    this.syncMe();
     this.closeUpHide(false);
     this.closeAway?.();
     for (const id of ["buildings-3d", "buildings-edge"]) if (this.map.getLayer(id)) this.map.setLayoutProperty(id, "visibility", "none");
@@ -896,25 +1055,33 @@ export class BusMap {
   }
   private busFrame = 0;
   /** A bus, seen from above, drives the last stretch into the stop and waits there; then again. */
-  private driveIn(path: LngLat[], colour: string, busRef = "") {
+  private driveIn(path: LngLat[], colour: string, busRef = "", parkHd?: number) {
     const el = document.createElement("div");
     el.className = "close-bus";
     el.style.setProperty("--c", badgeFill(colour).bg);
     void busRef; // the callout names the line; the bus carries no number
-    // Seen from above, front up: body, windscreen, rear window, mirrors, 2 roof hatches.
-    el.innerHTML = `<svg viewBox="0 0 28 60" aria-hidden="true"><rect x="0" y="9" width="3" height="6" rx="1.5" fill="var(--c)"/><rect x="25" y="9" width="3" height="6" rx="1.5" fill="var(--c)"/><rect x="2" y="4" width="24" height="54" rx="6" fill="var(--c)" stroke="#fff" stroke-width="2"/><rect x="5" y="7" width="18" height="9" rx="3" fill="#1b2430" opacity=".85"/><rect x="7" y="51" width="14" height="4" rx="1.5" fill="#1b2430" opacity=".5"/><rect x="9" y="24" width="10" height="6" rx="1.5" fill="#fff" opacity=".35"/><rect x="9" y="37" width="10" height="6" rx="1.5" fill="#fff" opacity=".35"/></svg>`;
+    // Seen from above, front up: body, one dark windscreen at the front, mirrors, 2 roof hatches.
+    el.innerHTML = `<svg viewBox="0 0 28 60" aria-hidden="true"><rect x="0" y="9" width="3" height="6" rx="1.5" fill="var(--c)"/><rect x="25" y="9" width="3" height="6" rx="1.5" fill="var(--c)"/><rect x="2" y="4" width="24" height="54" rx="6" fill="var(--c)" stroke="#fff" stroke-width="2"/><rect x="4" y="5" width="20" height="12" rx="3" fill="#1b2430" opacity=".9"/><rect x="9" y="24" width="10" height="6" rx="1.5" fill="#fff" opacity=".35"/><rect x="9" y="37" width="10" height="6" rx="1.5" fill="#fff" opacity=".35"/></svg>`;
     const legs: number[] = [0];
     for (let i = 1; i < path.length; i++) legs.push(legs[i - 1] + dist(path[i - 1], path[i]));
-    // The bus pulls up just before the stop, so the stop's disc stays clear and the two read apart.
-    const total = Math.max(0, legs.at(-1)! - 30);
-    const at = (d: number): [LngLat, number] => {
+    const pointAt = (d: number): LngLat => {
       let i = 1;
       while (i < path.length - 1 && legs[i] < d) i++;
       const [a, b] = [path[i - 1], path[i]];
       const f = legs[i] > legs[i - 1] ? Math.min(1, Math.max(0, (d - legs[i - 1]) / (legs[i] - legs[i - 1]))) : 1;
-      return [[a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], bearing(a, b)];
+      return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
     };
-    const [end, endHd] = at(total);
+    // Heading along the last 15m driven, not the last little segment (the pull-in curve bends it).
+    const at = (d: number): [LngLat, number] => [pointAt(d), bearing(pointAt(Math.max(0, d - 15)), pointAt(Math.max(d, 1)))];
+    // The bus pulls up before the stop, at the first spot (30 to 80m back) clear of the walk to the stop,
+    // so the walk's crossing stays visible.
+    const walks = (this.lastTrip?.features ?? []).filter((f) => f.properties?.kind === "walk" && f.geometry.type === "LineString").map((f) => (f.geometry as GeoJSON.LineString).coordinates as LngLat[]);
+    const clear = (p: LngLat) => walks.every((w) => w.every((q, i) => i === 0 || projectOnLine([w[i - 1], q], p).offset >= 10));
+    let back = 30;
+    while (back < 80 && !clear(pointAt(Math.max(0, legs.at(-1)! - back)))) back += 10;
+    const total = Math.max(0, legs.at(-1)! - back);
+    const [end, driveHd] = at(total);
+    const endHd = parkHd ?? driveHd;
     // Flat on the screen, 2D, turned to the road as the camera sees it.
     const turn = (hd: number) => hd - this.map.getBearing();
     const mk = new maplibregl.Marker({ element: el, rotationAlignment: "viewport", pitchAlignment: "viewport", rotation: turn(endHd) }).setLngLat(end).addTo(this.map);
@@ -1042,6 +1209,8 @@ export class BusMap {
       const p = this.walkFn(a, b).path;
       if (p && p.length > 1) coords = p;
     }
+    const rides = (this.lastTrip?.features ?? []).filter((f) => f.properties?.kind === "ride").map((f) => (f.geometry as GeoJSON.LineString).coordinates as LngLat[]);
+    coords = clearOf(coords, rides);
     this.meWalk = coords.length ? { type: "FeatureCollection", features: [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: coords } }] } : empty();
     (this.map.getSource("me-walk") as GeoJSONSource | undefined)?.setData(this.meWalk);
   }
@@ -1091,6 +1260,8 @@ export class BusMap {
     }
     this.meMarker.getElement().style.setProperty("--acc", `${Math.min(accuracy, 200)}px`);
     this.meMarker.setLngLat(ll).addTo(this.map);
+    this.meLl = ll;
+    this.syncMe();
   }
 }
 
@@ -1209,4 +1380,25 @@ function badge(text: string, colour: string, kind: "board" | "alight") {
   el.title = text;
   el.append(s);
   return el;
+}
+
+/** Does the segment cross the rectangle? (Liang–Barsky clipping.) */
+function segRect(x1: number, y1: number, x2: number, y2: number, l: number, t: number, r: number, b: number) {
+  let u0 = 0, u1 = 1;
+  const dx = x2 - x1, dy = y2 - y1;
+  for (const [p, q] of [[-dx, x1 - l], [dx, r - x1], [-dy, y1 - t], [dy, b - y1]] as const) {
+    if (p === 0) {
+      if (q < 0) return false;
+      continue;
+    }
+    const u = q / p;
+    if (p < 0) {
+      if (u > u1) return false;
+      if (u > u0) u0 = u;
+    } else {
+      if (u < u0) return false;
+      if (u < u1) u1 = u;
+    }
+  }
+  return true;
 }

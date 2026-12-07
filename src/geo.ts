@@ -41,6 +41,37 @@ export function projectOnLine(line: LngLat[], p: LngLat, fromSeg = 0, toSeg = li
   return best;
 }
 
+/**
+ * A walk drawn beside a bus line, not on it: each inner vertex (the ends stay put) closer than minM to any of
+ * the lines moves out to minM, on the side it's already on. The walk graph has no pavement along some roads,
+ * so the route is the same; only its drawing steps aside.
+ */
+export function clearOf(path: LngLat[], lines: LngLat[][], minM = 14): LngLat[] {
+  if (!lines.length || path.length < 2) return path;
+  return path.map((v, i) => {
+    if (i === 0 || i === path.length - 1) return v; // the ends stay: the start, the stop
+    let out = v;
+    for (const line of lines) {
+      if (line.length < 2) continue;
+      const p = projectOnLine(line, out);
+      if (p.offset >= minM) continue;
+      const kx = Math.cos(rad(out[1]));
+      let ux = (out[0] - p.point[0]) * kx, uy = out[1] - p.point[1];
+      let n = Math.hypot(ux, uy);
+      if (n < 1e-9) {
+        // On the line itself: step to its left.
+        const a = line[p.seg], b = line[Math.min(p.seg + 1, line.length - 1)];
+        ux = -(b[1] - a[1]);
+        uy = (b[0] - a[0]) * kx;
+        n = Math.hypot(ux, uy) || 1;
+      }
+      const deg = minM / 111_320; // metres to degrees of latitude
+      out = [p.point[0] + ((ux / n) * deg) / kx, p.point[1] + (uy / n) * deg];
+    }
+    return out;
+  });
+}
+
 /** The part of a polyline between two distances along it. */
 export function sliceLine(line: LngLat[], fromM: number, toM: number): LngLat[] {
   const out: LngLat[] = [];

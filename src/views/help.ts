@@ -7,18 +7,32 @@ import { installBlock } from "./settings.ts";
 
 // Names of buttons, in bold wherever the help names them, in every language.
 const UI_NAMES = ["« Coller un lien Google Maps »", "« Où allez-vous ? »", "« Copier le lien »", "« Partager »", "« Tobis »", "Paste a Google Maps link", "Copy link", "Where to?", "Share", "كولي لينك ديال Google Maps", "فين غادي؟", "Copier le lien", "Partager"];
+/** A button's name with its French label in brackets, «نسخ الرابط» (Copier le lien), on one line. */
 function rich(text: string): Node[] {
+  const out: Node[] = [];
+  const pair = /«[^»]{1,24}»[ \u00a0]*\([^)]{1,24}\)/g;
+  let last = 0;
+  for (const m of text.matchAll(pair)) {
+    out.push(...bold(text.slice(last, m.index)), h("span", { class: "ui-label" }, ...bold(m[0])));
+    last = m.index + m[0].length;
+  }
+  out.push(...bold(text.slice(last)));
+  return out;
+}
+function bold(text: string): Node[] {
   const out: Node[] = [];
   let rest = text;
   for (;;) {
     let at = -1, hit = "";
+    // Matched with no-break spaces read as spaces (the label holds together, the name is still found).
+    const plain = rest.replace(/\u00a0/g, " ");
     for (const n of UI_NAMES) {
-      const i = rest.indexOf(n);
+      const i = plain.indexOf(n);
       if (i >= 0 && (at < 0 || i < at || (i === at && n.length > hit.length))) [at, hit] = [i, n];
     }
     if (at < 0) break;
     if (at) out.push(document.createTextNode(rest.slice(0, at)));
-    out.push(h("strong", null, h("bdi", null, hit)));
+    out.push(h("strong", null, h("bdi", null, rest.slice(at, at + hit.length))));
     rest = rest.slice(at + hit.length);
   }
   if (rest) out.push(document.createTextNode(rest));
