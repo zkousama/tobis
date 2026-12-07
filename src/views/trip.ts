@@ -172,7 +172,7 @@ export function tripBody(index: number) {
         : line.headway
           ? t("noteWait", line.headway)
           : // The frequency first, as Ride says it, then what it means for the wait.
-            [t("everyAbout", Math.max(1, Math.round((waitFor(line) * 2) / 60))), t("avgWait", fmtMinutes(waitFor(line)))].map((x) => x.replace(/ /g, "\u00a0")).join(sep());
+            [t("everyAbout", Math.max(1, Math.round((waitFor(line) * 2) / 60))), t("avgWait", fmtMinutes(waitFor(line)))].map((x) => x.replace(/ /g, "\u00a0")).join(sep().replace(/^ /, "\u00a0"));
     steps.push(
       h(
         "li",

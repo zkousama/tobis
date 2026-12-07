@@ -3877,9 +3877,8 @@ dialog.report {
 
 /* Help: the same rhythm as Settings and Report: 20px from the header, 32px between sections, nothing extra
    under a section's last block. Section headings in the shared label style. */
-.help > .help-card:first-child,
-.help > :first-child {
-  margin-top: 20px;
+.help > .help-card {
+  margin-top: 24px;
 }
 .help .help-section > :last-child,
 .help .help-card > :last-child {
@@ -3959,4 +3958,76 @@ dialog.report {
   overflow: visible;
   text-overflow: clip;
   text-wrap: balance;
+}
+
+/* One separator, after each fact but the last, in every language: the old "before" one is off in RTL too. */
+[dir="rtl"] .fact + .fact::before {
+  content: none;
+}
+.fact:not(:last-child)::after {
+  margin-inline-end: 4.5px;
+}
+/* The Leave now menu: the trips under it go behind a scrim, so no half-hidden text shows beside it. */
+.results:has(.when-pop:not([hidden])) .options,
+.results:has(.when-pop:not([hidden])) .near-block {
+  opacity: 1;
+}
+.results:has(.when-pop:not([hidden])) .sheet-body {
+  position: relative;
+}
+.results:has(.when-pop:not([hidden])) .options::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--surface);
+  opacity: 0.88;
+  pointer-events: auto;
+}
+.results:has(.when-pop:not([hidden])) .options {
+  position: relative;
+}
+
+/* Options: the first label's margin collapsed through its wrapper and doubled the panel's top; 12px, as the time panel. */
+.trip-panel > div > .section-title:first-child,
+.trip-panel > div > :first-child {
+  margin-top: 0;
+}
+/* Help: 24px between sections, as Settings; nothing under a section's last block. */
+.help > .help-section {
+  margin-top: 24px;
+  padding-bottom: 0;
+}
+.help .help-list > li:last-child {
+  margin-bottom: 0;
+  padding-bottom: 0;
+}
+/* Stop page: 8px from the header to "Lines at this stop", and from the actions to the report link. */
+.stop > .section-title {
+  margin-top: 8px;
+}
+.stop > .provenance {
+  margin-top: 8px;
+}
+/* Report: the same section gap as Settings. */
+.report-form fieldset {
+  margin-bottom: 16px;
+}
+/* The Leave now menu: what's under it is covered, not faded. */
+.results:has(.when-pop:not([hidden])) .options::after {
+  opacity: 1;
+}
+
+/* A card set wholly beside its pole: an elbow from the pole's top into the card's near edge. */
+.close-pole::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--elbow, 0px);
+  height: 2px;
+  background: currentColor;
+}
+.close-elbow-end .close-pole::before {
+  left: auto;
+  right: 0;
 }

@@ -944,6 +944,25 @@ export class BusMap {
     const placed: DOMRect[] = [];
     const overlaps = (r: DOMRect) => placed.some((o) => r.left < o.right + 12 && o.left < r.right + 12 && r.top < o.bottom + 12 && o.top < r.bottom + 12);
     const tags = marks.map((mk) => mk.getElement()).filter((el) => el.classList.contains("close-tag"));
+    // The side of the road the boarding stop is on: buses here stop on the right of their way. From the first
+    // stretch of the ride leaving the stop, on screen; the other direction's stop is across from it.
+    let kerb = 0;
+    const here = tags.find((el) => el.classList.contains("close-here"));
+    if (here) {
+      const f = here.getBoundingClientRect();
+      const hx = (f.left + f.right) / 2, hy = f.bottom;
+      let best = Infinity;
+      for (const [x1, y1, x2, y2, k] of segs) {
+        if (k !== "ride") continue;
+        const d = Math.hypot(x1 - hx, y1 - hy);
+        const len = Math.hypot(x2 - x1, y2 - y1);
+        if (d < best && d < 40 && len > 2) {
+          best = d;
+          const nx = -(y2 - y1) / len; // x of the right-hand normal on screen, (−dy, dx)/len
+          kerb = Math.abs(nx) > 0.35 ? Math.sign(nx) : 0;
+        }
+      }
+    }
     // Most important first: where to wait, the other direction, the start, then the places.
     const rank = (el: HTMLElement) => ["close-here", "close-other", "close-start", "close-place"].findIndex((c) => el.classList.contains(c));
     tags.sort((a, b) => rank(a) - rank(b));
@@ -953,6 +972,7 @@ export class BusMap {
       el.classList.remove("close-below", "close-end", "close-startside");
       el.style.removeProperty("--dx");
       el.style.removeProperty("--pole");
+      el.style.removeProperty("--elbow");
       const base = parseFloat(getComputedStyle(el).getPropertyValue("--pole")) || 24;
       const w = label.getBoundingClientRect().width;
       const foot = el.getBoundingClientRect();
@@ -973,14 +993,20 @@ export class BusMap {
       };
       const xs = band(-60, 60).length ? band(-60, 60) : band(24, 200);
       if (xs.length) away = fx >= xs.reduce((a, b) => a + b, 0) / xs.length ? 1 : -1;
+      if (kerb && el.classList.contains("close-here")) away = kerb;
+      if (kerb && el.classList.contains("close-other")) away = -kerb;
       const lean = Math.max(0, w / 2 - 16);
       const sides = [away * lean, -away * lean, 0];
       const poles = el.classList.contains("close-place") ? [base, base + 12, base + 24] : [base, base + 12, base + 24, base + 36, base + 48, base + 60].filter((p) => p <= Math.max(base, 120));
       const kinds = el.classList.contains("close-start") ? ["ride", "walk"] : ["ride"];
       let chosen: [number, number] = [sides[0], base];
       let bestBad = Infinity;
-      search: for (const pole of poles)
-        for (const dx of sides) {
+      // Where the route runs up through the point itself, no lean clears it: then the card stands wholly to
+      // one side, joined to its pole by a short elbow.
+      const elbow = w / 2 + 16;
+      search: for (const set of [sides, [away * elbow, -away * elbow]])
+      for (const pole of poles)
+        for (const dx of set) {
           el.style.setProperty("--dx", `${dx}px`);
           el.style.setProperty("--pole", `${pole}px`);
           const r = label.getBoundingClientRect();
@@ -993,6 +1019,9 @@ export class BusMap {
         }
       el.style.setProperty("--dx", `${chosen[0]}px`);
       el.style.setProperty("--pole", `${chosen[1]}px`);
+      const gap = Math.abs(chosen[0]) - w / 2 + 12; // from the pole to 12px inside the card's near edge
+      el.classList.toggle("close-elbow-end", chosen[0] < 0);
+      if (gap > 0) el.style.setProperty("--elbow", `${gap}px`);
       if (bestBad && el.classList.contains("close-here") && lean) {
         // Leaning away from the route, the card spans fx−16 … fx−16+w (or its mirror): slide the map so it fits.
         const shift = away > 0 ? fx - 16 + w - (W - 16) : fx + 16 - w - 16;

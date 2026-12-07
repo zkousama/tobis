@@ -20,9 +20,6 @@ function busRow(j: Journey, leg: RideLeg) {
   const d = departFor(net, j, new Date());
   const every = line.headway ? t("everyN", line.headway) : t("everyAbout", Math.max(1, Math.round((waitFor(line) * 2) / 60)));
   const mins = d.catchAt && d.line === leg.line ? Math.max(0, Math.round((d.catchAt.getTime() - Date.now()) / 60000)) : undefined;
-  // One big figure on every line, with a caption that says what it is: a countdown where the line
-  // has estimated times, how often it comes where it doesn't.
-  const gap = line.headway ?? Math.max(1, Math.round((waitFor(line) * 2) / 60));
   return h(
     "div",
     { class: `ride-bus${mins === undefined ? " freq-only" : ""}` },
@@ -31,14 +28,12 @@ function busRow(j: Journey, leg: RideLeg) {
       "div",
       { class: "ride-bus-main" },
       h("span", { class: "ride-bus-to" }, toward(vTo(variantOf(leg)), false)),
-      mins !== undefined ? h("span", { class: "ride-bus-every" }, every) : null,
+      h("span", { class: "ride-bus-every" }, every),
     ),
-    h(
-      "div",
-      { class: "ride-bus-eta" },
-      h("small", null, mins !== undefined ? t("figInAbout") : t("figEvery")),
-      h("b", null, fmtMinutes((mins !== undefined ? mins : gap) * 60)),
-    ),
+    // The big figure only for a next-bus estimate; how often a line comes is the line under its destination.
+    mins !== undefined
+      ? h("div", { class: "ride-bus-eta" }, h("small", null, t("figInAbout")), h("b", null, fmtMinutes(mins * 60)))
+      : null,
   );
 }
 

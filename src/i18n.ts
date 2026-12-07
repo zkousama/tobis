@@ -49,7 +49,6 @@ const S = {
   min: { fr: "min", ar: "دقيقة", en: "min" },
   minShort: { fr: "min", ar: "د", en: "min" },
   figInAbout: { fr: "dans environ", ar: "من دابا تقريبا", en: "in about" },
-  figEvery: { fr: "environ toutes les", ar: "تقريبا كل", en: "about every" },
   // Home's departure line: the figure ({x}) is bold, so it sits inside the sentence.
   etaEvery: { fr: "environ toutes les {x}", ar: "تقريبا كل {x}", en: "about every {x}" },
   etaIn: { fr: "dans environ {x}", ar: "فـ {x} تقريبا", en: "in about {x}" }, // ar (check)

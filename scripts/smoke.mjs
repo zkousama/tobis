@@ -417,7 +417,7 @@ async function runProfile(P) {
 
   await step("same start and end says so", async () => {
     await open(SITE + "?same#from=-9.59810,30.42020,Ici&to=-9.59812,30.42022,Ici");
-    await until("the message", () => /déjà/.test(document.querySelector(".sheet-body").textContent));
+    await until("the message", () => /même endroit/.test(document.querySelector(".sheet-body").textContent));
   });
 
   // Leave at / arrive by, tomorrow, at that time: each tap changes the trips at once (no "Apply").
@@ -624,9 +624,9 @@ async function runProfile(P) {
     });
     const voice = await run(() => !!document.querySelector(".ride .btn-voice"));
     if (voice) {
-      ok(await run(() => document.querySelector(".btn-voice").getAttribute("aria-pressed") === "false"), "spoken announcements are on before the rider asked");
+      ok(await run(() => document.querySelector(".btn-voice").getAttribute("aria-checked") === "false"), "spoken announcements are on before the rider asked");
       await click(".ride .btn-voice");
-      ok(await run(() => document.querySelector(".btn-voice").getAttribute("aria-pressed") === "true"), "the voice button doesn't turn on");
+      ok(await run(() => document.querySelector(".btn-voice").getAttribute("aria-checked") === "true"), "the voice button doesn't turn on");
     }
     await where(...path[0]);
     await until("walking or waiting at the stop", () => document.querySelector(".ride-body")?.textContent.length > 0);
@@ -847,8 +847,8 @@ async function runProfile(P) {
     ok(await run(() => !document.querySelector(".line a[href*='github.com']")), "the line still sends riders to GitHub");
     await openReportSheet(".provenance");
     const choices = await text("dialog.report .report-choice");
-    ok(choices === "Le bus n'est pas passé | L'arrêt a bougé | Le trajet est faux | Autre", `the choices are "${choices}"`);
-    ok(/Ligne 32/.test(await text("dialog.report .report-title")), "the sheet doesn't say which line");
+    ok(choices === "Le bus n'est pas passé | L'arrêt a bougé | Le parcours de la ligne est faux | Autre", `the choices are "${choices}"`);
+    ok(/Ligne 32/.test(await text("dialog.report .view-title")), "the sheet doesn't say which line");
     ok(await run(() => document.querySelector("dialog.report [type=submit]").disabled), "Send works before anything is chosen");
     ok(await run(() => document.querySelector("dialog.report textarea").maxLength === 500), "the sentence isn't capped at 500 characters");
     await audit("report sheet");
@@ -874,7 +874,7 @@ async function runProfile(P) {
     await until("a stop", () => document.querySelector(".stop .report-open"));
     const name = await run(() => document.querySelector(".stop .view-title h2").textContent.trim());
     await openReportSheet(".stop");
-    ok((await text("dialog.report .report-title")).includes(name), `the sheet doesn't name the stop (${name})`);
+    ok((await text("dialog.report .view-title")).includes(name), `the sheet doesn't name the stop (${name})`);
     await sendReport("L'arrêt a bougé");
     const st = await reportSent(n + 2);
     ok(Object.keys(st).sort().join() === "av,d,k,s" && st.k === "moved" && /^\d+$/.test(st.s), `sent ${JSON.stringify(st)}`);
@@ -997,11 +997,11 @@ async function runProfile(P) {
     await click(".setting-row", "J'ai la carte");
     ok(await checked("J'ai la carte"), "J'ai la carte: switch didn't turn on");
     await click(".setting-row", "J'ai la carte");
-    // "Proposer le Trambus" is on by default; a tap turns it off, a second back on.
-    ok(await checked("Proposer le Trambus"), "Proposer le Trambus is off by default");
-    await click(".setting-row", "Proposer le Trambus");
-    ok(!(await checked("Proposer le Trambus")), "Proposer le Trambus: switch didn't turn off");
-    await click(".setting-row", "Proposer le Trambus");
+    // "Inclure le Trambus" is on by default; a tap turns it off, a second back on.
+    ok(await checked("Inclure le Trambus"), "Inclure le Trambus is off by default");
+    await click(".setting-row", "Inclure le Trambus");
+    ok(!(await checked("Inclure le Trambus")), "Inclure le Trambus: switch didn't turn off");
+    await click(".setting-row", "Inclure le Trambus");
   });
 
   await step("help: every section", async () => {
@@ -1102,7 +1102,7 @@ async function runProfile(P) {
     await until("no signal", () => !navigator.onLine, 5000);
     const n = reported.length;
     await openReportSheet(".provenance");
-    await sendReport("Le trajet est faux", "Il passe par la rue du marché");
+    await sendReport("Le parcours de la ligne est faux", "Il passe par la rue du marché");
     const q = await run(() => JSON.parse(localStorage.getItem("reports") ?? "[]"));
     ok(q.length === 1 && q[0].k === "route" && q[0].l === "32" && q[0].t === "Il passe par la rue du marché", `waiting on the phone: ${JSON.stringify(q)}`);
     await sleep(500);

@@ -77,11 +77,14 @@ export function lineBody(li: number, vi: number) {
         )
       : null;
   // Two short lines: the line itself, then what it costs.
-  const shape = [fmtStops(v.stops.length), fmtDistance(v.length), l.headway ? t("noteWait", l.headway) : null].filter(Boolean).join(sep());
-  const cost = [l.fare?.kind === "flat" ? fmtDH(l.fare.normal) : null, l.fare?.kind === "flat" && l.fare.firstCard ? t("cardLine", fmtDH(l.fare.firstCard + l.fare.normal)) : null].filter(Boolean).join(sep());
+  // Stops and length on one line, how often on its own: no separator left hanging at a line's end.
+  const shape = [fmtStops(v.stops.length), fmtDistance(v.length)];
+  const often = l.headway ? t("noteWait", l.headway) : null;
+  const cost = [l.fare?.kind === "flat" ? fmtDH(l.fare.normal) : null, l.fare?.kind === "flat" && l.fare.firstCard ? t("cardLine", fmtDH(l.fare.firstCard + l.fare.normal)) : null].filter((x): x is string => !!x);
   // Each fact holds together; a line breaks only between facts.
-  const factRow = (cls: string, s: string) => h("span", { class: `${cls} fact-row` }, ...s.split(sep()).map((x) => h("span", { class: "fact" }, x)));
-  const facts = h("span", { class: "facts" }, factRow("facts-shape", shape), cost ? factRow("facts-cost", cost) : null);
+  // Each fact whole; the separator is drawn after it (CSS), so a fact's own comma never splits it.
+  const factRow = (cls: string, xs: string[]) => h("span", { class: `${cls} fact-row` }, ...xs.map((x) => h("span", { class: "fact" }, x)));
+  const facts = h("span", { class: "facts" }, factRow("facts-shape", shape), often ? factRow("facts-shape", [often]) : null, cost.length ? factRow("facts-cost", cost) : null);
   return h(
     "div",
     { class: "line" },

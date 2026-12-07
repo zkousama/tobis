@@ -69,7 +69,8 @@ export const vTo = (v: { to: string; ar?: { to?: string } }) => (getLang() === "
 export const keepName = (s: string) =>
   s
     .split(" – ")
-    .map((p) => (p.replace(/[\u2066-\u2069]/g, "").length <= 24 ? p.replace(/ /g, "\u00a0") : p))
+    // A short name holds together; a long one breaks only before its last 2 words ("محمد السادس" stays whole).
+    .map((p) => (p.replace(/[\u2066-\u2069]/g, "").length <= 24 ? p.replace(/ /g, "\u00a0") : p.replace(/ (\S+) (\S+)$/, " $1\u00a0$2")))
     .join(" – ");
 /** "→ El Houda Banques": in Darija the arrow comes first on the right even before a Latin name (the name is
  *  isolated inside a right-to-left run), and the name holds together. */
@@ -80,8 +81,10 @@ export const toward = (name: string, keep = true) => {
 };
 export const vEnds = (v: { from: string; to: string; ar?: { from?: string; to?: string } }) => {
   const ar = getLang() === "ar";
-  const end = (x: string | undefined, latin: string) => (!ar ? latin : x ? x : `\u2068${latin}\u2069`);
-  return `${end(v.ar?.from, v.from)} – ${end(v.ar?.to, v.to)}`;
+  if (!ar) return `${v.from} – ${v.to}`;
+  // Right to left whatever script each end is in: each end isolated inside one right-to-left run.
+  const end = (x: string | undefined, latin: string) => `\u2068${x || latin}\u2069`;
+  return `\u2067${end(v.ar?.from, v.from)} – ${end(v.ar?.to, v.to)}\u2069`;
 };
 export const nm = (n: Names | string | undefined) => (typeof n === "string" ? n : n?.k ? t(n.k as Key) : n ? nameOf(n, getLang()) : "");
 /** A label for an app phrase, e.g. "my location". */
