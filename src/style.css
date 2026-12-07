@@ -4031,3 +4031,100 @@ dialog.report {
   left: auto;
   right: 0;
 }
+
+/* The time panel: Now / Leave at / Arrive by as one segmented control, as on Settings. */
+.when-menu.segmented {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  margin-bottom: 0;
+  background: var(--surface);
+}
+.when-menu.segmented .radio-row {
+  min-height: 40px;
+  padding: 8px 6px;
+  justify-content: center;
+  text-align: center;
+  border-radius: 8px;
+  font-size: var(--t-meta);
+  font-weight: 600;
+  color: var(--ink-2);
+  border: 0;
+  background: none;
+}
+.when-menu.segmented .radio-row.on {
+  background: var(--selected-bg);
+  color: var(--selected-ink);
+}
+.when-pick > .when-menu {
+  margin-bottom: 12px;
+}
+.when-menu.segmented .radio-row + .radio-row {
+  border-top: 0;
+}
+
+/* A walk leg's time in one weight, the same "1 min" form as everywhere else. */
+.walk-chip-t {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.tl-note > span {
+  white-space: pre-line;
+}
+/* Settings: the install steps in the same note size as the page's other notes. */
+.about .install-steps > p,
+.about .install-steps > small {
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+}
+/* Dark: a sheet's top edge shows against the dark map. */
+:root[data-theme="dark"] .sheet,
+:root[data-theme="dark"] dialog.report {
+  box-shadow: 0 -1px 0 rgba(255, 255, 255, 0.14), 0 -6px 20px rgba(0, 0, 0, 0.45);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .sheet,
+  :root:not([data-theme="light"]) dialog.report {
+    box-shadow: 0 -1px 0 rgba(255, 255, 255, 0.14), 0 -6px 20px rgba(0, 0, 0, 0.45);
+  }
+}
+/* The close-up's Start button: the same arrow as on Trip. */
+.close-bar .btn svg {
+  width: 20px;
+  height: 20px;
+}
+/* Line header: one size for its facts; how often the line comes in the main ink. */
+.line .facts-shape,
+.line .facts-cost,
+.line .facts-often {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.line .facts-often {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* A stop's card below its point: the pole hangs from the point, the card under it. */
+.close-tag.close-flip {
+  flex-direction: column-reverse;
+  translate: 0 100%;
+}
+.close-flip .close-pole::after {
+  bottom: auto;
+  top: -4px;
+}
+.close-flip .close-pole::before {
+  top: auto;
+  bottom: 0;
+}
+
+/* Line header: the fare's 2 facts each on their own line, no separator. */
+.line .facts-cost.fact-row {
+  display: grid;
+}
+.line .facts-cost .fact::after {
+  content: none;
+}

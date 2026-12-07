@@ -5,7 +5,7 @@ import { dist, onFarSide, type LngLat } from "../geo.ts";
 import { fmtMinutes, getLang, t, sep } from "../i18n.ts";
 import { h, icon, lineBadge } from "../ui/dom.ts";
 import { fmtDH, hasCard, setHasCard, tripFare } from "../fares.ts";
-import { bmap, current, net, nm, state } from "../app/state.ts";
+import { bmap, current, keepName, net, nm, state, vEnds } from "../app/state.ts";
 import { back } from "../app/nav.ts";
 import { startTime } from "../app/plan.ts";
 import { departFor, shownMinutes } from "../depart.ts";
@@ -47,7 +47,7 @@ export function legChips(j: Journey) {
   const parts: Node[] = [];
   j.legs.forEach((l, i) => {
     if (i) parts.push(h("span", { class: "chev" }, icon.chevron()));
-    if (l.kind === "walk") parts.push(h("span", { class: "walk-chip" }, icon.walk(), h("b", null, Math.max(1, Math.round(l.seconds / 60))), h("span", { class: "unit" }, t("minShort"))));
+    if (l.kind === "walk") parts.push(h("span", { class: "walk-chip" }, icon.walk(), h("span", { class: "walk-chip-t" }, fmtMinutes(Math.max(60, l.seconds)))));
     else parts.push(lineBadge(net.lines[l.line].ref, net.lines[l.line].colour));
   });
   return h("div", { class: "legs" }, parts);
@@ -235,4 +235,12 @@ export function departuresAt(si: number, now = new Date()) {
     }),
   );
   return rows.sort((a, b) => (a.inMin ?? 1e9) - (b.inMin ?? 1e9) || a.every - b.every);
+}
+
+/** A line's two ends for display. In Darija each end is its own isolated run inside one right-to-left line,
+ *  so a Latin end and a wrapped Arabic one keep their places: "المركز… – Moukaouama…" reads right to left. */
+export function endsEl(v: { from: string; to: string; ar?: { from?: string; to?: string } }, prefix?: string) {
+  if (getLang() !== "ar") return h("span", null, keepName(prefix ? `${prefix}${sep()}${vEnds(v)}` : vEnds(v)));
+  const from = keepName(v.ar?.from || v.from), to = keepName(v.ar?.to || v.to);
+  return h("span", { dir: "rtl" }, prefix ? `${prefix}${sep()}` : null, h("bdi", null, from), " – ", h("bdi", null, to));
 }

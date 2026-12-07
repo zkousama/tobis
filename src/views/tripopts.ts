@@ -37,12 +37,11 @@ export function optionsCount() {
 }
 
 let openPanel: "when" | "options" | null = null;
-let whenStage: "menu" | "pick" = "menu"; // the 3 choices first; the time once "Leave at" or "Arrive by" is chosen
 let avoidOpen = false; // the grid of lines to avoid, folded until asked for
 export const tripPanelOpen = () => openPanel !== null;
 
 export function tripControls() {
-  const whenPanel = h("div", { class: `trip-panel${whenStage === "menu" ? " when-pop" : ""}`, hidden: openPanel !== "when" }, whenBody());
+  const whenPanel = h("div", { class: "trip-panel", hidden: openPanel !== "when" }, whenBody());
   const optPanel = h("div", { class: "trip-panel", hidden: openPanel !== "options" }, optionsBody());
   const toggle = (which: "when" | "options" | null) => {
     openPanel = which;
@@ -59,11 +58,7 @@ export function tripControls() {
         "data-panel": which,
         "aria-expanded": openPanel === which ? "true" : "false",
         onclick: () => {
-          if (which === "when" && openPanel !== "when") {
-            whenStage = "menu";
-            whenPanel.replaceChildren(whenBody());
-            whenPanel.classList.add("when-pop");
-          }
+          if (which === "when" && openPanel !== "when") whenPanel.replaceChildren(whenBody());
           toggle(openPanel === which ? null : which);
           // On a phone, room for the options and the trips they change; the time needs no more than half.
           setSheet(openPanel === "options" ? "full" : "half");
@@ -162,30 +157,24 @@ function whenBody() {
       dayLabel(d),
     );
   });
-  const choose = (id: "now" | "depart" | "arrive") => {
-    if (id !== "now") whenStage = "pick";
-    set(id, at);
-  };
+  // One inline panel, like Options: Now / Leave at / Arrive by side by side; the time and the day under them
+  // once a time is asked for.
   const choice = (id: "now" | "depart" | "arrive", label: string) =>
-    h(
-      "button",
-      { class: "radio-row", type: "button", role: "radio", "aria-checked": mode === id ? "true" : "false", onclick: () => choose(id) },
-      h("span", { class: "radio-dot", "aria-hidden": "true" }),
-      h("span", null, label),
-    );
-  if (whenStage === "menu" || !later)
-    return h(
-      "div",
-      { class: "radio-group when-menu", role: "radiogroup", "aria-label": t("time") },
-      choice("now", t("whenNowShort")),
-      choice("depart", `${t("whenDepart")}…`),
-      choice("arrive", `${t("whenArrive")}…`),
-    );
-  // One row, as in a maps app: ‹ a quarter of an hour earlier, the time (a tap opens the phone's wheel),
-  // › a quarter later, then Done. The day under it.
+    h("button", { class: `radio-row${mode === id ? " on" : ""}`, type: "button", role: "radio", "aria-checked": mode === id ? "true" : "false", onclick: () => set(id, at) }, label);
+  const seg = h(
+    "div",
+    { class: "segmented when-menu", role: "radiogroup", "aria-label": t("time") },
+    choice("now", t("whenNowShort")),
+    choice("depart", t("whenDepart")),
+    choice("arrive", t("whenArrive")),
+  );
+  if (!later) return seg;
+  // ‹ a quarter of an hour earlier, the time (a tap opens the phone's wheel), › a quarter later, then Done.
+  // The day under it.
   return h(
     "div",
     { class: "when-pick" },
+    seg,
     h(
       "div",
       { class: "when-row" },
@@ -201,10 +190,7 @@ function whenBody() {
         {
           class: "btn btn-primary panel-done when-done",
           type: "button",
-          onclick: () => {
-            whenStage = "menu";
-            closePanel();
-          },
+          onclick: () => closePanel(),
         },
         t("done"),
       ),

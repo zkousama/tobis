@@ -423,13 +423,22 @@ export class BusMap {
       layout: { "line-cap": "round", "line-join": "round" },
       paint: { "line-color": P.walk, "line-opacity": 0.45, "line-width": 3, "line-dasharray": [0, 1.6] },
     });
+    // The other trips: a full-width grey route with a paper edge, so it reads as a second way, not a smudge.
+    m.addLayer({
+      id: "trip-alt-casing",
+      type: "line",
+      source: "trip-alt",
+      filter: ["==", ["get", "kind"], "ride"],
+      layout: { "line-cap": "round", "line-join": "round" },
+      paint: { "line-color": P.paper, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 6, 16, 11] },
+    });
     m.addLayer({
       id: "trip-alt-ride",
       type: "line",
       source: "trip-alt",
       filter: ["==", ["get", "kind"], "ride"],
       layout: { "line-cap": "round", "line-join": "round" },
-      paint: { "line-color": this.dark ? "#7d868f" : "#9aa3ab", "line-opacity": 0.6, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 3, 16, 7] },
+      paint: { "line-color": this.dark ? "#8a939c" : "#8d969e", "line-opacity": 0.9, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 4, 16, 8] },
     });
     // Planned trip: walking is dotted, riding is the line colour.
     m.addLayer({
@@ -571,24 +580,42 @@ export class BusMap {
     // How much of `r` sits on things already placed (0 = clear).
     const overlap = (r: DOMRect) =>
       placed.reduce((n, p) => n + Math.max(0, Math.min(r.right + gap, p.right) - Math.max(r.left - gap, p.left)) * Math.max(0, Math.min(r.bottom + gap, p.bottom) - Math.max(r.top - gap, p.top)), 0);
-    // Spots along the route, the middle first.
+    // The routes on screen: a label sits beside its route, never on a route (its own or another's).
+    const m = this.map;
+    const segs: number[][] = [];
+    for (const f of [...(this.lastTrip?.features ?? []), ...(this.lastAlt?.features ?? [])])
+      if (f.geometry.type === "LineString" && f.properties?.kind === "ride") {
+        const pts = (f.geometry.coordinates as [number, number][]).map((p) => m.project(p));
+        for (let i = 1; i < pts.length; i++) segs.push([pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y]);
+      }
+    const onRoute = (r: DOMRect) => segs.some(([x1, y1, x2, y2]) => segRect(x1, y1, x2, y2, r.left - 4, r.top - 4, r.right + 4, r.bottom + 4));
+    // Spots along the route, the middle first; at each, beside the route (right, left), then above, below.
     const spots = [0.5, ...Array.from({ length: 9 }, (_, i) => [0.5 - (i + 1) * 0.05, 0.5 + (i + 1) * 0.05]).flat()];
     for (const c of order) {
       const el = c.mk.getElement();
+      el.style.translate = "";
+      const w0 = el.getBoundingClientRect().width, h0 = el.getBoundingClientRect().height;
+      const sides: [number, number][] = [[w0 / 2 + 12, h0 / 2 + 6], [-(w0 / 2 + 12), h0 / 2 + 6], [0, 0], [0, h0 + 18]];
       const at = (f: number) => c.path[Math.min(c.path.length - 1, Math.floor(c.path.length * f))];
-      let best: { f: number; cost: number } | undefined;
-      for (const f of spots) {
+      let best: { f: number; side: [number, number]; cost: number } | undefined;
+      search: for (const f of spots) {
         c.mk.setLngLat(at(f));
-        const r = el.getBoundingClientRect();
-        if (r.left < box.left || r.right > box.right || r.top < box.top || r.bottom > box.bottom) continue;
-        const cost = overlap(r);
-        if (!best || cost < best.cost) best = { f, cost };
-        if (cost === 0) break;
+        for (const side of sides) {
+          el.style.translate = `${side[0]}px ${side[1]}px`;
+          const r = el.getBoundingClientRect();
+          if (r.left < box.left + 8 || r.right > box.right - 8 || r.top < box.top || r.bottom > box.bottom) continue;
+          const cost = overlap(r) + (onRoute(r) ? 5000 : 0);
+          if (!best || cost < best.cost) best = { f, side, cost };
+          if (cost === 0) break search;
+        }
       }
       // A clear spot always; the chosen trip's label also on the least crowded spot when none is clear.
       // Off screen everywhere, it's hidden: half a label over a button helps nobody.
       const show = !!best && (best.cost === 0 || c.on);
-      if (best) c.mk.setLngLat(at(best.f));
+      if (best) {
+        c.mk.setLngLat(at(best.f));
+        el.style.translate = `${best.side[0]}px ${best.side[1]}px`;
+      }
       el.style.visibility = show ? "" : "hidden";
       if (show) placed.push(el.getBoundingClientRect());
       el.style.zIndex = c.on ? "2" : "1";
@@ -657,12 +684,18 @@ export class BusMap {
   private yieldStart() {
     const el = this.startMk?.getElement();
     if (!el) return;
-    let hide = false;
+    // Where the start and the boarding stop touch on screen, the start's ring steps to the stop's edge (away
+    // from it, on the start's own side): both marks show, as in the From field and on the stop.
+    el.style.translate = "";
+    el.style.visibility = "";
     if (this.startLl && this.boardLl && !this.closeOn) {
       const a = this.map.project(this.startLl), b = this.map.project(this.boardLl);
-      hide = Math.hypot(a.x - b.x, a.y - b.y) < 28;
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (d < 30) {
+        const ux = d > 0.5 ? (a.x - b.x) / d : -0.7, uy = d > 0.5 ? (a.y - b.y) / d : -0.7;
+        el.style.translate = `${b.x + ux * 30 - a.x}px ${b.y + uy * 30 - a.y}px`;
+      }
     }
-    el.style.visibility = hide ? "hidden" : "";
   }
 
   showTrip(j: Journey | null, origin?: LngLat, dest?: LngLat, labels?: { board: string; alight: string; origin: string; dest: string }, alts: Journey[] = []) {
@@ -864,7 +897,8 @@ export class BusMap {
       bar.className = "close-bar";
       const goBtn = document.createElement("button");
       goBtn.className = "btn btn-primary";
-      goBtn.textContent = c.go.text;
+      if (c.go.icon) goBtn.append(c.go.icon);
+      goBtn.append(c.go.text);
       goBtn.onclick = c.go.onclick;
       bar.append(goBtn);
       document.getElementById("app")?.append(bar);
@@ -969,7 +1003,7 @@ export class BusMap {
     for (const el of tags) {
       const label = el.querySelector<HTMLElement>(".close-label");
       if (!label) continue;
-      el.classList.remove("close-below", "close-end", "close-startside");
+      el.classList.remove("close-below", "close-end", "close-startside", "close-flip");
       el.style.removeProperty("--dx");
       el.style.removeProperty("--pole");
       el.style.removeProperty("--elbow");
@@ -1004,9 +1038,22 @@ export class BusMap {
       // Where the route runs up through the point itself, no lean clears it: then the card stands wholly to
       // one side, joined to its pole by a short elbow.
       const elbow = w / 2 + 16;
-      search: for (const set of [sides, [away * elbow, -away * elbow]])
-      for (const pole of poles)
-        for (const dx of set) {
+      // In order: above on its own side, below on its own side (the stops: where the route leaves upward),
+      // beside on an elbow, then the far side. The pole always stands on the point.
+      const flips = el.classList.contains("close-here") || el.classList.contains("close-other");
+      const cands: [number, boolean][] = [
+        [sides[0], false],
+        ...(flips ? ([[away * lean, true], [0, true]] as [number, boolean][]) : []),
+        [sides[2], false],
+        [away * elbow, false],
+        [sides[1], false],
+        [-away * elbow, false],
+        ...(flips ? ([[-away * lean, true]] as [number, boolean][]) : []),
+      ];
+      let chosenFlip = false;
+      search: for (const [dx, flip] of cands)
+        for (const pole of flip ? poles.slice(0, 3) : poles) {
+          el.classList.toggle("close-flip", flip);
           el.style.setProperty("--dx", `${dx}px`);
           el.style.setProperty("--pole", `${pole}px`);
           const r = label.getBoundingClientRect();
@@ -1014,14 +1061,14 @@ export class BusMap {
           if (bad < bestBad) {
             bestBad = bad;
             chosen = [dx, pole];
+            chosenFlip = flip;
           }
           if (!bad) break search;
         }
+      el.classList.toggle("close-flip", chosenFlip);
       el.style.setProperty("--dx", `${chosen[0]}px`);
       el.style.setProperty("--pole", `${chosen[1]}px`);
-      const gap = Math.abs(chosen[0]) - w / 2 + 12; // from the pole to 12px inside the card's near edge
-      el.classList.toggle("close-elbow-end", chosen[0] < 0);
-      if (gap > 0) el.style.setProperty("--elbow", `${gap}px`);
+
       if (bestBad && el.classList.contains("close-here") && lean) {
         // Leaning away from the route, the card spans fx−16 … fx−16+w (or its mirror): slide the map so it fits.
         const shift = away > 0 ? fx - 16 + w - (W - 16) : fx + 16 - w - 16;
@@ -1031,6 +1078,11 @@ export class BusMap {
       const r = label.getBoundingClientRect();
       const shift = r.left < 16 ? 16 - r.left : r.right > W - 16 ? W - 16 - r.right : 0;
       if (shift) el.style.setProperty("--dx", `${chosen[0] + shift}px`);
+      // A card set wholly beside its pole gets its elbow, measured once the card is in its final place.
+      const dxF = chosen[0] + shift;
+      const gap = Math.abs(dxF) - w / 2 + 12; // from the pole to 12px inside the card's near edge
+      el.classList.toggle("close-elbow-end", dxF < 0);
+      if (gap > 0) el.style.setProperty("--elbow", `${gap}px`);
       placed.push(label.getBoundingClientRect());
     }
     return need;
@@ -1350,7 +1402,7 @@ export interface CloseUp {
   start?: { ll: LngLat; text: string }; // where the trip starts, when it's close
   to?: string; // "→ Vallée des Oiseaux": where this stop's bus goes
   twinTo?: string; // "→ El Houda Banques": where the other side's goes
-  go?: { text: string; onclick: () => void }; // "Start trip", in a bar at the bottom
+  go?: { text: string; icon?: Node; onclick: () => void }; // "Start trip", in a bar at the bottom
 }
 // Callouts in the close-up. Where to wait: a card with the line's colour on its start edge, "Wait here" and
 // where the bus goes. The other direction: dashed and faded, "Other direction" and where that one goes.

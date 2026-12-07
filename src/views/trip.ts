@@ -106,7 +106,7 @@ function showStop(stop: number, leg: RideLeg) {
     twin: twin ? { ll: twin.ll, text: t("otherDirection"), badge: away ? (line.brt ? "Trambus" : line.ref) : undefined } : undefined,
     twinTo: away ? toward(vTo(away)) : undefined,
     to: toward(vTo(variantOf(leg))),
-    go: { text: t("startTrip"), onclick: () => go({ name: "ride", index: state.journeys.findIndex((x) => x.legs.includes(leg)) }) },
+    go: { text: t("startTrip"), icon: icon.arrow(), onclick: () => go({ name: "ride", index: state.journeys.findIndex((x) => x.legs.includes(leg)) }) },
     landmarks: places.map((p) => ({ ll: p.ll, text: nm(p.n), below: !!from && dist(p.ll, from.ll) < 60 })),
     path: lead(leg),
     // Where you set off from, when it's in the picture: so "cross the road" is something you can see.
@@ -172,7 +172,8 @@ export function tripBody(index: number) {
         : line.headway
           ? t("noteWait", line.headway)
           : // The frequency first, as Ride says it, then what it means for the wait.
-            [t("everyAbout", Math.max(1, Math.round((waitFor(line) * 2) / 60))), t("avgWait", fmtMinutes(waitFor(line)))].map((x) => x.replace(/ /g, "\u00a0")).join(sep().replace(/^ /, "\u00a0"));
+            // 2 short lines in every language: no separator left at a line's end, one height for every language.
+            [t("everyAbout", Math.max(1, Math.round((waitFor(line) * 2) / 60))), t("avgWait", fmtMinutes(waitFor(line)))].map((x) => x.replace(/ /g, "\u00a0")).join("\n");
     steps.push(
       h(
         "li",

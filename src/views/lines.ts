@@ -3,12 +3,12 @@ import { fmtDistance, fmtMinutes, fmtStops, t, sep } from "../i18n.ts";
 import { visible } from "../ui/colour.ts";
 import { h, icon, lineBadge } from "../ui/dom.ts";
 import { fmtDH } from "../fares.ts";
-import { keepName, net, nm, phrase, render, router, state, type Endpoint, vEnds, vTo, toward } from "../app/state.ts";
+import { net, nm, phrase, render, router, state, type Endpoint, vEnds, vTo, toward } from "../app/state.ts";
 import { go } from "../app/nav.ts";
 import { catchBusHere, plan, setEndpoint } from "../app/plan.ts";
 import { clock } from "./tripopts.ts";
 import { waitFor } from "../router.ts";
-import { departuresAt, header, lineNotices, linesAt, provenanceLine, reportButton, stopLine } from "./common.ts";
+import { departuresAt, endsEl, header, lineNotices, linesAt, provenanceLine, reportButton, stopLine } from "./common.ts";
 
 export function linesBody() {
   // One row per line: a fixed badge column, so every name starts at the same place.
@@ -16,7 +16,7 @@ export function linesBody() {
     const v = l.variants[0];
     const routable = l.variants.some((x) => x.stops.length >= 2);
     const fare = l.fare?.kind === "flat" ? fmtDH(l.fare.normal) : undefined;
-    const title = keepName(l.brt ? `${t("brt")}${sep()}${vEnds(v)}` : vEnds(v));
+    const title = endsEl(v, l.brt ? t("brt") : undefined);
     // How often (the figure the stop page gives), then the fare when it's published.
     const often = l.taxi ? null : l.headway ? t("everyN", l.headway) : t("everyAbout", Math.max(1, Math.round((waitFor(l) * 2) / 60)));
     const meta = [often, fare ?? t("fareUnknown")].filter(Boolean).join(sep());
@@ -29,7 +29,7 @@ export function linesBody() {
         "button",
         { class: "row line-row", onclick: () => go({ name: "line", line: li, variant: 0 }) },
         h("span", { class: "badge-col" }, l.brt ? h("span", { class: "badge brt-tile", style: `--c:${l.colour}` }, icon.tram()) : lineBadge(l.ref, l.colour)),
-        h("span", { class: "row-main" }, h("span", null, title), !routable ? h("small", { class: "muted" }, t("pathOnly")) : h("small", { class: "muted" }, meta)),
+        h("span", { class: "row-main" }, title, !routable ? h("small", { class: "muted" }, t("pathOnly")) : h("small", { class: "muted" }, meta)),
         icon.chevron(),
       ),
     );
@@ -84,12 +84,12 @@ export function lineBody(li: number, vi: number) {
   // Each fact holds together; a line breaks only between facts.
   // Each fact whole; the separator is drawn after it (CSS), so a fact's own comma never splits it.
   const factRow = (cls: string, xs: string[]) => h("span", { class: `${cls} fact-row` }, ...xs.map((x) => h("span", { class: "fact" }, x)));
-  const facts = h("span", { class: "facts" }, factRow("facts-shape", shape), often ? factRow("facts-shape", [often]) : null, cost.length ? factRow("facts-cost", cost) : null);
+  const facts = h("span", { class: "facts" }, factRow("facts-shape", shape), often ? factRow("facts-often", [often]) : null, cost.length ? factRow("facts-cost", cost) : null);
   return h(
     "div",
     { class: "line" },
     // Badge, then what it is ("Trambus", "Line 3") over where it goes.
-    header(h("span", { class: "head-line" }, lineBadge(l.ref, l.colour, "lg"), h("span", { class: "head-line-text" }, h("small", { class: "eyebrow" }, l.brt ? t("brt") : `${t("lineWord")} ${l.ref}`), h("span", null, keepName(vEnds(v))))), facts),
+    header(h("span", { class: "head-line" }, lineBadge(l.ref, l.colour, "lg"), h("span", { class: "head-line-text" }, h("small", { class: "eyebrow" }, l.brt ? t("brt") : `${t("lineWord")} ${l.ref}`), endsEl(v))), facts),
     dirs,
     lineNotices(l),
     v.inferred ? h("p", { class: "fine", style: "margin:0 0 8px" }, t("orderInferred")) : null,

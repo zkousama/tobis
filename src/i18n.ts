@@ -78,7 +78,7 @@ const S = {
   shareWhatsApp: { fr: "Envoyer sur WhatsApp", ar: "صيفط فواتساب", en: "Send on WhatsApp" },
   shareTrip: { fr: "Trajet en bus de {x} à {y}, sur Tobis :", ar: "الطريق بالطوبيس من {x} حتى {y}، ف Tobis:", en: "Bus trip from {x} to {y}, on Tobis:" },
   shareTripTo: { fr: "Trajet en bus jusqu'à {x}, sur Tobis :", ar: "الطريق بالطوبيس حتى {x}، ف Tobis:", en: "Bus trip to {x}, on Tobis:" },
-  stopTrip: { fr: "Terminer", ar: "سالينا", en: "End trip" },
+  stopTrip: { fr: "Terminer le trajet", ar: "سالي الرحلة", en: "End trip" }, // ar (check)
   details: { fr: "Détails", ar: "التفاصيل", en: "Details" },
   back: { fr: "Retour", ar: "رجع", en: "Back" },
   close: { fr: "Fermer", ar: "سدّ", en: "Close" },

@@ -1,9 +1,9 @@
 import { fmtMinutes, sep, t } from "../i18n.ts";
 import { h, icon, lineBadge } from "../ui/dom.ts";
-import { bmap, current, net, nm, offlineMB, render, router, state, vEnds, vTo, toward } from "../app/state.ts";
+import { bmap, current, net, nm, offlineMB, render, router, state, vTo, toward } from "../app/state.ts";
 import type { Names } from "../network.ts";
 import { dist, type LngLat } from "../geo.ts";
-import { departuresAt } from "./common.ts";
+import { departuresAt, endsEl } from "./common.ts";
 import { canInstall, install } from "../app/install.ts";
 import { go } from "../app/nav.ts";
 import { locate } from "../app/location.ts";
@@ -103,7 +103,7 @@ export function homeBody() {
         { class: "list" },
         brtLine
           ? row(() => go({ name: "line", line: brt, variant: 0 }), lineBadge("BHNS", brtLine.colour), [
-              h("span", null, vEnds(brtLine.variants[0])),
+              endsEl(brtLine.variants[0]),
               brtLine.headway ? h("small", { class: "muted" }, t("noteWait", brtLine.headway)) : null,
             ])
           : null,
