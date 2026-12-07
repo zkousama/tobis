@@ -7,7 +7,7 @@ import { h } from "./ui/dom.ts";
 import { loadWalkGraph } from "./walk.ts";
 import { registerOffline } from "./offline.ts";
 import { walkPace } from "./pace.ts";
-import { base, bmap, CITY, current, net, ride, router, search, setAppVersion, setBmap, setNet, setOfflineMB, setRender, setRide, setRouter, state, phrase } from "./app/state.ts";
+import { base, bmap, CITY, current, net, nm, ride, router, search, setAppVersion, setBmap, setNet, setOfflineMB, setRender, setRide, setRouter, state, phrase } from "./app/state.ts";
 import { handle, locateBtn, mapEl, offlineBanner, onOfflineProgress, settingsBtn, sheet, sheetBody } from "./app/chrome.ts";
 import { go, setSheet } from "./app/nav.ts";
 import { relocateOnReturn, watchLocationPermission } from "./app/location.ts";
@@ -209,7 +209,7 @@ function render() {
       {
         // In the colour of the first line that stops here.
         const li = net.lines.findIndex((l) => l.variants.some((x) => x.stops.includes(v.stop)));
-        bmap?.focusStop(net.stops[v.stop].ll, li >= 0 ? net.lines[li].colour : undefined);
+        bmap?.focusStop(net.stops[v.stop].ll, li >= 0 ? net.lines[li].colour : undefined, nm(net.stops[v.stop].n));
       }
       break;
     case "point":

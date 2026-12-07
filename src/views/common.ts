@@ -2,13 +2,13 @@ import { waitFor, type Journey, type RideLeg } from "../router.ts";
 import { nextPasses } from "../passes.ts";
 import type { Line } from "../network.ts";
 import { dist, onFarSide, type LngLat } from "../geo.ts";
-import { getLang, t, sep } from "../i18n.ts";
+import { fmtMinutes, getLang, t, sep } from "../i18n.ts";
 import { h, icon, lineBadge } from "../ui/dom.ts";
 import { fmtDH, hasCard, setHasCard, tripFare } from "../fares.ts";
 import { bmap, current, net, nm, state } from "../app/state.ts";
 import { back } from "../app/nav.ts";
 import { startTime } from "../app/plan.ts";
-import { departFor } from "../depart.ts";
+import { departFor, shownMinutes } from "../depart.ts";
 import { openReport } from "./report.ts";
 
 // Pieces several screens share.
@@ -119,12 +119,12 @@ export function previewTrip(i: number) {
   state.journeys.forEach((x, k) => {
     if (!x.rides) return;
     const d = departFor(net, x, startTime());
-    const minutes = Math.max(1, Math.round((d.arrive.getTime() - d.leave.getTime()) / 60000));
+    const minutes = shownMinutes(d);
     // "Ligne 3", "Lignes 3 › 5", "Trambus › 8B": a bare number on a map says nothing.
     const rides = x.legs.filter((l): l is RideLeg => l.kind === "ride").map((l) => net.lines[l.line]);
     const named = rides.map((l) => (l.brt ? t("brt") : l.ref)).join(" › ");
     const lines = rides.some((l) => l.brt) ? named : `${rides.length > 1 ? t("lines") : t("lineWord")} ${named}`;
-    bmap?.callout(x, `${minutes} ${t("min")}`, lines, k === i, () => chooseTrip(k));
+    bmap?.callout(x, fmtMinutes(minutes * 60), lines, k === i, () => chooseTrip(k));
   });
   markChosen(i);
 }

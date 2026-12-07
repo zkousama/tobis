@@ -9,7 +9,7 @@ import { net, nm, router, state } from "../app/state.ts";
 import { go } from "../app/nav.ts";
 import { recents, setEndpoint, startTime } from "../app/plan.ts";
 import { clock, tripControls } from "./tripopts.ts";
-import { departFor, shownDepart, shownUpTo } from "../depart.ts";
+import { departFor, shownDepart, shownMinutes, shownUpTo } from "../depart.ts";
 import { cardDue, dataNote, legChips, linesAt, mustCross, previewTrip, stopLine } from "./common.ts";
 
 export function resultsBody() {
@@ -102,8 +102,7 @@ export function compareBlock(extraNote: Node | null = null) {
     const d = j ? departFor(net, j, startTime()) : undefined;
     if (j && d) shownDepart.set(j, d);
     // From the clock minutes shown (10:05 → 10:43 is 38 min), so a duration and a "+7 min" always match the times on screen.
-    const clockMin = (x: Date) => Math.floor(x.getTime() / 60000);
-    const minutes = Math.max(1, d ? clockMin(d.arrive) - clockMin(d.leave) : Math.round(o.seconds / 60));
+    const minutes = d ? shownMinutes(d) : Math.max(1, Math.round(o.seconds / 60));
     const line = d?.line !== undefined ? net.lines[d.line] : undefined;
     // Both directions often share a name: say when this one is across the road from the start.
     const first = j?.legs[0];

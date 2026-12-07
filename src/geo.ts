@@ -48,21 +48,33 @@ export function projectOnLine(line: LngLat[], p: LngLat, fromSeg = 0, toSeg = li
  */
 export function clearOf(path: LngLat[], lines: LngLat[][], minM = 14): LngLat[] {
   if (!lines.length || path.length < 2) return path;
+  // A walk that reaches the stop and goes on (the street graph's nearest corner is past it) ends at the stop.
+  const end = path[path.length - 1];
+  const reach = path.findIndex((v, i) => i > 0 && i < path.length - 1 && dist(v, end) < 20);
+  if (reach > 0) path = [...path.slice(0, reach), end];
+  // One side for the whole walk: the side its start is on.
+  const sideOf = (v: LngLat, line: LngLat[]) => {
+    const p = projectOnLine(line, v);
+    const a = line[p.seg], b = line[Math.min(p.seg + 1, line.length - 1)];
+    return Math.sign((b[0] - a[0]) * (v[1] - a[1]) - (b[1] - a[1]) * (v[0] - a[0])) || 1;
+  };
+  const sides = lines.map((l) => (l.length > 1 ? sideOf(path[0], l) : 1));
   return path.map((v, i) => {
     if (i === 0 || i === path.length - 1) return v; // the ends stay: the start, the stop
     let out = v;
-    for (const line of lines) {
+    if (dist(v, end) < 25) return v; // the last steps go straight to the stop
+    for (const [li, line] of lines.entries()) {
       if (line.length < 2) continue;
       const p = projectOnLine(line, out);
-      if (p.offset >= minM) continue;
+      if (p.offset >= minM && sideOf(out, line) === sides[li]) continue;
       const kx = Math.cos(rad(out[1]));
-      let ux = (out[0] - p.point[0]) * kx, uy = out[1] - p.point[1];
+      // Out to the walk's own side of the line.
+      const a = line[p.seg], b = line[Math.min(p.seg + 1, line.length - 1)];
+      let ux = -(b[1] - a[1]) * sides[li], uy = (b[0] - a[0]) * kx * sides[li];
       let n = Math.hypot(ux, uy);
-      if (n < 1e-9) {
-        // On the line itself: step to its left.
-        const a = line[p.seg], b = line[Math.min(p.seg + 1, line.length - 1)];
-        ux = -(b[1] - a[1]);
-        uy = (b[0] - a[0]) * kx;
+      if (n < 1e-12) {
+        ux = (out[0] - p.point[0]) * kx;
+        uy = out[1] - p.point[1];
         n = Math.hypot(ux, uy) || 1;
       }
       const deg = minM / 111_320; // metres to degrees of latitude

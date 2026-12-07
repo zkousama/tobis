@@ -3835,3 +3835,128 @@ dialog.report {
 .ui-label {
   white-space: nowrap;
 }
+
+/* Facts: the separator stays at the end of the line it follows, never starts a line. */
+.fact + .fact::before {
+  content: none;
+}
+.fact:not(:last-child)::after {
+  content: "\00a0·";
+  margin-inline-end: 6px;
+}
+[dir="rtl"] .fact:not(:last-child)::after {
+  content: "،";
+}
+/* Line badges: no outline in dark either; the badge's own fill carries it. */
+:root[data-theme="dark"] .badge {
+  box-shadow: none;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .badge {
+    box-shadow: none;
+  }
+}
+/* Dark: the map's buttons get an edge, not only a shadow. */
+:root[data-theme="dark"] .map-btn,
+:root[data-theme="dark"] .fab {
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .map-btn,
+  :root:not([data-theme="light"]) .fab {
+    border: 1px solid rgba(255, 255, 255, 0.16);
+  }
+}
+/* Stop page: one 24px step between its blocks. */
+.stop > .section-title {
+  margin-top: 16px;
+}
+.stop > .provenance {
+  margin-top: 16px;
+}
+
+/* Help: the same rhythm as Settings and Report: 20px from the header, 32px between sections, nothing extra
+   under a section's last block. Section headings in the shared label style. */
+.help > .help-card:first-child,
+.help > :first-child {
+  margin-top: 20px;
+}
+.help .help-section > :last-child,
+.help .help-card > :last-child {
+  margin-bottom: 0;
+}
+.help > .help-section > .step-title {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--muted);
+  margin: 0 0 8px;
+}
+.help strong {
+  white-space: nowrap;
+}
+/* Settings: a note belongs to the card above it (8px), then the next section's label. */
+.setting-list + .fine,
+.segmented + .fine {
+  margin-top: 8px;
+  margin-bottom: 0;
+}
+/* Report: the same section gap as Settings. */
+.report-form fieldset {
+  margin-bottom: 24px;
+}
+/* Dark: the Paste button stands out of its card, as in light. */
+:root[data-theme="dark"] .help-card .help-action {
+  background: var(--surface);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .help-card .help-action {
+    background: var(--surface);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+  }
+}
+
+/* The other direction's stop: a 14px hollow ring at the foot of its tag, easy to find outdoors. */
+.close-other .close-pole::after {
+  width: 14px;
+  height: 14px;
+  left: -6px;
+  bottom: -7px;
+  background: var(--surface);
+  border: 3px solid var(--muted);
+}
+/* Dark: the close-up's Back pill gets an edge, like the map buttons. */
+:root[data-theme="dark"] .close-back {
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .close-back {
+    border: 1px solid rgba(255, 255, 255, 0.16);
+  }
+}
+
+/* The Leave now menu over the trips: what's under it steps back, so no half-hidden text shows beside it. */
+.results:has(.when-pop:not([hidden])) .options,
+.results:has(.when-pop:not([hidden])) .near-block {
+  opacity: 0.12;
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
+.trip-panel.when-pop {
+  width: min(280px, calc(100% - 32px));
+}
+/* Options: the first label as close to the top as in the time panel. */
+.trip-panel:not(.when-pop) > :first-child {
+  margin-top: 0;
+}
+.trip-panel:not(.when-pop) {
+  padding-top: 12px;
+}
+
+/* Ride's card: the destination wraps (big type), never cut. */
+.ride-bus-to {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  text-wrap: balance;
+}

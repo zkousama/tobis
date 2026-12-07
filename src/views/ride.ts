@@ -1,10 +1,10 @@
 import type { RideLeg } from "../router.ts";
-import { fmtDistance, fmtMinutes, t, toArrow, sep } from "../i18n.ts";
+import { fmtDistance, fmtMinutes, t, sep } from "../i18n.ts";
 import { h, lineBadge } from "../ui/dom.ts";
 import { canSpeak, say, setSpeaking, speaking } from "../speak.ts";
 import { RideTracker } from "../ride.ts";
 import { asked, flush, setSharing, shouldAsk } from "../triptimes.ts";
-import { bmap, meEndpoint, net, nm, ride, setRide, state, vTo } from "../app/state.ts";
+import { bmap, meEndpoint, net, nm, ride, setRide, state, vTo, toward } from "../app/state.ts";
 import { plan } from "../app/plan.ts";
 import { back } from "../app/nav.ts";
 import { mustCross, stopLine, variantOf } from "./common.ts";
@@ -30,7 +30,7 @@ function busRow(j: Journey, leg: RideLeg) {
     h(
       "div",
       { class: "ride-bus-main" },
-      h("span", { class: "ride-bus-to" }, `${toArrow()}\u00a0`, h("bdi", null, vTo(variantOf(leg)))),
+      h("span", { class: "ride-bus-to" }, toward(vTo(variantOf(leg)), false)),
       mins !== undefined ? h("span", { class: "ride-bus-every" }, every) : null,
     ),
     h(
@@ -125,15 +125,15 @@ export function rideBody(index: number) {
       const verb = cross ? t("rideCross") : !next ? t("rideWalkDest") : here ? t("rideWaitHere") : t("rideWalkStop");
       // At most 3 parts: what's beside the stop, how far, how long. The area and compass stay on Trip.
       const near = stop !== undefined ? stopLine(stop, true, false)?.textContent?.trim() : "";
-      const far = u.remaining !== undefined && u.me ? [fmtDistance(u.remaining), fmtMinutes(u.remaining / 1.25)] : [t("locating")];
+      const far = u.remaining !== undefined && u.me ? [fmtMinutes(u.remaining / 1.25), fmtDistance(u.remaining)] : [t("locating")];
       if (next && stop !== undefined) {
         const nl = net.lines[next.line];
         bmap?.setMeWalk(u.me ?? undefined, net.stops[stop].ll);
         // Within 300m of a stop that has a twin across the road, the twin is named too: the one not to wait at.
         const tw = net.stops[stop].tw;
         const away = tw !== undefined ? nl.variants.find((x) => x !== variantOf(next) && x.stops.includes(tw)) : undefined;
-        const twin = tw !== undefined && u.remaining !== undefined && u.remaining < 300 ? { ll: net.stops[tw].ll, text: t("otherDirection"), badge: away ? (nl.brt ? "Trambus" : nl.ref) : undefined, to: away ? `${toArrow()} ${vTo(away)}` : undefined } : undefined;
-        bmap?.setWaitTag({ ll: net.stops[stop].ll, text: t("waitHere"), colour: nl.colour, badge: nl.brt ? "Trambus" : nl.ref, to: `${toArrow()} ${vTo(variantOf(next))}`, twin });
+        const twin = tw !== undefined && u.remaining !== undefined && u.remaining < 300 ? { ll: net.stops[tw].ll, text: t("otherDirection"), badge: away ? (nl.brt ? "Trambus" : nl.ref) : undefined, to: away ? toward(vTo(away)) : undefined } : undefined;
+        bmap?.setWaitTag({ ll: net.stops[stop].ll, text: t("waitHere"), colour: nl.colour, badge: nl.brt ? "Trambus" : nl.ref, to: toward(vTo(variantOf(next))), twin });
       } else {
         bmap?.setWaitTag();
         bmap?.setMeWalk();
@@ -162,7 +162,7 @@ export function rideBody(index: number) {
           "div",
           { class: "ride-bus" },
           lineBadge(line.ref, line.colour, "lg"),
-          h("div", { class: "ride-bus-main" }, h("bdi", { class: "ride-bus-to" }, `${toArrow()} ${vTo(v)}`), u.nextStop !== undefined ? h("span", { class: "ride-bus-every" }, `${t("nextIs")} · ${nm(net.stops[u.nextStop].n)}`) : null),
+          h("div", { class: "ride-bus-main" }, h("span", { class: "ride-bus-to" }, toward(vTo(v), false)), u.nextStop !== undefined ? h("span", { class: "ride-bus-every" }, `${t("nextIs")} · ${nm(net.stops[u.nextStop].n)}`) : null),
         ),
         h(
           "div",

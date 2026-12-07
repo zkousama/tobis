@@ -36,3 +36,6 @@ export function departFor(net: Network, j: Journey, from: Date): Depart {
 export const shownDepart = new WeakMap<Journey, Depart>()
 /** The "up to N min" the Results card showed for a trip, so Trip shows the same. */
 export const shownUpTo = new WeakMap<Journey, number>();
+
+/** A trip's duration as the clock times on screen give it (10:05 → 10:43 is 38 min): cards, the map's labels and "+7 min" agree. */
+export const shownMinutes = (d: { leave: Date; arrive: Date }) => Math.max(1, Math.floor(d.arrive.getTime() / 60000) - Math.floor(d.leave.getTime() / 60000));

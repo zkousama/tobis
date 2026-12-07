@@ -1,9 +1,9 @@
 import type { LngLat } from "../geo.ts";
-import { fmtDistance, fmtMinutes, fmtStops, t, toArrow, sep } from "../i18n.ts";
+import { fmtDistance, fmtMinutes, fmtStops, t, sep } from "../i18n.ts";
 import { visible } from "../ui/colour.ts";
 import { h, icon, lineBadge } from "../ui/dom.ts";
 import { fmtDH } from "../fares.ts";
-import { keepName, net, nm, phrase, render, router, state, type Endpoint, vEnds, vTo } from "../app/state.ts";
+import { keepName, net, nm, phrase, render, router, state, type Endpoint, vEnds, vTo, toward } from "../app/state.ts";
 import { go } from "../app/nav.ts";
 import { catchBusHere, plan, setEndpoint } from "../app/plan.ts";
 import { clock } from "./tripopts.ts";
@@ -19,7 +19,7 @@ export function linesBody() {
     const title = keepName(l.brt ? `${t("brt")}${sep()}${vEnds(v)}` : vEnds(v));
     // How often (the figure the stop page gives), then the fare when it's published.
     const often = l.taxi ? null : l.headway ? t("everyN", l.headway) : t("everyAbout", Math.max(1, Math.round((waitFor(l) * 2) / 60)));
-    const meta = [often, fare].filter(Boolean).join(sep()) || t("fareUnknown");
+    const meta = [often, fare ?? t("fareUnknown")].filter(Boolean).join(sep());
     // What a search matches: the number, the ends, and every stop's name.
     const words = [l.ref, l.brt ? t("brt") : "", ...l.variants.flatMap((x) => [vEnds(x), ...x.stops.map((s) => nm(net.stops[s].n))])].join(" ").toLowerCase();
     const li_ = h(
@@ -71,7 +71,7 @@ export function lineBody(li: number, vi: number) {
                 // Screen readers hear "direction Taghazout"; the eye sees the arrow.
                 "aria-label": `${t("towards")} ${vTo(x)}`,
               },
-              h("bdi", null, `${toArrow()} ${vTo(x)}`),
+              h("span", null, toward(vTo(x))),
             ),
           ),
         )
@@ -99,7 +99,7 @@ export function lineBody(li: number, vi: number) {
             h(
               "li",
               { class: i === 0 || i === v.stops.length - 1 ? "end" : "" },
-              h("button", { class: "row", onclick: () => go({ name: "stop", stop: s }) }, h("span", { class: "row-main" }, h("span", null, nm(net.stops[s].n)), stopLine(s, false)), icon.chevron()),
+              h("button", { class: "row", onclick: () => go({ name: "stop", stop: s }) }, h("span", { class: "row-main" }, h("span", null, nm(net.stops[s].n)), i > 0 && net.stops[v.stops[i - 1]].area === net.stops[s].area ? null : stopLine(s, false)), icon.chevron()),
             ),
           ),
         ),
@@ -137,8 +137,8 @@ export function stopBody(si: number) {
           h(
             "button",
             { class: "row", onclick: () => go({ name: "line", line: li, variant: vi }) },
-            lineBadge(l.ref, l.colour),
-            h("span", { class: "row-main stop-row" }, h("bdi", null, `${toArrow()} ${keepName(vTo(v))}`), when),
+            h("span", { class: "badge-col" }, l.brt ? h("span", { class: "badge brt-tile", style: `--c:${l.colour}` }, icon.tram()) : lineBadge(l.ref, l.colour)),
+            h("span", { class: "row-main stop-row" }, h("span", null, toward(vTo(v))), when),
             icon.chevron(),
           ),
         );
@@ -174,7 +174,7 @@ export function endpointButtons(ep: Endpoint) {
     "div",
     { class: "actions two" },
     h("button", { class: "btn", onclick: () => setEndpoint("from", ep) }, icon.origin(), t("fromHere")),
-    h("button", { class: "btn btn-primary", onclick: () => setEndpoint("to", ep) }, icon.dest(), t("toHere")),
+    h("button", { class: "btn", onclick: () => setEndpoint("to", ep) }, icon.dest(), t("toHere")),
   );
 }
 

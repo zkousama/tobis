@@ -398,10 +398,10 @@ export class BusMap {
       filter: ["==", ["geometry-type"], "Point"],
       paint: {
         // The line's 2 ends: bigger and filled; the stops between: white with a ring in the line's colour.
-        "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, ["case", ["boolean", ["get", "end"], false], 6, 3.5], 16, ["case", ["boolean", ["get", "end"], false], 9, 6]],
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, ["case", ["boolean", ["get", "end"], false], 6, 2], 13, ["case", ["boolean", ["get", "end"], false], 7, 2.6], 16, ["case", ["boolean", ["get", "end"], false], 9, 6]],
         "circle-color": ["case", ["boolean", ["get", "end"], false], ["get", "colour"], P.stop],
         "circle-stroke-color": ["case", ["boolean", ["get", "end"], false], P.stop, ["get", "colour"]],
-        "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 11, 2, 16, ["case", ["boolean", ["get", "end"], false], 2, 3]],
+        "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 11, ["case", ["boolean", ["get", "end"], false], 2, 1.25], 16, ["case", ["boolean", ["get", "end"], false], 2, 3]],
       },
     });
     // The line's 2 ends, named, in the same placement as every other label.
@@ -617,7 +617,7 @@ export class BusMap {
   setPins(origin?: LngLat, dest?: LngLat, labels?: { origin: string; dest: string }) {
     this.clearMarkers();
     // Start and destination at the same spot: the destination's pin alone (one marker per place).
-    if (origin && dest && dist(origin, dest) < 20) origin = undefined;
+    if (origin && dest && dist(origin, dest) < 20) dest = undefined;
     this.startLl = origin;
     this.startMk = origin ? this.marker(origin, pin("origin", labels?.origin), "center") : undefined;
     this.boardLl = undefined;
@@ -763,13 +763,18 @@ export class BusMap {
     });
     this.lastFocus = { type: "FeatureCollection", features };
     (this.map.getSource("focus") as GeoJSONSource | undefined)?.setData(this.lastFocus);
-    if (this.map.getLayer("bus-lines")) this.map.setLayoutProperty("bus-lines", "visibility", features.length ? "none" : "visible");
+    // Only this stop's lines and its own pin: the other stops' rings, unnamed, would only crowd it.
+    for (const id of ["bus-lines", "bus-stops", "bus-stop-labels"]) if (this.map.getLayer(id)) this.map.setLayoutProperty(id, "visibility", features.length ? "none" : "visible");
   }
   /** The stop page's stop: the same pin as where you get on, centred. */
   private focusMk?: maplibregl.Marker;
-  focusStop(ll?: LngLat, colour = "#1f56a8") {
+  private focusName?: maplibregl.Marker;
+  focusStop(ll?: LngLat, colour = "#1f56a8", name?: string) {
     this.focusMk?.remove();
+    this.focusName?.remove();
     this.focusMk = ll ? new maplibregl.Marker({ element: boardPin(colour), anchor: "center" }).setLngLat(ll).addTo(this.map) : undefined;
+    // The stop named on its map, in the trip's stop label style.
+    this.focusName = ll && name ? new maplibregl.Marker({ element: badge(name, colour, "alight"), anchor: "bottom", offset: [0, -16] }).setLngLat(ll).addTo(this.map) : undefined;
   }
   clearFocus() {
     this.focusStop();
@@ -937,7 +942,7 @@ export class BusMap {
       }
     const segHits = (r: DOMRect, pad: number, kinds: string[]) => segs.some(([x1, y1, x2, y2, k]) => kinds.includes(k) && segRect(x1, y1, x2, y2, r.left - pad, r.top - pad, r.right + pad, r.bottom + pad));
     const placed: DOMRect[] = [];
-    const overlaps = (r: DOMRect) => placed.some((o) => r.left < o.right + 6 && o.left < r.right + 6 && r.top < o.bottom + 6 && o.top < r.bottom + 6);
+    const overlaps = (r: DOMRect) => placed.some((o) => r.left < o.right + 12 && o.left < r.right + 12 && r.top < o.bottom + 12 && o.top < r.bottom + 12);
     const tags = marks.map((mk) => mk.getElement()).filter((el) => el.classList.contains("close-tag"));
     // Most important first: where to wait, the other direction, the start, then the places.
     const rank = (el: HTMLElement) => ["close-here", "close-other", "close-start", "close-place"].findIndex((c) => el.classList.contains(c));
@@ -952,17 +957,21 @@ export class BusMap {
       const w = label.getBoundingClientRect().width;
       const foot = el.getBoundingClientRect();
       const fx = (foot.left + foot.right) / 2, fy = foot.bottom;
-      // Which side is away from the route: where the route runs in the band above the point, where the card
-      // goes (not the route's own stub at the stop).
+      // The card goes on its point's own side of the road: where the route runs level with the point
+      // (its stub to the stop included), else in the band above it, where the card goes.
       let away = 1;
-      const xs: number[] = [];
-      for (const [x1, y1, x2, y2, k] of segs) {
-        if (k !== "ride") continue;
-        for (let f = 0; f <= 1; f += 0.1) {
-          const x = x1 + (x2 - x1) * f, y = y1 + (y2 - y1) * f;
-          if (y < fy - 24 && y > fy - 200) xs.push(x);
+      const band = (lo: number, hi: number) => {
+        const xs: number[] = [];
+        for (const [x1, y1, x2, y2, k] of segs) {
+          if (k !== "ride") continue;
+          for (let f = 0; f <= 1; f += 0.1) {
+            const x = x1 + (x2 - x1) * f, y = y1 + (y2 - y1) * f;
+            if (y > fy - hi && y < fy - lo && Math.hypot(x - fx, y - fy) > 6) xs.push(x);
+          }
         }
-      }
+        return xs;
+      };
+      const xs = band(-60, 60).length ? band(-60, 60) : band(24, 200);
       if (xs.length) away = fx >= xs.reduce((a, b) => a + b, 0) / xs.length ? 1 : -1;
       const lean = Math.max(0, w / 2 - 16);
       const sides = [away * lean, -away * lean, 0];
@@ -975,7 +984,7 @@ export class BusMap {
           el.style.setProperty("--dx", `${dx}px`);
           el.style.setProperty("--pole", `${pole}px`);
           const r = label.getBoundingClientRect();
-          const bad = (segHits(r, el.classList.contains("close-start") ? 6 : 8, kinds) ? 2 : 0) + (overlaps(r) ? 3 : 0) + (r.left < 16 || r.right > W - 16 || r.top < top || r.bottom > bottom ? 1 : 0);
+          const bad = (segHits(r, el.classList.contains("close-start") ? 12 : 14, kinds) ? 2 : 0) + (overlaps(r) ? 3 : 0) + (r.left < 16 || r.right > W - 16 || r.top < top || r.bottom > bottom ? 1 : 0);
           if (bad < bestBad) {
             bestBad = bad;
             chosen = [dx, pole];

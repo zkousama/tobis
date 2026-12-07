@@ -1,10 +1,10 @@
 import { waitFor, type Journey, type RideLeg } from "../router.ts";
 import { bearing, dist, projectNear, sliceLine, type LngLat } from "../geo.ts";
-import { fmtDistance, fmtMinutes, fmtStops, getLang, t, toArrow, sep } from "../i18n.ts";
+import { fmtDistance, fmtMinutes, fmtStops, getLang, t, sep } from "../i18n.ts";
 import { h, icon, lineBadge } from "../ui/dom.ts";
 import { visible } from "../ui/colour.ts";
 import { fareFor, fmtDH, hasCard } from "../fares.ts";
-import { bmap, net, nm, render, state, vTo } from "../app/state.ts";
+import { bmap, net, nm, render, state, vTo, toward } from "../app/state.ts";
 import { go, setSheet } from "../app/nav.ts";
 import { rideRefs, startTime, tripHash } from "../app/plan.ts";
 import { clock } from "./tripopts.ts";
@@ -104,8 +104,8 @@ function showStop(stop: number, leg: RideLeg) {
     badge: line.brt ? "Trambus" : line.ref,
     colour: line.colour,
     twin: twin ? { ll: twin.ll, text: t("otherDirection"), badge: away ? (line.brt ? "Trambus" : line.ref) : undefined } : undefined,
-    twinTo: away ? `${toArrow()} ${vTo(away)}` : undefined,
-    to: `${toArrow()} ${vTo(variantOf(leg))}`,
+    twinTo: away ? toward(vTo(away)) : undefined,
+    to: toward(vTo(variantOf(leg))),
     go: { text: t("startTrip"), onclick: () => go({ name: "ride", index: state.journeys.findIndex((x) => x.legs.includes(leg)) }) },
     landmarks: places.map((p) => ({ ll: p.ll, text: nm(p.n), below: !!from && dist(p.ll, from.ll) < 60 })),
     path: lead(leg),
@@ -172,7 +172,7 @@ export function tripBody(index: number) {
         : line.headway
           ? t("noteWait", line.headway)
           : // The frequency first, as Ride says it, then what it means for the wait.
-            `${t("everyAbout", Math.max(1, Math.round((waitFor(line) * 2) / 60)))}${sep()}${t("avgWait", fmtMinutes(waitFor(line)))}`;
+            [t("everyAbout", Math.max(1, Math.round((waitFor(line) * 2) / 60))), t("avgWait", fmtMinutes(waitFor(line)))].map((x) => x.replace(/ /g, "\u00a0")).join(sep());
     steps.push(
       h(
         "li",
@@ -183,7 +183,7 @@ export function tripBody(index: number) {
           { class: "tl-main" },
           stopName(boardStop, leg),
           // The bus to take here and where it goes: the same "[3] → Vallée des Oiseaux" as on Ride.
-          h("div", { class: "tl-board" }, lineBadge(line.ref, line.colour, "sm"), h("bdi", null, `${toArrow()} ${vTo(v)}`)),
+          h("div", { class: "tl-board" }, lineBadge(line.ref, line.colour, "sm"), h("span", null, toward(vTo(v)))),
           stopLine(boardStop),
           note(icon.clock(), waitNote),
           firstRide ? h("button", { class: "link tl-other", onclick: () => go({ name: "pickStop", which: "board" }) }, t("otherStop")) : null,
