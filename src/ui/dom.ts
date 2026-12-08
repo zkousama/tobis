@@ -77,11 +77,9 @@ const ghMark = () => {
 // Icons: Tabler Icons (MIT, tabler.io/icons), one set drawn on the same 24px grid with the
 // same 2px rounded stroke. Only these are bundled. Arrows that point along the reading
 // direction flip in Darija.
-const TRAMBUS =
-  '<svg viewBox="0 0 32 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-  '<path d="M5 17H2V6a1 1 0 0 1 1-1h11l1.5 1.5L17 5h8a5 7 0 0 1 5 7v5h-2M24 17h-3M17 17l-1.5-1.5L14 17H9"/><path d="M15.5 6.5v9"/>' +
-  '<path d="M2 10h23"/><path d="M24 5l1.5 7H30"/><path d="M7 5v5M11 5v5M20 5v5"/>' +
-  '<circle cx="7" cy="17" r="2"/><circle cx="19" cy="17" r="2"/><circle cx="26" cy="17" r="2"/></svg>';
+export const TRAMBUS =
+  '<svg viewBox="0 0 32 24">' +
+  '<path fill="currentColor" fill-rule="evenodd" d="M3.5 5H25c3.3 0 5.5 2.6 5.5 6v4.5a2 2 0 0 1-2 2h-1.5a3 3 0 0 0-6 0h-10a3 3 0 0 0-6 0h-0.5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3.6 7.3h20v4.2h-20zM25.2 7.3h.5c1.9 0 3.3 1.9 3.5 4.9h-4zM3.6 13.3h25.1v1.3H3.6z"/><circle fill="currentColor" cx="7.5" cy="17.5" r="2.1"/><circle fill="currentColor" cx="24" cy="17.5" r="2.1"/></svg>';
 const tabler = (raw: string, cls = "icon") => () => {
   const s = document.createElement("span");
   s.className = cls;
@@ -165,8 +163,8 @@ export const icon = {
   dest: tabler(destSvg, "icon icon-dest"), // where you're going: a filled pin
   whatsapp: tabler(whatsappSvg),
   repeat: tabler(repeatSvg),
-  // The Trambus: an articulated bus, drawn on the bus icon's frame (same height, wheels and windscreen)
-  // but longer, with a joint and 3 wheels, so it reads as a bus and never as the regular one.
+  // The Trambus: a long, sleek bus (rounded nose, one band of glass, a stripe), filled to match a line
+  // number's weight in a badge, a third longer than it is tall. Sized by --tb.
   tram: tabler(TRAMBUS, "icon icon-trambus"),
   caretDown: tabler(caretDownSvg),
   caretUp: tabler(caretUpSvg),

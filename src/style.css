@@ -649,12 +649,6 @@ button:active,
   font-size: var(--t-title);
   border-radius: 10px;
 }
-.badge-brt {
-  padding-inline: 10px;
-}
-.badge-lg.badge-brt {
-  padding-inline: 14px;
-}
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .badge {
     box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14);
@@ -2629,10 +2623,6 @@ dialog.report .sheet-handle {
   min-width: 36px;
   padding: 0;
 }
-.brt-tile .icon {
-  width: 18px;
-  height: 18px;
-}
 /* A stop's lines: the next one in minutes, then the clock times. */
 .stop-when {
   display: flex;
@@ -2803,22 +2793,22 @@ body:has(dialog[open]) .map-btn,
 
 /* The Trambus badge: its glyph, the size of a number badge (S 14px, M 18px, L 24px glyph). */
 .badge-brt {
-  padding: 0;
+  padding: 0 8px;
+  --tb: 17px;
 }
-.badge-brt .icon,
-.badge-brt svg {
-  width: 18px;
-  height: 18px;
+.badge-sm.badge-brt {
+  padding: 0 5px;
+  --tb: 13px;
 }
-.badge-sm.badge-brt .icon,
-.badge-sm.badge-brt svg {
-  width: 14px;
-  height: 14px;
+.badge-lg.badge-brt {
+  padding: 0 12px;
+  --tb: 23px;
 }
-.badge-lg.badge-brt .icon,
-.badge-lg.badge-brt svg {
-  width: 24px;
-  height: 24px;
+.brt-tile {
+  --tb: 17px;
+}
+.map-line {
+  --tb: 13px;
 }
 
 .badge-taxi {
@@ -3872,10 +3862,6 @@ button.map-chip {
   font: 700 0.75rem var(--font);
   font-variant-numeric: tabular-nums;
 }
-.map-line svg {
-  width: 14px;
-  height: 14px;
-}
 /* A stop's name (where you get off, the stop page) is a plain label; where you get on, the line's badge. */
 .stop-badge {
   pointer-events: none;
@@ -4229,8 +4215,13 @@ button.map-chip {
   visibility: hidden;
 }
 
-/* The Trambus icon is the bus icon's height, a third longer (it's an articulated bus). */
+/* The Trambus icon, wherever it is: 4 wide for 3 tall, its height set by the badge or chip it's in. */
 span.icon.icon-trambus {
   width: auto;
+  height: var(--tb, 20px);
   aspect-ratio: 4 / 3;
+}
+span.icon.icon-trambus svg {
+  width: 100%;
+  height: 100%;
 }

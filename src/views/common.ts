@@ -21,17 +21,6 @@ export function header(title: Node | string, sub?: Node | string | null) {
   );
 }
 
-export function dataNote() {
-  const d = net.osmTimestamp ? new Date(net.osmTimestamp) : undefined;
-  const lang = getLang() === "ar" ? "ar-MA" : getLang();
-  return h(
-    "p",
-    { class: "fine" },
-    h("a", { href: "https://www.openstreetmap.org/copyright", target: "_blank", rel: "noopener" }, "© OpenStreetMap"),
-    ` · Protomaps · Overture. ${t("dataFrom")} ${d ? d.toLocaleDateString(lang, { day: "numeric", month: "short", year: "numeric" }) : "?"}. ${t("estimates")}`,
-  );
-}
-
 export function linesAt(stop: number, max = 99) {
   const refs = new Map<number, string>();
   const s = net.stops[stop];

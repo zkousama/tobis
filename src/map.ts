@@ -4,8 +4,7 @@ import { PMTiles, Protocol } from "pmtiles";
 import { RangeOrWholeSource } from "./tilesource.ts";
 import { isDark, onThemeChange } from "./theme.ts";
 import { badgeFill, visible } from "./ui/colour.ts";
-import { STOP_GLYPH, towardEl } from "./ui/dom.ts";
-import tramSvg from "../node_modules/@tabler/icons/icons/outline/train.svg?raw";
+import { STOP_GLYPH, TRAMBUS, towardEl } from "./ui/dom.ts";
 import { layers, namedFlavor } from "@protomaps/basemaps";
 // The package only exports its source entry, so point at the built file directly.
 import rtlPluginUrl from "../node_modules/@mapbox/mapbox-gl-rtl-text/dist/mapbox-gl-rtl-text.js?url";
@@ -1036,7 +1035,7 @@ function lineChip(ref: string, colour: string) {
   b.style.setProperty("--c", f.bg);
   b.style.setProperty("--t", f.text);
   if (ref === "Trambus" || ref === "BHNS") {
-    b.innerHTML = tramSvg;
+    b.innerHTML = `<span class="icon icon-trambus" aria-hidden="true">${TRAMBUS}</span>`;
     b.setAttribute("aria-label", "Trambus");
   } else b.textContent = ref;
   return b;

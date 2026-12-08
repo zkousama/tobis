@@ -7,7 +7,7 @@ import { offline } from "../app/chrome.ts";
 import { install, installEvent, isIos, standalone } from "../app/install.ts";
 import { go } from "../app/nav.ts";
 import { replan, skipBrt } from "../app/plan.ts";
-import { dataNote, header, reportUrl, segmented, settingToggle } from "./common.ts";
+import { header, reportUrl, segmented, settingToggle } from "./common.ts";
 import { flush, setSharing, sharing } from "../triptimes.ts";
 
 export function installBlock() {
@@ -92,9 +92,7 @@ export function aboutBody() {
     h("h3", { class: "section-title label" }, t("helpInstallTitle")),
     installBlock(),
     h("button", { class: "cta", onclick: () => go({ name: "help" }) }, h("span", { class: "plus" }, "?"), t("helpLink")),
-    h("p", null, t("aboutText")),
-    dataNote(),
-    h("p", { class: "fine" }, [t("dataAlsa"), t("dataAmalway"), t("dataOverture")].join(sep())),
+    h("p", { class: "fine" }, [t("dataAlsa"), t("dataAmalway")].join(sep())),
     h(
       "p",
       { class: "fine" },

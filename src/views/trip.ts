@@ -9,7 +9,7 @@ import { go } from "../app/nav.ts";
 import { rideRefs, startTime, tripHash } from "../app/plan.ts";
 import { clock } from "./tripopts.ts";
 import { openStreet, streetAt, streetView } from "./street.ts";
-import { departFor, shownDepart, shownUpTo } from "../depart.ts";
+import { departFor, shownDepart } from "../depart.ts";
 import { cardNote, header, journeyFare, legChips, lineNotices, mustCross, stopLine, variantOf } from "./common.ts";
 
 export const DIRS = {
@@ -187,7 +187,7 @@ export function tripBody(index: number) {
         h(
           "span",
           { class: "trip-sum-meta" },
-          [(shownUpTo.get(j) ?? 0) > tripSpan(j).minutes + 1 ? t("upTo", `\u2066${shownUpTo.get(j)}\u2069 ${t("min")}`) : null, `${fmtDistance(j.walkMetres)} ${t("walkMin")}`, fare ? fmtDH(fare) : null].filter(Boolean).join(sep()),
+          [`${fmtDistance(j.walkMetres)} ${t("walkMin")}`, fare ? fmtDH(fare) : null].filter(Boolean).join(sep()),
         ),
       ),
       h("a", { class: "icon-btn share-wa", href: whatsappUrl(j), target: "_blank", rel: "noopener", "aria-label": t("shareWhatsApp") }, icon.whatsapp()),
@@ -201,6 +201,5 @@ export function tripBody(index: number) {
       firstBoard && net.stops[firstBoard.stop].hd !== undefined ? h("button", { class: "btn btn-secondary", onclick: () => showStop(firstBoard.stop, firstBoard.leg) }, icon.stop(), t("seeStop")) : null,
     ),
     h("ol", { class: "timeline" }, steps),
-    h("p", { class: "fine" }, t("estimates")),
   );
 }

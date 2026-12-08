@@ -9,8 +9,8 @@ import { net, nm, router, state } from "../app/state.ts";
 import { go } from "../app/nav.ts";
 import { recents, setEndpoint, startTime } from "../app/plan.ts";
 import { clock, tripControls } from "./tripopts.ts";
-import { departFor, shownDepart, shownMinutes, shownUpTo } from "../depart.ts";
-import { cardDue, dataNote, legChips, linesAt, mustCross, previewTrip, stopLine } from "./common.ts";
+import { departFor, shownDepart, shownMinutes } from "../depart.ts";
+import { cardDue, legChips, linesAt, mustCross, previewTrip, stopLine } from "./common.ts";
 
 export function resultsBody() {
   const to = state.to;
@@ -79,12 +79,11 @@ export function resultsBody() {
         h("div", { class: "tip-actions" }, h("button", { class: "btn btn-small btn-primary", onclick: () => go({ name: "search", field: "from" }) }, t("changeStart")), h("button", { class: "btn btn-small", onclick: () => go({ name: "lines" }) }, t("seeLines"))),
       ),
       nearBlock,
-      dataNote(),
     );
   // No bus within the usual walk: say how far the first stop is, before the options.
   const firstWalk = state.journeys.find((j) => j.rides > 0)?.legs[0];
   const longWalk = state.widened && firstWalk?.kind === "walk" ? h("p", { class: "tip tip-walk" }, icon.walk(), h("small", null, t("longWalk", fmtMinutes(firstWalk.seconds)))) : null;
-  return h("div", { class: "results" }, tripControls(), compareBlock(longWalk), nearBlock, dataNote());
+  return h("div", { class: "results" }, tripControls(), compareBlock(longWalk), nearBlock);
 }
 
 // ---------- comparing every way to get there ----------
@@ -220,9 +219,6 @@ export function optionRow(o: Option, first: boolean, tags: string[], _longest: n
         ? // A bus or Trambus fare is published: no "about". A taxi's is an estimate.
           `${o.kind === "transit" || o.kind === "walk" ? "" : "≈ "}${fmtDH(o.cost.low)}${o.perCar ? ` ${t("perCar")}` : ""}`
         : `≈ ⁦${o.cost.low}–${o.cost.high} DH⁩`;
-  const hi = Math.max(1, Math.round(o.range[1] / 60));
-  if (j) shownUpTo.set(j, hi);
-  const range = hi > when.minutes + 1 ? t("upTo", `\u2066${hi}\u2069 ${t("min")}`) : null;
   const card = cardDue(j);
   const body = [
     tags.length ? h("div", { class: "opt-tags" }, tags.map((x) => h("span", { class: `opt-tag${x === t("nightUnsure") ? " opt-tag-warn" : ""}` }, x))) : null,
@@ -237,12 +233,12 @@ export function optionRow(o: Option, first: boolean, tags: string[], _longest: n
     h("div", { class: "opt-row" }, head, h("span", { class: "ticket-fare" }, price, card ? h("span", { class: "fare-card" }, t("cardPlus", fmtDH(card))) : null)),
     // 3: where to get on, and which side of the road.
     when.catchLine ? h("p", { class: "opt-catch" }, icon.stop(), h("span", null, when.catchLine)) : null,
-    // 4: how often it comes and how long it can take; on the others, what this one costs you.
-    when.walkLine || range || trade
+    // 4: how often it comes; on the others, what this one costs you.
+    when.walkLine || trade
       ? h(
           "div",
           { class: "opt-row opt-meta" },
-          h("span", null, when.walkLine || range ? icon.repeat() : null, [when.walkLine, range].filter(Boolean).join(sep())),
+          when.walkLine ? h("span", null, icon.repeat(), when.walkLine) : null,
           trade ? h("span", { class: "opt-trade" }, trade) : null,
         )
       : null,

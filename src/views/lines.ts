@@ -147,7 +147,6 @@ export function stopBody(si: number) {
         );
       }),
     ),
-    serving.some(({ li }) => net.lines[li].hours) ? h("p", { class: "fine stop-foot" }, t("passesNote")) : null,
     // Departures first, as a transit app's stop card; then what you can do from here.
     endpointButtons({ ll: s.ll, label: s.n, kind: "stop" }),
     state.from && state.to

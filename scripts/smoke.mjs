@@ -927,7 +927,8 @@ async function runProfile(P) {
     await until("the stop", () => document.querySelector(".stop"));
     const passes = await until("passing times", () => document.querySelector(".stop-when small")?.textContent);
     ok(/10:\d\d.*10:\d\d/.test(passes), `passes at 10:00 are "${passes}"`);
-    ok(/estimées/.test(await text(".stop .fine")), "no 'estimated' note");
+    // Estimated, and said so by the wording itself ("environ"), not by a note under the list.
+    ok(/environ/.test(await text(".stop-when")), "the next passage doesn't read as approximate");
     await audit("stop with passing times");
   });
 
