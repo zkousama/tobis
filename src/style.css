@@ -4215,13 +4215,15 @@ button.map-chip {
   visibility: hidden;
 }
 
-/* The Trambus icon, wherever it is: 4 wide for 3 tall, its height set by the badge or chip it's in. */
+/* The Trambus icon, wherever it is: 4 wide for 3 tall, its height set by the badge or chip it's in.
+   Both sizes are explicit: Safari stretches an auto width to the whole row instead of following aspect-ratio. */
 span.icon.icon-trambus {
-  width: auto;
+  width: calc(var(--tb, 20px) * 4 / 3);
   height: var(--tb, 20px);
-  aspect-ratio: 4 / 3;
+  flex: none;
 }
 span.icon.icon-trambus svg {
+  display: block;
   width: 100%;
   height: 100%;
 }
