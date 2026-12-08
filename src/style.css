@@ -4228,3 +4228,9 @@ button.map-chip {
 .in-street #app > .topbar {
   visibility: hidden;
 }
+
+/* The Trambus icon is the bus icon's height, a third longer (it's an articulated bus). */
+span.icon.icon-trambus {
+  width: auto;
+  aspect-ratio: 4 / 3;
+}

@@ -39,7 +39,6 @@ import roadSvg from "../../node_modules/@tabler/icons/icons/outline/road.svg?raw
 import destSvg from "../../node_modules/@tabler/icons/icons/filled/map-pin.svg?raw";
 import whatsappSvg from "../../node_modules/@tabler/icons/icons/outline/brand-whatsapp.svg?raw";
 import repeatSvg from "../../node_modules/@tabler/icons/icons/outline/repeat.svg?raw";
-import tramSvg from "../../node_modules/@tabler/icons/icons/outline/train.svg?raw";
 import caretDownSvg from "../../node_modules/@tabler/icons/icons/outline/chevron-down.svg?raw";
 import caretUpSvg from "../../node_modules/@tabler/icons/icons/outline/chevron-up.svg?raw";
 
@@ -78,6 +77,11 @@ const ghMark = () => {
 // Icons: Tabler Icons (MIT, tabler.io/icons), one set drawn on the same 24px grid with the
 // same 2px rounded stroke. Only these are bundled. Arrows that point along the reading
 // direction flip in Darija.
+const TRAMBUS =
+  '<svg viewBox="0 0 32 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+  '<path d="M5 17H2V6a1 1 0 0 1 1-1h11l1.5 1.5L17 5h8a5 7 0 0 1 5 7v5h-2M24 17h-3M17 17l-1.5-1.5L14 17H9"/><path d="M15.5 6.5v9"/>' +
+  '<path d="M2 10h23"/><path d="M24 5l1.5 7H30"/><path d="M7 5v5M11 5v5M20 5v5"/>' +
+  '<circle cx="7" cy="17" r="2"/><circle cx="19" cy="17" r="2"/><circle cx="26" cy="17" r="2"/></svg>';
 const tabler = (raw: string, cls = "icon") => () => {
   const s = document.createElement("span");
   s.className = cls;
@@ -161,7 +165,9 @@ export const icon = {
   dest: tabler(destSvg, "icon icon-dest"), // where you're going: a filled pin
   whatsapp: tabler(whatsappSvg),
   repeat: tabler(repeatSvg),
-  tram: tabler(tramSvg),
+  // The Trambus: an articulated bus, drawn on the bus icon's frame (same height, wheels and windscreen)
+  // but longer, with a joint and 3 wheels, so it reads as a bus and never as the regular one.
+  tram: tabler(TRAMBUS, "icon icon-trambus"),
   caretDown: tabler(caretDownSvg),
   caretUp: tabler(caretUpSvg),
 };
