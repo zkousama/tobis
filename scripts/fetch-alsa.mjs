@@ -29,7 +29,10 @@ async function get(cmd, body) {
 const pause = () => new Promise((r) => setTimeout(r, 700)); // be gentle with their server
 
 await mkdir(OUT, { recursive: true });
-const lines = JSON.parse(await get("MarruecosGetLinesFromCityResourceCommand"));
+const first = await get("MarruecosGetLinesFromCityResourceCommand");
+// ALSA's site can answer scripts with a bot check page instead of the data: say so, and stop.
+if (/^\s*<html/i.test(first)) throw new Error("ALSA's site answered with its bot check page, not the data: it isn't open to scripts right now. The current copy is unchanged.");
+const lines = JSON.parse(first);
 await writeFile(`${OUT}/lines.json`, JSON.stringify(lines));
 console.log(`${lines.lines.length} lines`);
 
