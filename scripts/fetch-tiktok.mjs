@@ -10,6 +10,8 @@
 //     longest-watched first, until <minutes> of video: run the full read first
 //   APIFY_TOKEN=... node scripts/fetch-tiktok.mjs --search [videos per search, default 25]
 //     other accounts: Agadir bus searches and hashtags (SEARCHES below), into tiktok-search.json
+//   APIFY_TOKEN=... node scripts/fetch-tiktok.mjs --sources [videos per account, default 30]
+//     the accounts kept as regular sources (SOURCES below), newest first, into tiktok-sources.json
 //   APIFY_TOKEN=... node scripts/fetch-tiktok.mjs --from-run <run id>
 //     reads an earlier run's results again (free: nothing is scraped or transcribed)
 //
@@ -22,6 +24,15 @@ export const ACCOUNT = "salah.barni7";
 const DIR = "data/council/inbox";
 const OUT = `${DIR}/tiktok-${ACCOUNT}.json`;
 const OUT_SEARCH = `${DIR}/tiktok-search.json`;
+const OUT_SOURCES = `${DIR}/tiktok-sources.json`;
+// Accounts read once a month as sources (chosen 2026-12-08). What they say is a claim of the type given:
+// a rider's report never changes the data alone.
+export const SOURCES = {
+  souhail_30186: "rider", // passes on ALSA's announcements: new lines, route changes, night buses
+  agadirotrement: "rider", // practical tips in French: Aerobus, beach lines, Trambus fares
+  "magadir.magazine": "press", // local news
+  "amalway.agadir": "rider", // signs as Agadir Mobilité; kept as a rider until shown to be official
+};
 // What riders and bus fans post under: the lines, the Trambus, the airport bus, and the open questions.
 export const SEARCHES = {
   searchQueries: ["طوبيس أكادير", "حافلات أكادير", "أمل واي أكادير", "amalway agadir", "bus agadir alsa", "طوبيس 37 أكادير", "مطار أكادير طوبيس", "8B أكادير", "باص واي أكادير", "محطات أمل واي"],
@@ -153,8 +164,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   if (!token) throw new Error("set APIFY_TOKEN (Apify console → Settings → API & Integrations)");
   const fromRun = process.argv[2] === "--from-run" ? process.argv[3] : undefined;
   if (process.argv[2] === "--from-run" && !/^\w+$/.test(fromRun ?? "")) throw new Error("give the run id Apify printed");
-  const search = process.argv[2] === "--search";
-  const out = search ? OUT_SEARCH : OUT;
+  const sources = process.argv[2] === "--sources";
+  const search = process.argv[2] === "--search" || sources;
+  const out = sources ? OUT_SOURCES : search ? OUT_SEARCH : OUT;
   const own = process.argv[2] === "--own-voice";
   const transcribe = process.argv[2] === "--transcribe" || own;
   let urls = process.argv[2] === "--transcribe" ? process.argv.slice(3) : [];
@@ -170,14 +182,17 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   if (transcribe && !urls.length) throw new Error("give the video links to transcribe");
   if (urls.some((u) => !/^https:\/\/(www\.)?tiktok\.com\/@[\w.]+\/video\/\d+/.test(u))) throw new Error("those aren't TikTok video links");
   const count = transcribe ? urls.length : search ? Number(process.argv[3] || 25) : Number(process.argv[2] || 300);
-  if (search) {
+  if (sources) console.log(`reading ${Object.keys(SOURCES).length} accounts, up to ${Object.keys(SOURCES).length * count} videos (about $${(Object.keys(SOURCES).length * count * 0.003).toFixed(2)} on the free plan)`);
+  else if (search) {
     const n = (SEARCHES.searchQueries.length + SEARCHES.hashtags.length) * count;
     console.log(`searching ${SEARCHES.searchQueries.length} phrases and ${SEARCHES.hashtags.length} hashtags, up to ${n} videos (about $${(n * 0.003).toFixed(2)} on the free plan)`);
   }
 
   const api = (path, init = {}) =>
     fetch(`https://api.apify.com/v2${path}`, { ...init, headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, signal: AbortSignal.timeout(60_000) });
-  const [actor, input] = search
+  const [actor, input] = sources
+    ? ["clockworks~tiktok-profile-scraper", { profiles: Object.keys(SOURCES), resultsPerPage: count, profileSorting: "latest", downloadSubtitlesOptions: "DOWNLOAD_SUBTITLES", shouldDownloadVideos: false }]
+    : search
     ? ["clockworks~tiktok-scraper", { ...SEARCHES, resultsPerPage: count, searchSection: "/video", downloadSubtitlesOptions: "DOWNLOAD_SUBTITLES", shouldDownloadVideos: false }]
     : transcribe
     ? ["clockworks~tiktok-scraper", { postURLs: urls, resultsPerPage: urls.length, downloadSubtitlesOptions: "TRANSCRIBE_ALL_VIDEOS", shouldDownloadVideos: false }]
