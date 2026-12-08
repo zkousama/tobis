@@ -2,8 +2,12 @@
 // day and the app's version. Nothing about who sent it: no account, no position, no device id.
 // Reports wait on this phone and go out when there's a connection.
 
-export type ReportKind = "missed" | "moved" | "route" | "other";
-export const REPORT_KINDS: ReportKind[] = ["missed", "moved", "route", "other"];
+/** What the report form offers. */
+export type FormKind = "missed" | "moved" | "route" | "other";
+export const REPORT_KINDS: FormKind[] = ["missed", "moved", "route", "other"];
+/** Also sent from a ride, once per stop: the stop was where the map showed it ("here"), across the road
+ *  ("across"), or somewhere else ("moved"). */
+export type ReportKind = FormKind | "here" | "across";
 export interface Report {
   k: ReportKind;
   l?: string; // line ref

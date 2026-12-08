@@ -113,3 +113,17 @@ test("a report made offline waits on the phone, and reaches the table once there
     globalThis.fetch = realFetch;
   }
 });
+
+test("a rider just on the bus says where the stop was: here, across the road, or somewhere else", async () => {
+  const env = { DB: d1() };
+  const items = ["here", "across", "moved"].map((k) => ({ k, s: "70925", l: "3", d: day(0), av: "0123abc" }));
+  const res = await post(env, JSON.stringify({ v: 1, items }));
+  assert.equal((await res.json()).kept, 3);
+  const rows = env.DB.db.prepare("SELECT kind, stop, line FROM reports ORDER BY id").all();
+  assert.deepEqual(rows.map((r) => ({ ...r })), [
+    { kind: "here", stop: "70925", line: "3" },
+    { kind: "across", stop: "70925", line: "3" },
+    { kind: "moved", stop: "70925", line: "3" },
+  ]);
+  assert.equal(clean({ k: "elsewhere", s: "70925", d: day(0) }), null); // only the kinds the app sends
+});

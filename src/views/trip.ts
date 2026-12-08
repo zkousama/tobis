@@ -1,4 +1,4 @@
-import { waitFor, type Journey, type RideLeg } from "../router.ts";
+import type { Journey, RideLeg } from "../router.ts";
 import { bearing, type LngLat } from "../geo.ts";
 import { fmtDistance, fmtMinutes, fmtStops, getLang, t, sep } from "../i18n.ts";
 import { h, icon, lineBadge } from "../ui/dom.ts";
@@ -116,9 +116,8 @@ export function tripBody(index: number) {
         ? t("taxiLeaves")
         : line.headway
           ? t("noteWait", line.headway)
-          : // The frequency first, as Ride says it, then what it means for the wait.
-            // 2 short lines in every language: no separator left at a line's end, one height for every language.
-            [t("everyAbout", Math.max(1, Math.round((waitFor(line) * 2) / 60))), t("avgWait", fmtMinutes(waitFor(line)))].map((x) => x.replace(/ /g, "\u00a0")).join("\n");
+          : // No published frequency: nothing, rather than a figure no source gives.
+            null;
     steps.push(
       h(
         "li",
@@ -131,7 +130,7 @@ export function tripBody(index: number) {
           // The bus to take here and where it goes: the same "[3] → Vallée des Oiseaux" as on Ride.
           h("div", { class: "tl-board" }, lineBadge(line.ref, line.colour, "sm"), towardTo(vTo(v))),
           stopLine(boardStop),
-          note(icon.clock(), waitNote),
+          waitNote ? note(icon.clock(), waitNote) : null,
           firstRide ? streetCard(boardStop, leg) : null,
           firstRide ? h("button", { class: "link tl-other", onclick: () => go({ name: "pickStop", which: "board" }) }, t("otherStop")) : null,
           lineNotices(line, true),

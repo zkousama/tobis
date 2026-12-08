@@ -7,7 +7,6 @@ import { net, nm, phrase, render, router, state, type Endpoint, vEnds, vTo, towa
 import { go } from "../app/nav.ts";
 import { catchBusHere, plan, setEndpoint } from "../app/plan.ts";
 import { clock } from "./tripopts.ts";
-import { waitFor } from "../router.ts";
 import { departuresAt, endsEl, header, lineNotices, linesAt, provenanceLine, reportButton, stopLine } from "./common.ts";
 
 export function linesBody() {
@@ -18,7 +17,7 @@ export function linesBody() {
     const fare = l.fare?.kind === "flat" ? fmtDH(l.fare.normal) : undefined;
     const title = endsEl(v, l.brt ? t("brt") : undefined);
     // How often (the figure the stop page gives), then the fare when it's published.
-    const often = l.taxi ? null : l.headway ? t("everyN", l.headway) : t("everyAbout", Math.max(1, Math.round((waitFor(l) * 2) / 60)));
+    const often = !l.taxi && l.headway ? t("everyN", l.headway) : null;
     const meta = [often, fare ?? t("fareUnknown")].filter(Boolean).join(sep());
     // What a search matches: the number, the ends, and every stop's name.
     const words = [l.ref, l.brt ? t("brt") : "", ...l.variants.flatMap((x) => [vEnds(x), ...x.stops.map((s) => nm(net.stops[s].n))])].join(" ").toLowerCase();
@@ -128,10 +127,11 @@ export function stopBody(si: number) {
         // Like a maps app's stop card: the next pass in minutes, then the clock times, where the line has
         // estimated times; else how often it's thought to come.
         // One form for every row: where it goes, then the figure in bold, then the published times if any.
+        const figure = passes.length ? t("inAbout", inMin!) : l.headway ? t("everyN", every) : null;
         const when = h(
           "span",
           { class: "stop-when" },
-          h("b", null, passes.length ? t("inAbout", inMin!) : l.headway ? t("everyN", every) : t("everyAbout", every)),
+          figure ? h("b", null, figure) : null,
           passes.length ? h("small", null, passes.map(clock).join(sep())) : null,
         );
         return h(

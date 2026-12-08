@@ -4,12 +4,13 @@ import { h, lineBadge } from "../ui/dom.ts";
 import { canSpeak, say, setSpeaking, speaking } from "../speak.ts";
 import { RideTracker } from "../ride.ts";
 import { asked, flush, setSharing, shouldAsk } from "../triptimes.ts";
-import { bmap, meEndpoint, net, nm, ride, setRide, state, vTo, towardTo } from "../app/state.ts";
+import { report } from "../reports.ts";
+import { appVersion, bmap, meEndpoint, net, nm, ride, setRide, state, vTo, towardTo } from "../app/state.ts";
 import { plan } from "../app/plan.ts";
 import { back } from "../app/nav.ts";
 import { mustCross, stopLine, variantOf } from "./common.ts";
 import { departFor } from "../depart.ts";
-import { waitFor, type Journey } from "../router.ts";
+import type { Journey } from "../router.ts";
 
 /**
  * The bus to catch, as one row: the line's badge, where it goes, and how often it comes. Where the line
@@ -18,7 +19,7 @@ import { waitFor, type Journey } from "../router.ts";
 function busRow(j: Journey, leg: RideLeg) {
   const line = net.lines[leg.line];
   const d = departFor(net, j, new Date());
-  const every = line.headway ? t("everyN", line.headway) : t("everyAbout", Math.max(1, Math.round((waitFor(line) * 2) / 60)));
+  const every = line.headway ? t("everyN", line.headway) : null;
   const mins = d.catchAt && d.line === leg.line ? Math.max(0, Math.round((d.catchAt.getTime() - Date.now()) / 60000)) : undefined;
   return h(
     "div",
@@ -28,7 +29,7 @@ function busRow(j: Journey, leg: RideLeg) {
       "div",
       { class: "ride-bus-main" },
       h("span", { class: "ride-bus-to" }, towardTo(vTo(variantOf(leg)), false)),
-      h("span", { class: "ride-bus-every" }, every),
+      every ? h("span", { class: "ride-bus-every" }, every) : null,
     ),
     // The big figure only for a next-bus estimate; how often a line comes is the line under its destination.
     mins !== undefined
@@ -76,6 +77,38 @@ export function rideBody(index: number) {
       h("p", { class: "fine" }, t("shareTimesNote")),
       h("div", { class: "actions two" }, h("button", { class: "btn", type: "button", onclick: () => answer(true) }, t("yes")), h("button", { class: "btn", type: "button", onclick: () => answer(false) }, t("no"))),
     );
+    body.after(card);
+  };
+  // Once on the bus: was the stop where the map showed it? Asked once per stop on this phone, so the
+  // answers riders give correct a stop's place (or confirm it) for everyone. Nothing about the rider.
+  let stopCard: HTMLElement | undefined;
+  const askStop = (stopIdx: number, lineRef: string) => {
+    const id = String(net.stops[stopIdx].id);
+    let done: string[] = [];
+    try {
+      done = JSON.parse(localStorage.getItem("stopChecked") ?? "[]");
+    } catch {}
+    if (stopCard || done.includes(id)) return;
+    const card = h("div", { class: "ride-check" });
+    const answer = (k: "here" | "across" | "moved") => {
+      try {
+        localStorage.setItem("stopChecked", JSON.stringify([...done, id].slice(-300)));
+      } catch {}
+      void report({ k, s: id, l: lineRef, av: appVersion });
+      card.replaceChildren(h("p", { class: "fine", role: "status" }, t("stopThanks")));
+      setTimeout(() => card.remove(), 4000);
+    };
+    card.append(
+      h("p", { class: "ride-check-q" }, t("askStop")),
+      h(
+        "div",
+        { class: "actions ride-ask-stop" },
+        h("button", { class: "btn", type: "button", onclick: () => answer("here") }, t("stopYes")),
+        h("button", { class: "btn", type: "button", onclick: () => answer("across") }, t("stopAcross")),
+        h("button", { class: "btn", type: "button", onclick: () => answer("moved") }, t("stopElsewhere")),
+      ),
+    );
+    stopCard = card;
     body.after(card);
   };
   // What was last said, so each announcement is made once.
@@ -144,6 +177,8 @@ export function rideBody(index: number) {
     } else {
       const line = net.lines[leg.line];
       const v = variantOf(leg);
+      // On the bus, the first ride only: the stop it was caught at is the one the rider walked to.
+      if (j.legs.findIndex((x) => x.kind === "ride") === u.leg && !line.taxi) askStop(v.stops[leg.board], line.ref);
       const left = u.stopsLeft ?? leg.alight - leg.board;
       const alert = left <= 1;
       const off = nm(net.stops[v.stops[leg.alight]].n);

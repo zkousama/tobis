@@ -1434,17 +1434,30 @@ button:active,
   border-color: transparent;
 }
 /* Asked once, on arriving: share ride times? */
-.ride-ask {
+.ride-ask,
+.ride-check {
   margin: 4px 0 0;
   padding: 12px 0 0;
   border-top: 1px solid var(--rule);
 }
-.ride-ask-q {
+.ride-ask-q,
+.ride-check-q {
   margin: 0;
   font-weight: 650;
 }
-.ride-ask .fine {
+.ride-ask .fine,
+.ride-check .fine {
   margin: 4px 0 0;
+}
+/* Was the stop here: yes on its own row, the 2 noes side by side under it. */
+.ride-ask-stop {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 10px;
+}
+.ride-ask-stop > :first-child {
+  grid-column: 1 / -1;
 }
 
 /* ---------- help ---------- */

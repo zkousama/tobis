@@ -1,6 +1,7 @@
 // Cloudflare Pages Function: what riders report from a line or a stop ("Signaler une erreur").
 //
-//   POST /api/reports   { v: 1, items: [ { k: "missed" | "moved" | "route" | "other", l?, s?, t?, d, av? } ] }
+//   POST /api/reports   { v: 1, items: [ { k: "missed" | "moved" | "route" | "other" | "here" | "across", l?, s?, t?, d, av? } ] }
+//   ("here" and "across": a rider who just boarded says the stop was where the map showed it, or across the road)
 //   GET  /api/reports   every report, newest first; only with the key (Authorization: Bearer <TIMES_KEY>)
 //
 // Stored: what's wrong, the line's ref or the stop's id, the rider's sentence, the day and the app's
@@ -10,7 +11,7 @@ import { sameKey } from "./times.js";
 
 const MAX_ITEMS = 20;
 const MAX_TEXT = 500;
-const KINDS = ["missed", "moved", "route", "other"];
+const KINDS = ["missed", "moved", "route", "other", "here", "across"];
 
 const json = (body, status = 200, cache = "no-store") =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": cache } });

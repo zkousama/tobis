@@ -20,21 +20,23 @@ await writeFile("data/council/reports.json", JSON.stringify({ fetched, site, ite
 const net = existsSync("public/data/agadir.json") ? JSON.parse(readFileSync("public/data/agadir.json", "utf8")) : undefined;
 const stopName = new Map((net?.stops ?? []).map((s) => [String(s.id), s.n.fr ?? s.n.d]));
 const lineName = new Map((net?.lines ?? []).map((l) => [l.ref, l.variants[0] ? `${l.variants[0].from} – ${l.variants[0].to}` : undefined]));
-const KINDS = { missed: "the bus didn't come", moved: "the stop moved", route: "the route is wrong", other: "other" };
+const KINDS = { missed: "the bus didn't come", moved: "the stop moved", route: "the route is wrong", other: "other", here: "the stop was where the map showed it", across: "the stop was across the road" };
+// A ride's answer about a stop is about the stop (the line only says which direction it was).
+const onStop = (r) => r.stop && (!r.line || ["here", "across", "moved"].includes(r.kind));
 const about = (r) => {
-  const name = r.line ? lineName.get(r.line) : stopName.get(r.stop);
-  return `${r.line ? `line ${r.line}` : `stop ${r.stop}`}${name ? ` (${name})` : ""}`;
+  const name = onStop(r) ? stopName.get(r.stop) : lineName.get(r.line);
+  return `${onStop(r) ? `stop ${r.stop}` : `line ${r.line}`}${name ? ` (${name})` : ""}`;
 };
 
 const groups = new Map();
 for (const r of items) {
   const k = about(r);
-  if (!groups.has(k)) groups.set(k, { missed: 0, moved: 0, route: 0, other: 0, last: r.day });
+  if (!groups.has(k)) groups.set(k, { missed: 0, moved: 0, route: 0, other: 0, here: 0, across: 0, last: r.day });
   const g = groups.get(k);
   g[r.kind]++;
   if (r.day > g.last) g.last = r.day;
 }
-const total = (g) => g.missed + g.moved + g.route + g.other;
+const total = (g) => g.missed + g.moved + g.route + g.other + g.here + g.across;
 const md = [
   "# Riders' reports",
   "",
@@ -44,9 +46,11 @@ const md = [
   "",
   "## By line and stop",
   "",
-  "| | didn't come | stop moved | route wrong | other | last |",
-  "|---|---|---|---|---|---|",
-  ...[...groups].sort((a, b) => total(b[1]) - total(a[1]) || b[1].last.localeCompare(a[1].last)).map(([k, g]) => `| ${k.replace(/\|/g, "/")} | ${g.missed} | ${g.moved} | ${g.route} | ${g.other} | ${g.last} |`),
+  "A stop with more \"across the road\" or \"stop moved\" than \"right place\" answers is probably drawn on the wrong side or in the wrong place.",
+  "",
+  "| | didn't come | stop moved | route wrong | other | right place | across the road | last |",
+  "|---|---|---|---|---|---|---|---|",
+  ...[...groups].sort((a, b) => total(b[1]) - total(a[1]) || b[1].last.localeCompare(a[1].last)).map(([k, g]) => `| ${k.replace(/\|/g, "/")} | ${g.missed} | ${g.moved} | ${g.route} | ${g.other} | ${g.here} | ${g.across} | ${g.last} |`),
   "",
   "## Every report, newest first",
   "",

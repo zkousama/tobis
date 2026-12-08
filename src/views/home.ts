@@ -190,6 +190,8 @@ function nearSection(): HTMLElement | null {
                         h("span", { class: "near-dep-to" }, towardTo(vTo(l.variants[d.vi]))),
                         // One sentence with the figure in bold: "about every 20 min".
                         (() => {
+                          // Only a published frequency or an estimated pass: no figure no source gives.
+                          if (d.inMin === undefined && !l.headway) return null;
                           const [a, b] = t(d.inMin !== undefined ? "etaIn" : "etaEvery", "\u0000").split("\u0000");
                           return h("span", { class: "near-dep-eta" }, a, h("b", null, fmtMinutes((d.inMin ?? d.every) * 60)), b);
                         })(),

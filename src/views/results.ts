@@ -112,7 +112,7 @@ export function compareBlock(extraNote: Node | null = null) {
     const lineName = line ? (line.brt ? t("brt") : `${t("lineWord")} ${line.ref}`) : "";
     const catchLine = !line ? null : d!.catchAt && w.mode !== "arrive" ? t("catchAt", lineName, clock(d!.catchAt), stopName) : stopName;
     const walk = d && d.walkSeconds > 30 ? `${fmtMinutes(d.walkSeconds)} ${t("walkMin")}` : null;
-    const every = d?.everyMinutes ? (line?.headway ? t("everyN", d.everyMinutes) : t("everyAbout", d.everyMinutes)) : null;
+    const every = d?.everyMinutes && line?.headway ? t("everyN", d.everyMinutes) : null;
     let times: string;
     if (w.mode === "arrive") {
       const leave = new Date(w.at - o.range[1] * 1000);
