@@ -181,7 +181,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   }
   if (transcribe && !urls.length) throw new Error("give the video links to transcribe");
   if (urls.some((u) => !/^https:\/\/(www\.)?tiktok\.com\/@[\w.]+\/video\/\d+/.test(u))) throw new Error("those aren't TikTok video links");
-  const count = transcribe ? urls.length : search ? Number(process.argv[3] || 25) : Number(process.argv[2] || 300);
+  const count = transcribe ? urls.length : search ? Number(process.argv[3] || (sources ? 30 : 25)) : Number(process.argv[2] || 300);
   if (sources) console.log(`reading ${Object.keys(SOURCES).length} accounts, up to ${Object.keys(SOURCES).length * count} videos (about $${(Object.keys(SOURCES).length * count * 0.003).toFixed(2)} on the free plan)`);
   else if (search) {
     const n = (SEARCHES.searchQueries.length + SEARCHES.hashtags.length) * count;
