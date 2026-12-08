@@ -22,6 +22,7 @@ import { tripBody } from "./views/trip.ts";
 import { rideBody } from "./views/ride.ts";
 import { flush as flushTimes } from "./triptimes.ts";
 import { flush as flushReports } from "./reports.ts";
+import { countOpen } from "./opens.ts";
 import { lineBody, linesBody, pointBody, stopBody } from "./views/lines.ts";
 import { aboutBody } from "./views/settings.ts";
 import { helpBody } from "./views/help.ts";
@@ -73,7 +74,8 @@ async function boot() {
   // Ride times the rider chose to share, and reports, kept while offline: sent now, and when the signal comes back.
   void flushTimes();
   void flushReports();
-  addEventListener("online", () => (void flushTimes(), void flushReports()));
+  void countOpen();
+  addEventListener("online", () => (void flushTimes(), void flushReports(), void countOpen()));
   const { BusMap } = await mapModule;
   setBmap(new BusMap(mapEl, net, getLang(), {
     onStop: (s) => go({ name: "stop", stop: s }),

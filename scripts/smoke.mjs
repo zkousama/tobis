@@ -87,8 +87,14 @@ async function runProfile(P) {
   const { sessionId: s } = await send("Target.attachToTarget", { targetId, flatten: true });
   const problems = [];
   const reported = []; // reports the app sent, as the endpoint received them
+  const opened = []; // the daily "opened" ticks the app sent
   const onEvent = (m) => {
     if (m.sessionId !== s) return;
+    if (m.method === "Fetch.requestPaused" && /\/api\/opens/.test(m.params.request.url)) {
+      opened.push(JSON.parse(m.params.request.postData || "{}"));
+      send("Fetch.fulfillRequest", { requestId: m.params.requestId, responseCode: 200, responseHeaders: [{ name: "content-type", value: "application/json" }], body: Buffer.from('{"ok":true}').toString("base64") }, s).catch(() => {});
+      return;
+    }
     if (m.method === "Fetch.requestPaused") {
       const body = m.params.request.postData ?? (m.params.request.postDataEntries ?? []).map((e) => Buffer.from(e.bytes ?? "", "base64").toString()).join("");
       const items = JSON.parse(body || "{}").items ?? [];
@@ -103,7 +109,7 @@ async function runProfile(P) {
   listeners.push(onEvent);
   for (const d of ["Page", "Runtime", "Log", "Network"]) await send(`${d}.enable`, {}, s);
   // The local server has no /api/reports (a Pages Function): reports are answered here, and kept to check.
-  await send("Fetch.enable", { patterns: [{ urlPattern: "*/api/reports*", requestStage: "Request" }] }, s);
+  await send("Fetch.enable", { patterns: [{ urlPattern: "*/api/reports*", requestStage: "Request" }, { urlPattern: "*/api/opens*", requestStage: "Request" }] }, s);
   await send(
     "Page.addScriptToEvaluateOnNewDocument",
     {
@@ -659,6 +665,15 @@ async function runProfile(P) {
     ok(dot && !dot.covered && dot.onScreen, `my position is hidden (${JSON.stringify(dot)})`);
     ok(lefts.length >= 2, `stops-left count never showed (${lefts.join(",")})`);
     ok(lefts.every((n, i) => i === 0 || n <= lefts[i - 1]), `stops left went up: ${lefts.join(",")}`);
+    // On the bus: was the stop where the map showed it? 3 answers; one tap queues a report about the stop.
+    const check = await run(() => ({ q: document.querySelector(".ride-check-q")?.textContent, buttons: [...document.querySelectorAll(".ride-check .btn")].map((b) => b.textContent.trim()) }));
+    ok(check.q === "L'arrêt était-il là où la carte le montrait ?" && check.buttons.join("|") === "Oui|Non, en face|Non, ailleurs", `the stop question: ${JSON.stringify(check)}`);
+    const before = reported.length;
+    await run(() => (document.querySelector(".ride-check .btn").click(), true));
+    for (let i = 0; reported.length === before && i < 50; i++) await sleep(100);
+    const got = reported.slice(before);
+    ok(got.length === 1 && got[0].k === "here" && /^\d+$/.test(got[0].s) && !("ll" in got[0]), `the answer sent: ${JSON.stringify(got)}`);
+    ok(await run(() => JSON.parse(localStorage.getItem("stopChecked") ?? "[]").length === 1), "the stop isn't remembered as asked");
     await until("'Descendez ici'", () => /Descendez ici/.test(document.querySelector(".ride-body").textContent), 8000);
     await where(...DCHEIRA);
     await until("arrived", () => /Arriv/.test(document.querySelector(".ride-body").textContent), 8000);

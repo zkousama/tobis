@@ -100,6 +100,8 @@ On a line or a stop, *Signaler une erreur* opens a small sheet: what's wrong (th
 
 Set up once: `wrangler d1 execute tobis-times --remote --file migrations/0002_reports.sql`, or paste that file into the database's console on the Cloudflare dashboard.
 
+How many people use it: once a day, a phone that opens the app adds 1 to that day's count (`functions/api/opens.js`), with only the app's language and whether it's the installed app. No id, no position, no row per phone, so the count can't tell who; a phone that opens it on 3 days counts 3. `TIMES_KEY=... bun run usage` prints the counts. Set up once: `wrangler d1 execute tobis-times --remote --file migrations/0003_opens.sql`.
+
 ## Build
 
 ```sh

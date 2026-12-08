@@ -23,6 +23,8 @@
     "council:inbox": "node scripts/inbox.mjs",
     "council:times": "node scripts/fetch-times.mjs",
     "council:reports": "node scripts/fetch-reports.mjs",
+    "usage": "node scripts/fetch-opens.mjs",
+    "refresh:alsa": "node scripts/refresh-alsa.mjs",
     "stops:photos": "node scripts/stop-photos.mjs"
   },
   "dependencies": {

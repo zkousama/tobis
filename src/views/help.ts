@@ -72,7 +72,7 @@ export function helpBody(section?: string) {
       }),
     sec("install", t("helpInstallTitle"), installBlock()),
     sec("offline", t("helpOfflineTitle"), h("p", null, t("helpOffline"))),
-    sec("location", t("helpLocTitle"), h("p", null, t("helpLoc"))),
+    sec("location", t("helpLocTitle"), h("p", null, t("helpLoc")), h("p", null, t("helpCount"))),
   );
   if (section) queueMicrotask(() => el.querySelector(`#help-${section}`)?.scrollIntoView({ block: "start" }));
   return el;
