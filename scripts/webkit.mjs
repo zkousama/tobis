@@ -41,6 +41,13 @@ const MEASURE = () => {
   for (const e of document.querySelectorAll(".map-line")) {
     if (seen(e) && e.getBoundingClientRect().width > 90) bad.push(`map line tag "${name(e)}" is ${e.getBoundingClientRect().width.toFixed(0)} px wide`);
   }
+  // A chip holding only a line tag (where you get on): the tag in its middle.
+  for (const body of document.querySelectorAll(".map-chip-body")) {
+    const tags = body.querySelectorAll(".map-line");
+    if (!seen(body) || tags.length !== 1 || body.textContent.trim() !== tags[0].textContent.trim()) continue;
+    const b = body.getBoundingClientRect(), t = tags[0].getBoundingClientRect();
+    if (Math.abs(t.left - b.left - (b.right - t.right)) > 1.5) bad.push(`line tag "${name(tags[0])}" sits off-centre in its chip: ${(t.left - b.left).toFixed(1)} px left, ${(b.right - t.right).toFixed(1)} px right`);
+  }
   const counted = document.querySelectorAll("span.icon, .badge, .map-line").length;
   return { bad, counted, trambus: [...document.querySelectorAll(".icon-trambus")].filter(seen).length };
 };

@@ -3815,7 +3815,8 @@ button.map-chip {
   font-size: 0.875rem;
   font-weight: 700;
 }
-.map-chip-top strong:empty {
+/* No name, no slot: an empty one would still take the row's gap (a stop label's rule makes it a block). */
+.map-chip .map-chip-top strong:empty {
   display: none;
 }
 .map-chip-sub {
