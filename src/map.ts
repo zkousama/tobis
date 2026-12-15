@@ -557,7 +557,8 @@ export class BusMap {
       e.stopPropagation();
       pick();
     });
-    const mk = this.marker(path[Math.floor(path.length / 2)], el, "bottom");
+    // The tail's tip, not the tag's foot, on the spot.
+    const mk = this.marker(path[Math.floor(path.length / 2)], el, "bottom").setOffset([0, -7]);
     this.callouts.push({ mk, path, on });
     this.layoutSoon();
   }
@@ -599,7 +600,7 @@ export class BusMap {
     // How much of `r` sits on things already placed (0 = clear).
     const overlap = (r: DOMRect) =>
       placed.reduce((n, p) => n + Math.max(0, Math.min(r.right + gap, p.right) - Math.max(r.left - gap, p.left)) * Math.max(0, Math.min(r.bottom + gap, p.bottom) - Math.max(r.top - gap, p.top)), 0);
-    // The routes on screen: a label sits beside its route, never on a route (its own or another's).
+    // The routes on screen: a tag may cover a little of one (its tail sits on its own), but prefers clear map.
     const m = this.map;
     const segs: number[][] = [];
     for (const f of [...(this.lastTrip?.features ?? []), ...(this.lastAlt?.features ?? [])])
@@ -608,32 +609,44 @@ export class BusMap {
         for (let i = 1; i < pts.length; i++) segs.push([pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y]);
       }
     const onRoute = (r: DOMRect) => segs.some(([x1, y1, x2, y2]) => segRect(x1, y1, x2, y2, r.left - 4, r.top - 4, r.right + 4, r.bottom + 4));
-    // Spots along the route, the middle first; at each, beside the route (right, left), then above, below.
+    // Spots along the route, the middle first. At each, the tag stands above the route with its tail's tip
+    // on the line (or hangs below it), as a maps app pins a route's time to the road itself.
     const spots = [0.5, ...Array.from({ length: 9 }, (_, i) => [0.5 - (i + 1) * 0.05, 0.5 + (i + 1) * 0.05]).flat()];
+    const sides = ["up", "down"] as const;
     for (const c of order) {
       const el = c.mk.getElement();
-      el.style.translate = "";
-      const w0 = el.getBoundingClientRect().width, h0 = el.getBoundingClientRect().height;
-      const sides: [number, number][] = [[w0 / 2 + 12, h0 / 2 + 6], [-(w0 / 2 + 12), h0 / 2 + 6], [0, 0], [0, h0 + 18]];
       const at = (f: number) => c.path[Math.min(c.path.length - 1, Math.floor(c.path.length * f))];
-      let best: { f: number; side: [number, number]; cost: number } | undefined;
-      search: for (const f of spots) {
+      const put = (f: number, side: "up" | "down") => {
         c.mk.setLngLat(at(f));
-        for (const side of sides) {
-          el.style.translate = `${side[0]}px ${side[1]}px`;
-          const r = el.getBoundingClientRect();
-          if (r.left < box.left + 8 || r.right > box.right - 8 || r.top < box.top || r.bottom > box.bottom) continue;
-          const cost = overlap(r) + (onRoute(r) ? 5000 : 0);
-          if (!best || cost < best.cost) best = { f, side, cost };
-          if (cost === 0) break search;
-        }
+        el.classList.toggle("tail-up", side === "down");
+        el.style.translate = side === "down" ? `0 ${el.offsetHeight + 14}px` : "";
+        return el.getBoundingClientRect();
+      };
+      const inside = (r: DOMRect) => r.left >= box.left + 8 && r.right <= box.right - 8 && r.top >= box.top && r.bottom <= box.bottom;
+      // Covering a bit of a route is allowed (the tail sits on one); a clear patch of map is better, and so
+      // is the middle of the route over its ends, where the start and end pins already are.
+      const cost = (r: DOMRect, f: number) => overlap(r) + (onRoute(r) ? 40 : 0) + Math.abs(f - 0.5) * 200;
+      // Where it already is, while that's still on screen and clear: a tag that stays put as the map moves.
+      let best: { f: number; side: "up" | "down"; cost: number; clash: number } | undefined;
+      if (c.f !== undefined && c.side) {
+        const r = put(c.f, c.side);
+        if (inside(r) && overlap(r) === 0) best = { f: c.f, side: c.side, cost: 0, clash: 0 };
       }
-      // A clear spot always; the chosen trip's label also on the least crowded spot when none is clear.
+      if (!best)
+        for (const f of spots)
+          for (const side of sides) {
+            const r = put(f, side);
+            if (!inside(r)) continue;
+            const k = cost(r, f);
+            if (!best || k < best.cost) best = { f, side, cost: k, clash: overlap(r) };
+          }
+      // A clear spot always; the chosen trip's tag also on the least crowded spot when none is clear.
       // Off screen everywhere, it's hidden: half a label over a button helps nobody.
-      const show = !!best && (best.cost === 0 || c.on);
+      const show = !!best && (best.clash === 0 || c.on);
       if (best) {
-        c.mk.setLngLat(at(best.f));
-        el.style.translate = `${best.side[0]}px ${best.side[1]}px`;
+        put(best.f, best.side);
+        c.f = best.f;
+        c.side = best.side;
       }
       el.style.visibility = show ? "" : "hidden";
       if (show) placed.push(el.getBoundingClientRect());
@@ -641,7 +654,7 @@ export class BusMap {
     }
   }
 
-  private callouts: { mk: maplibregl.Marker; path: LngLat[]; on: boolean }[] = [];
+  private callouts: { mk: maplibregl.Marker; path: LngLat[]; on: boolean; f?: number; side?: "up" | "down" }[] = [];
   private clearMarkers() {
     this.markers.forEach((mk) => this.gone(mk));
     this.markers = [];

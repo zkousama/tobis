@@ -3853,7 +3853,8 @@ button.map-chip {
 .map-chip.below {
   translate: 0 calc(100% + 34px);
 }
-.map-chip.below .map-chip-body::after {
+.map-chip.below .map-chip-body::after,
+.map-chip.tail-up .map-chip-body::after {
   bottom: auto;
   top: -5px;
 }
