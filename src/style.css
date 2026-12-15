@@ -4238,3 +4238,19 @@ span.icon.icon-trambus svg {
   width: 100%;
   height: 100%;
 }
+
+/* A mark new on the map settles in: a short fade and grow, from its point (the pin's tip, the tag's tail). */
+@media (prefers-reduced-motion: no-preference) {
+  .maplibregl-marker.enter {
+    animation: mark-in 0.22s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  }
+  .maplibregl-marker-anchor-bottom.enter {
+    transform-origin: 50% 100%;
+  }
+}
+@keyframes mark-in {
+  from {
+    opacity: 0;
+    scale: 0.8;
+  }
+}

@@ -60,6 +60,8 @@ export interface MapHandlers {
 
 // Reduce Motion on: the map jumps instead of flying.
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
+/** A route's stops between its ends: hidden when the whole city shows, faded in by street level. */
+const BETWEEN_STOPS: maplibregl.ExpressionSpecification = ["interpolate", ["linear"], ["zoom"], 11.8, ["case", ["boolean", ["get", "end"], false], 1, 0], 12.6, 1];
 export const motion = (ms: number) => (calm.matches ? 0 : ms);
 
 export class BusMap {
@@ -417,6 +419,8 @@ export class BusMap {
         "circle-color": ["case", ["boolean", ["get", "end"], false], ["get", "colour"], P.stop],
         "circle-stroke-color": ["case", ["boolean", ["get", "end"], false], P.stop, ["get", "colour"]],
         "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 11, ["case", ["boolean", ["get", "end"], false], 2, 1.25], 16, ["case", ["boolean", ["get", "end"], false], 2, 3]],
+        "circle-opacity": BETWEEN_STOPS,
+        "circle-stroke-opacity": BETWEEN_STOPS,
       },
     });
     // The line's 2 ends, named, in the same placement as every other label.
@@ -499,6 +503,9 @@ export class BusMap {
         "circle-color": P.stop,
         "circle-stroke-color": ["get", "colour"],
         "circle-stroke-width": 2,
+        // A whole-city view shows the route as a clean stroke: the stops between fade in from street level.
+        "circle-opacity": BETWEEN_STOPS,
+        "circle-stroke-opacity": BETWEEN_STOPS,
       },
     });
     // Walks drawn over the ride line, so where the walk meets the stop shows.
@@ -636,12 +643,32 @@ export class BusMap {
 
   private callouts: { mk: maplibregl.Marker; path: LngLat[]; on: boolean }[] = [];
   private clearMarkers() {
-    this.markers.forEach((mk) => mk.remove());
+    this.markers.forEach((mk) => this.gone(mk));
     this.markers = [];
     this.callouts = [];
   }
 
+  /**
+   * A mark fades in when it's new on the map. The views redraw their marks often (every minute on Home,
+   * at each step from results to the ride), so one that was there a moment ago comes back without a fade.
+   */
+  private recent = new Map<string, number>();
+  private enter(el: HTMLElement, ll: LngLat) {
+    const key = `${el.className}|${ll[0].toFixed(5)},${ll[1].toFixed(5)}|${el.textContent}`;
+    el.dataset.mark = key;
+    if (Date.now() - (this.recent.get(key) ?? 0) > 1500) el.classList.add("enter");
+    el.addEventListener("animationend", () => el.classList.remove("enter"), { once: true });
+  }
+  /** Remember what's leaving, for `enter`. */
+  private gone(mk?: maplibregl.Marker) {
+    const key = mk?.getElement().dataset.mark;
+    if (key) this.recent.set(key, Date.now());
+    mk?.remove();
+    if (this.recent.size > 300) for (const [k, t] of this.recent) if (Date.now() - t > 1500) this.recent.delete(k);
+  }
+
   private marker(ll: LngLat, el: HTMLElement, anchor: maplibregl.PositionAnchor = "bottom") {
+    this.enter(el, ll);
     const mk = new maplibregl.Marker({ element: el, anchor }).setLngLat(ll).addTo(this.map);
     this.markers.push(mk);
     return mk;
@@ -730,7 +757,7 @@ export class BusMap {
       const colour = visible(line.colour, this.dark ? "#111417" : "#ffffff");
       features.push({ type: "Feature", properties: { kind: "ride", colour, fill: badgeFill(line.colour).bg }, geometry: { type: "LineString", coordinates: seg } });
       for (let i = leg.board; i <= leg.alight; i++)
-        features.push({ type: "Feature", properties: { kind: "stop", colour, stop: v.stops[i] }, geometry: { type: "Point", coordinates: this.net.stops[v.stops[i]].ll } });
+        features.push({ type: "Feature", properties: { kind: "stop", colour, stop: v.stops[i], end: i === leg.board || i === leg.alight }, geometry: { type: "Point", coordinates: this.net.stops[v.stops[i]].ll } });
       // Where to wait: the boarding stop pin, the same on the trip, the close-up, Ride and the stop page.
       const on = this.net.stops[v.stops[leg.board]];
       this.boardLl ??= on.ll;
@@ -796,11 +823,12 @@ export class BusMap {
   private focusMk?: maplibregl.Marker;
   private focusName?: maplibregl.Marker;
   focusStop(ll?: LngLat, colour = "#1f56a8", name?: string) {
-    this.focusMk?.remove();
-    this.focusName?.remove();
-    this.focusMk = ll ? new maplibregl.Marker({ element: boardPin(colour), anchor: "center" }).setLngLat(ll).addTo(this.map) : undefined;
+    this.gone(this.focusMk);
+    this.gone(this.focusName);
+    const at = (el: HTMLElement, l: LngLat) => (this.enter(el, l), el);
+    this.focusMk = ll ? new maplibregl.Marker({ element: at(boardPin(colour), ll), anchor: "center" }).setLngLat(ll).addTo(this.map) : undefined;
     // The stop named on its map, in the trip's stop label style.
-    this.focusName = ll && name ? new maplibregl.Marker({ element: badge(name, colour, "alight"), anchor: "bottom", offset: [0, -16] }).setLngLat(ll).addTo(this.map) : undefined;
+    this.focusName = ll && name ? new maplibregl.Marker({ element: at(badge(name, colour, "alight"), ll), anchor: "bottom", offset: [0, -16] }).setLngLat(ll).addTo(this.map) : undefined;
   }
   clearFocus() {
     this.focusStop();
@@ -923,7 +951,7 @@ export class BusMap {
   private nearMks: maplibregl.Marker[] = [];
   private nearPairs: maplibregl.Marker[][] = [];
   setNearStops(items: { stops: LngLat[]; lines: { ref: string; colour: string }[]; more: number; open: () => void }[]) {
-    this.nearMks.forEach((m) => m.remove());
+    this.nearMks.forEach((m) => this.gone(m));
     this.nearPairs = [];
     // Their plain network dots go: one would show beside a kerb mark that steps aside.
     const ids = items.flatMap((it) => it.stops.map((ll) => this.net.stops.findIndex((x) => x.ll[0] === ll[0] && x.ll[1] === ll[1])).filter((i) => i >= 0));
@@ -933,6 +961,7 @@ export class BusMap {
         const el = document.createElement("div");
         el.className = "near-stop";
         el.innerHTML = STOP_GLYPH;
+        this.enter(el, ll);
         return new maplibregl.Marker({ element: el, anchor: "center" }).setLngLat(ll).addTo(this.map);
       });
       this.nearPairs.push(marks);
@@ -951,6 +980,7 @@ export class BusMap {
       });
       // Above the stops, at their middle: both directions share one tag.
       const at: LngLat = [it.stops.reduce((a, p) => a + p[0], 0) / it.stops.length, Math.max(...it.stops.map((p) => p[1]))];
+      this.enter(tag, at);
       return [...marks, new maplibregl.Marker({ element: tag, anchor: "bottom", offset: [0, -14] }).setLngLat(at).addTo(this.map)];
     });
     requestAnimationFrame(() => this.declutter());
