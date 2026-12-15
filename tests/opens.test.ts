@@ -43,3 +43,27 @@ test("a tick that's off is refused, and only the owner reads the counts", async 
   assert.equal((await get("wrong")).status, 401);
   assert.equal((await get("k".repeat(32))).status, 200);
 });
+
+test("a phone marked as ours never sends its daily tick, and counts again once unmarked", async () => {
+  const store = new Map<string, string>();
+  const sent: unknown[] = [];
+  const realFetch = globalThis.fetch;
+  Object.assign(globalThis, {
+    localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, String(v)), removeItem: (k: string) => store.delete(k) },
+    matchMedia: () => ({ matches: false }),
+  });
+  Object.defineProperty(globalThis.navigator, "onLine", { get: () => true, configurable: true });
+  globalThis.fetch = (async (_url: string, init: RequestInit) => (sent.push(JSON.parse(String(init.body))), new Response('{"ok":true}'))) as typeof fetch;
+  try {
+    const { countOpen, toggleCounted, isCounted } = await import("../src/opens.ts");
+    assert.equal(toggleCounted(), false);
+    assert.equal(await countOpen(), false);
+    assert.equal(sent.length, 0);
+    assert.equal(toggleCounted(), true);
+    assert.ok(isCounted());
+    assert.equal(await countOpen(), true);
+    assert.equal(sent.length, 1);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

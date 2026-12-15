@@ -202,6 +202,8 @@ const S = {
   reportFromApp: { fr: "Une erreur ? Signalez-la depuis la ligne ou l'arrêt,", ar: "كاينة شي غلطة؟ بلّغ عليها من الخط ولا اللاري،", en: "Something wrong? Report it from the line or the stop," },
   reportOnGithub: { fr: "ou sur GitHub", ar: "ولا على GitHub", en: "or on GitHub" },
   version: { fr: "Version {x}", ar: "النسخة {x}", en: "Version {x}" },
+  notCounted: { fr: "Ce téléphone n'est plus compté.", ar: "هاد التيليفون ما بقاش كيتحسب.", en: "This phone isn't counted anymore." },
+  countedAgain: { fr: "Ce téléphone est de nouveau compté.", ar: "هاد التيليفون رجع كيتحسب.", en: "This phone is counted again." },
   updated: { fr: "Nouvelle version prête · Recharger", ar: "كاينة نسخة جديدة · عاود شارجي", en: "New version ready · Reload" },
   settings: { fr: "Réglages", ar: "الباراميترات", en: "Settings" },
   appearance: { fr: "Apparence", ar: "الشكل", en: "Appearance" },

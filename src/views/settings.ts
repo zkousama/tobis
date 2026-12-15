@@ -3,7 +3,8 @@ import { h, icon } from "../ui/dom.ts";
 import { getTheme, setTheme, type Theme } from "../theme.ts";
 import { fmtDH, hasCard, setHasCard } from "../fares.ts";
 import { appVersion, bmap, net, offlineMB, render } from "../app/state.ts";
-import { offline } from "../app/chrome.ts";
+import { flash, offline } from "../app/chrome.ts";
+import { toggleCounted } from "../opens.ts";
 import { install, installEvent, isIos, standalone } from "../app/install.ts";
 import { go } from "../app/nav.ts";
 import { replan, skipBrt } from "../app/plan.ts";
@@ -109,6 +110,16 @@ export function aboutBody() {
       icon.github(),
       h("span", null, t("sourceCode")),
     ),
-    appVersion ? h("p", { class: "fine" }, t("version", appVersion)) : null,
+    appVersion ? h("p", { class: "fine", onclick: countTaps }, t("version", appVersion)) : null,
   );
+}
+
+/** 5 quick taps on the version line: this phone leaves the daily count, or comes back to it. */
+let taps: number[] = [];
+function countTaps() {
+  const now = Date.now();
+  taps = [...taps.filter((x) => now - x < 3000), now];
+  if (taps.length < 5) return;
+  taps = [];
+  flash(t(toggleCounted() ? "countedAgain" : "notCounted"), 3000);
 }
