@@ -750,6 +750,7 @@ export class BusMap {
     for (const f of this.lastAlt?.features ?? []) if (f.geometry.type === "LineString") f.geometry.coordinates.forEach((c) => bounds.extend(c as [number, number]));
     if (!bounds.isEmpty()) this.fit(bounds);
     this.yieldStart();
+    requestAnimationFrame(() => this.declutter());
   }
 
   /** A trip's walks and rides as lines (no stops or labels): for the faint alternatives. */
@@ -815,7 +816,26 @@ export class BusMap {
     this.clearMarkers();
   }
 
+  /**
+   * Zoomed out, marks crowd: the get-off name gives way to the destination and the boarding stop, and a
+   * stop's 2 kerb marks show as one while they touch. Run with every frame of a move, like the labels.
+   */
+  private declutter() {
+    const c = this.map.getContainer();
+    const hit = (a: DOMRect, b: DOMRect) => a.left < b.right + 4 && b.left < a.right + 4 && a.top < b.bottom + 4 && b.top < a.bottom + 4;
+    const keep = [...c.querySelectorAll(".pin-dest, .pin-label, .board-pin, .stop-badge-board > .map-chip-body")].map((e) => e.getBoundingClientRect()).filter((r) => r.width);
+    for (const s of c.querySelectorAll<HTMLElement>(".stop-badge-alight")) {
+      const body = s.querySelector(".map-chip-body")?.getBoundingClientRect();
+      s.classList.toggle("crowded", !!body && keep.some((k) => hit(body, k)));
+    }
+    for (const marks of this.nearPairs) {
+      const [a, ...rest] = marks.map((m) => m.getElement());
+      const r = a.getBoundingClientRect();
+      for (const b of rest) b.classList.toggle("crowded", hit(r, b.getBoundingClientRect()));
+    }
+  }
   private keepLabelsInside() {
+    this.declutter();
     const box = this.map.getContainer().getBoundingClientRect();
     for (const s of this.map.getContainer().querySelectorAll<HTMLElement>(".stop-badge > .map-chip-body")) {
       s.style.translate = "";
@@ -901,8 +921,13 @@ export class BusMap {
   /** Home's nearby stops: a stop mark on each direction's kerb, and one tag naming the lines that stop
    *  there (a tap opens the stop), so the map answers "what can I take here" before any reading. */
   private nearMks: maplibregl.Marker[] = [];
+  private nearPairs: maplibregl.Marker[][] = [];
   setNearStops(items: { stops: LngLat[]; lines: { ref: string; colour: string }[]; more: number; open: () => void }[]) {
     this.nearMks.forEach((m) => m.remove());
+    this.nearPairs = [];
+    // Their plain network dots go: one would show beside a kerb mark that steps aside.
+    const ids = items.flatMap((it) => it.stops.map((ll) => this.net.stops.findIndex((x) => x.ll[0] === ll[0] && x.ll[1] === ll[1])).filter((i) => i >= 0));
+    if (this.map.getLayer("bus-stops")) this.map.setFilter("bus-stops", ids.length ? ["!", ["in", ["get", "stop"], ["literal", ids]]] : null);
     this.nearMks = items.flatMap((it) => {
       const marks = it.stops.map((ll) => {
         const el = document.createElement("div");
@@ -910,6 +935,7 @@ export class BusMap {
         el.innerHTML = STOP_GLYPH;
         return new maplibregl.Marker({ element: el, anchor: "center" }).setLngLat(ll).addTo(this.map);
       });
+      this.nearPairs.push(marks);
       if (!it.lines.length) return marks;
       const tag = chip("plain", "", { badges: it.lines, tag: "button" });
       tag.classList.add("near-tag");
@@ -927,6 +953,7 @@ export class BusMap {
       const at: LngLat = [it.stops.reduce((a, p) => a + p[0], 0) / it.stops.length, Math.max(...it.stops.map((p) => p[1]))];
       return [...marks, new maplibregl.Marker({ element: tag, anchor: "bottom", offset: [0, -14] }).setLngLat(at).addTo(this.map)];
     });
+    requestAnimationFrame(() => this.declutter());
   }
   private centred = false;
   /** Home: the rider in the middle of the map above the sheet, at street level; once per visit. */

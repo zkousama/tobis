@@ -3881,6 +3881,17 @@ button.map-chip {
 .has-wait-tag .stop-badge-board {
   display: none;
 }
+/* Zoomed out: a name that would sit on the destination or the boarding stop fades away until there's room. */
+.stop-badge > .map-chip-body {
+  transition: opacity 0.15s;
+}
+.stop-badge.crowded > .map-chip-body {
+  opacity: 0;
+}
+/* A stop's other kerb mark, while the 2 touch. */
+.near-stop.crowded {
+  visibility: hidden;
+}
 /* The start: a ring, as in the From field. The destination: a red pin with its name beside it. */
 .pin-origin {
   width: 20px;
