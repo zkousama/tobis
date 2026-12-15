@@ -43,9 +43,11 @@ export function onOfflineProgress(done: number, total: number) {
 
 export let toastTimer = 0;
 export function flash(msg: string, ms = 5000) {
-  // Like a snackbar: one at a time, just above the sheet.
-  const above = innerWidth >= 900 ? 24 : sheet.getBoundingClientRect().height + 12;
-  toast.style.bottom = `${above}px`;
+  // A snackbar: one at a time, just above the sheet; over the sheet's foot when the sheet is pulled up
+  // (above it would put it under the status bar).
+  const sh = sheet.getBoundingClientRect().height;
+  const above = innerWidth >= 900 ? 24 : sh > innerHeight * 0.6 ? 16 : sh + 12;
+  toast.style.bottom = above === 16 ? "calc(env(safe-area-inset-bottom) + 16px)" : `${above}px`;
   toast.textContent = msg;
   toast.classList.add("show");
   clearTimeout(toastTimer);

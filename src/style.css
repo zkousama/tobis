@@ -1508,15 +1508,21 @@ button:active,
   left: 50%;
   transform: translate(-50%, -10px);
   z-index: 10;
-  padding: 10px 14px;
-  border-radius: 10px;
-  background: #15191d;
-  color: #fff;
+  /* A snackbar in the theme's inverse (ink on light, light on dark), so it stands off the map and the sheet. */
+  width: max-content;
+  max-width: min(calc(100vw - 32px), 360px);
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: var(--surface);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18), 0 8px 24px rgba(0, 0, 0, 0.22);
   font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.35;
+  text-align: center;
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.2s, transform 0.2s;
-  max-width: calc(100vw - 32px);
   /* Snackbar-style: just above the sheet (its offset is set when shown). */
   top: auto;
   bottom: calc(var(--sheet-half) + 12px);
