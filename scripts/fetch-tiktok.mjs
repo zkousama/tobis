@@ -12,11 +12,15 @@
 //     other accounts: Agadir bus searches and hashtags (SEARCHES below), into tiktok-search.json
 //   APIFY_TOKEN=... node scripts/fetch-tiktok.mjs --sources [videos per account, default 30]
 //     the accounts kept as regular sources (SOURCES below), newest first, into tiktok-sources.json
+//   APIFY_TOKEN=... node scripts/fetch-tiktok.mjs --comments <video url> [<video url> ...]
+//     what people say under those videos, into tiktok-comments.json (about $0.00125 a comment on the free plan)
 //   APIFY_TOKEN=... node scripts/fetch-tiktok.mjs --from-run <run id>
 //     reads an earlier run's results again (free: nothing is scraped or transcribed)
 //
 // The videos stay his: nothing from them is published or copied into the app. Only the videos' own
-// data is kept (no comments, no other accounts). Subtitle links expire, so their text is read now.
+// data is kept, and with --comments what was said under them: the words, the date and the likes, never
+// who said it (no names, ids or pictures; only whether it's the video's own author). Subtitle links expire,
+// so their text is read now.
 import { existsSync, readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 
@@ -25,6 +29,24 @@ const DIR = "data/council/inbox";
 const OUT = `${DIR}/tiktok-${ACCOUNT}.json`;
 const OUT_SEARCH = `${DIR}/tiktok-search.json`;
 const OUT_SOURCES = `${DIR}/tiktok-sources.json`;
+const OUT_COMMENTS = `${DIR}/tiktok-comments.json`;
+const COMMENTS_PER_VIDEO = 100;
+
+/** A comment as kept: what was said and how it was received, not who said it. */
+export function keepComment(item) {
+  const video = item.videoWebUrl ?? item.postUrl ?? item.submittedVideoUrl ?? "";
+  const owner = /tiktok\.com\/@([\w.]+)\//.exec(video)?.[1];
+  return {
+    id: String(item.cid ?? item.id ?? ""),
+    video,
+    time: item.createTimeISO ?? (item.createTime ? new Date(item.createTime * 1000).toISOString() : undefined),
+    text: item.text ?? "",
+    likes: item.diggCount ?? 0,
+    replies: item.replyCommentTotal ?? 0,
+    reply: Boolean(item.repliesToId),
+    byAuthor: Boolean(owner && item.uniqueId === owner),
+  };
+}
 // Accounts read once a month as sources (chosen 2026-12-08). What they say is a claim of the type given:
 // a rider's report never changes the data alone.
 export const SOURCES = {
@@ -164,12 +186,13 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   if (!token) throw new Error("set APIFY_TOKEN (Apify console → Settings → API & Integrations)");
   const fromRun = process.argv[2] === "--from-run" ? process.argv[3] : undefined;
   if (process.argv[2] === "--from-run" && !/^\w+$/.test(fromRun ?? "")) throw new Error("give the run id Apify printed");
+  const comments = process.argv[2] === "--comments";
   const sources = process.argv[2] === "--sources";
   const search = process.argv[2] === "--search" || sources;
   const out = sources ? OUT_SOURCES : search ? OUT_SEARCH : OUT;
   const own = process.argv[2] === "--own-voice";
   const transcribe = process.argv[2] === "--transcribe" || own;
-  let urls = process.argv[2] === "--transcribe" ? process.argv.slice(3) : [];
+  let urls = process.argv[2] === "--transcribe" || comments ? process.argv.slice(3) : [];
   if (own) {
     const budget = Number(process.argv[3]);
     if (!(budget > 0)) throw new Error("give a budget in minutes of video, e.g. --own-voice 60");
@@ -179,7 +202,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     urls = pick.videos.map((v) => v.url);
     console.log(`transcribing ${urls.length} videos, ${pick.minutes} minutes of video (about $${(pick.minutes * 0.048).toFixed(2)} on the free plan)`);
   }
-  if (transcribe && !urls.length) throw new Error("give the video links to transcribe");
+  if ((transcribe || comments) && !urls.length) throw new Error(`give the video links to ${comments ? "read the comments of" : "transcribe"}`);
+  if (comments) console.log(`reading up to ${COMMENTS_PER_VIDEO} comments and 3 replies each under ${urls.length} videos (at most about $${(urls.length * COMMENTS_PER_VIDEO * 4 * 0.00125).toFixed(2)}, usually far less, on the free plan)`);
   if (urls.some((u) => !/^https:\/\/(www\.)?tiktok\.com\/@[\w.]+\/video\/\d+/.test(u))) throw new Error("those aren't TikTok video links");
   const count = transcribe ? urls.length : search ? Number(process.argv[3] || (sources ? 30 : 25)) : Number(process.argv[2] || 300);
   if (sources) console.log(`reading ${Object.keys(SOURCES).length} accounts, up to ${Object.keys(SOURCES).length * count} videos (about $${(Object.keys(SOURCES).length * count * 0.003).toFixed(2)} on the free plan)`);
@@ -190,7 +214,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 
   const api = (path, init = {}) =>
     fetch(`https://api.apify.com/v2${path}`, { ...init, headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, signal: AbortSignal.timeout(60_000) });
-  const [actor, input] = sources
+  const [actor, input] = comments
+    ? ["clockworks~tiktok-comments-scraper", { postURLs: urls, commentsPerPost: COMMENTS_PER_VIDEO, maxRepliesPerComment: 3 }]
+    : sources
     ? ["clockworks~tiktok-profile-scraper", { profiles: Object.keys(SOURCES), resultsPerPage: count, profileSorting: "latest", downloadSubtitlesOptions: "DOWNLOAD_SUBTITLES", shouldDownloadVideos: false }]
     : search
     ? ["clockworks~tiktok-scraper", { ...SEARCHES, resultsPerPage: count, searchSection: "/video", downloadSubtitlesOptions: "DOWNLOAD_SUBTITLES", shouldDownloadVideos: false }]
@@ -213,6 +239,18 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   }
   if (run.status !== "SUCCEEDED") throw new Error(`the scrape (${run.id}) ended ${run.status}`);
   const items = await (await api(`/datasets/${run.defaultDatasetId}/items?clean=true`)).json();
+  if (comments) {
+    // Nothing of the scraper's own answer is saved here: it names every commenter.
+    const before = existsSync(OUT_COMMENTS) ? JSON.parse(readFileSync(OUT_COMMENTS, "utf8")) : [];
+    const byId = new Map(before.map((c) => [c.id, c]));
+    const kept = items.map(keepComment).filter((c) => c.id && c.text);
+    for (const c of kept) byId.set(c.id, c);
+    const all = [...byId.values()].sort((a, b) => a.video.localeCompare(b.video) || String(a.time).localeCompare(String(b.time)));
+    await mkdir(DIR, { recursive: true });
+    await writeFile(OUT_COMMENTS, JSON.stringify(all, null, 2) + "\n");
+    console.log(`${kept.length} comments read (run ${run.id}); ${all.length} in ${OUT_COMMENTS}`);
+    process.exit(0);
+  }
   // The scraper's own answer, minus comments and other accounts, to see where it puts things.
   await mkdir(DIR, { recursive: true });
   await writeFile(`${DIR}/tiktok-run-${run.id}.json`, JSON.stringify(items.map(({ comments: _comments, authorMeta, ...rest }) => ({ ...rest, author: authorMeta?.name })), null, 2) + "\n");
