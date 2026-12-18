@@ -75,3 +75,33 @@ test("shared place names lose the country and the postcode", async () => {
   assert.equal(tidyName("Cabinet Dr X, Agadir 80000"), "Cabinet Dr X");
   assert.equal(tidyName("Pharmacie Al Amal"), "Pharmacie Al Amal");
 });
+
+// A real share link from 2026-12-18: Google showed its "unusual traffic" page to the server, with the
+// place (name, plus code, town) in ?continue=.
+const SORRY =
+  "https://www.google.com/sorry/index?continue=https://maps.google.com/%3Fq%3DBoo%2BZiyt%2BBio%25D8%258C%2B9GMC%2BPC6%2BRue%2BDrarga,%2BAgadir%2B80000%26ftid%3D0xdb3c9006137fc03:0x13e0743850f889b8%26entry%3Dgps%26g_st%3Dic&q=EgSinntuGPqdldkG";
+
+test("a link wrapped in Google's unusual-traffic page still gives its place", () => {
+  const p = parseMapsUrl(SORRY, AGADIR);
+  assert.ok(near(p.ll, recoverPlusCode("9GMC+PC6", AGADIR)!, 1), JSON.stringify(p));
+});
+
+test("the expander stops at Google's unusual-traffic page and answers with the place behind it", async () => {
+  // @ts-expect-error: a plain .js Pages Function
+  const { onRequestGet } = await import("../functions/api/expand.js");
+  const realFetch = globalThis.fetch;
+  const asked: string[] = [];
+  globalThis.fetch = (async (u: string) => {
+    asked.push(u);
+    return new Response(null, { status: 302, headers: { location: SORRY } });
+  }) as typeof fetch;
+  try {
+    const res = await onRequestGet({ request: new Request(`https://x/api/expand?u=${encodeURIComponent("https://maps.app.goo.gl/U2gvkMnZxM6Um6Ww7?g_st=ic")}`) });
+    const j = await res.json();
+    assert.equal(asked.length, 1, "the blocked page isn't fetched");
+    assert.ok(j.url.startsWith("https://maps.google.com/?q=Boo+Ziyt"), j.url);
+    assert.ok(near(parseMapsUrl(j.url, AGADIR).ll, recoverPlusCode("9GMC+PC6", AGADIR)!, 1));
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

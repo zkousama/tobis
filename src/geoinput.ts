@@ -92,6 +92,9 @@ export function parseMapsUrl(raw: string, ref?: LngLat): Parsed {
     return {};
   }
   const host = url.hostname.replace(/^www\./, "");
+  // Google's "unusual traffic" and cookie pages wrap the real link in ?continue=.
+  const inner = url.searchParams.get("continue");
+  if (inner && (/^google\.[a-z.]+$/.test(host) && url.pathname.startsWith("/sorry") || host === "consent.google.com")) return parseMapsUrl(inner, ref);
   // Short links, including share.google, which Google's share button gives out since 2025.
   if (/^(maps\.app\.goo\.gl|goo\.gl|g\.co|share\.google)$/.test(host)) return { shortUrl: url.href };
   const s = decodeURIComponent(url.href);
@@ -119,6 +122,14 @@ export function parseMapsUrl(raw: string, ref?: LngLat): Parsed {
     const rest = pc[3].split(",")[0].trim();
     // Only a place near the reference: anything far off means the guess was wrong.
     if (ll && dist(ll, ref) < 60_000) return { ll, name: label ?? (rest || code) };
+  }
+  // Or after the name, as Google's address for a shop: "Boo Ziyt Bio، 9GMC+PC6 Rue Drarga, Agadir 80000".
+  // A digit in the code's first half keeps ordinary words from passing for one.
+  const mid = q && ref && /(?:^|[\s,،])((?=[A-Z]*\d)[23456789CFGHJMPQRVWX]{4,8})[+ ]([23456789CFGHJMPQRVWX]{2,3})(?=\s|,|$)/i.exec(q);
+  if (mid && ref) {
+    const ll = recoverPlusCode(`${mid[1]}+${mid[2]}`.toUpperCase(), ref);
+    const before = q.slice(0, mid.index).replace(/[\s,،]+$/, "").trim();
+    if (ll && dist(ll, ref) < 60_000) return { ll, name: label ?? (before || `${mid[1]}+${mid[2]}`.toUpperCase()) };
   }
   if (!label && q && !/^\s*-?\d/.test(q)) return { name: q.split(",")[0].trim() };
   return label ? { name: label } : {};

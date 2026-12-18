@@ -50,10 +50,15 @@ export async function onRequestGet({ request }) {
     }
     const target = new URL(next, current);
     if (!GOOGLE_HOSTS.test(target.hostname)) return json({ error: "redirect left Google" }, 400);
-    // Google's consent page wraps the real destination in ?continue=.
-    current = target.hostname === "consent.google.com" && target.searchParams.get("continue") ? target.searchParams.get("continue") : target.href;
+    // Google's consent page wraps the real destination in ?continue=, and so does its "unusual traffic"
+    // page, which it shows to servers like this one. Behind that one there's nothing more to follow: the
+    // destination is the answer (a place's name and plus code, which the app reads).
+    const blocked = /^(www\.)?google\.[a-z.]+$/.test(target.hostname) && target.pathname.startsWith("/sorry");
+    const inner = (blocked || target.hostname === "consent.google.com") && target.searchParams.get("continue");
+    current = inner || target.href;
     const found = coordsFrom(current);
     if (found) return json({ url: current, ...found });
+    if (blocked && inner) return json({ url: current });
   }
   return json({ url: current });
 }
