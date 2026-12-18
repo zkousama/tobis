@@ -25,6 +25,7 @@
     "council:reports": "node scripts/fetch-reports.mjs",
     "usage": "node scripts/fetch-opens.mjs",
     "refresh:alsa": "node scripts/refresh-alsa.mjs",
+    "apify:usage": "node scripts/apify-usage.mjs",
     "stops:photos": "node scripts/stop-photos.mjs"
   },
   "dependencies": {

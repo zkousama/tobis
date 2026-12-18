@@ -14,6 +14,9 @@
 //     the accounts kept as regular sources (SOURCES below), newest first, into tiktok-sources.json
 //   APIFY_TOKEN=... node scripts/fetch-tiktok.mjs --comments <video url> [<video url> ...]
 //     what people say under those videos, into tiktok-comments.json (about $0.00125 a comment on the free plan)
+//   APIFY_TOKEN=... node scripts/fetch-tiktok.mjs --comments his
+//     the same, under every video of his read so far whose comments aren't in yet
+// Every run ends with what it cost; `bun run apify:usage` shows the month.
 //   APIFY_TOKEN=... node scripts/fetch-tiktok.mjs --from-run <run id>
 //     reads an earlier run's results again (free: nothing is scraped or transcribed)
 //
@@ -193,6 +196,12 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const own = process.argv[2] === "--own-voice";
   const transcribe = process.argv[2] === "--transcribe" || own;
   let urls = process.argv[2] === "--transcribe" || comments ? process.argv.slice(3) : [];
+  if (comments && urls.length === 1 && urls[0] === "his") {
+    if (!existsSync(OUT)) throw new Error(`run the full read first (no ${OUT} yet)`);
+    const done = new Set((existsSync(OUT_COMMENTS) ? JSON.parse(readFileSync(OUT_COMMENTS, "utf8")) : []).map((c) => c.video.split("?")[0]));
+    urls = JSON.parse(readFileSync(OUT, "utf8")).map((v) => v.url).filter((u) => u && !done.has(u.split("?")[0]));
+    if (!urls.length) throw new Error("every video of his already has its comments read");
+  }
   if (own) {
     const budget = Number(process.argv[3]);
     if (!(budget > 0)) throw new Error("give a budget in minutes of video, e.g. --own-voice 60");
@@ -239,6 +248,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   }
   if (run.status !== "SUCCEEDED") throw new Error(`the scrape (${run.id}) ended ${run.status}`);
   const items = await (await api(`/datasets/${run.defaultDatasetId}/items?clean=true`)).json();
+  // What this run cost: the scraper's per-item charges plus any platform use.
+  const full = (await (await api(`/actor-runs/${run.id}`)).json()).data ?? run;
+  const cost = Object.values(full.eventUsage ?? {}).reduce((n, e) => n + (e.eventTotalUsd ?? 0), 0) + (full.usageTotalUsd ?? 0);
+  console.log(`this run cost $${cost.toFixed(3)}`);
   if (comments) {
     // Nothing of the scraper's own answer is saved here: it names every commenter.
     const before = existsSync(OUT_COMMENTS) ? JSON.parse(readFileSync(OUT_COMMENTS, "utf8")) : [];
