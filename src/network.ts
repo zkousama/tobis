@@ -49,6 +49,12 @@ export type LineFare =
   | { kind: "flat"; normal: number; card?: number; transfer?: number; firstCard?: number; perSeat?: boolean }
   | { kind: "zones"; zones: { fr: string; ar?: string }[]; normal: Record<string, number>; card: Record<string, number> };
 
+export interface Timetable {
+  mf: string[];
+  sat: string[];
+  sun: string[];
+}
+
 export interface Line {
   ref: string;
   brt: boolean;
@@ -61,6 +67,9 @@ export interface Line {
   // Service hours ("06:00"), only when the operator publishes them and they look real: the Trambus,
   // and ALSA lines whose hours span a real day (most ALSA lines carry the same 6:25-10:30 filler).
   hours?: { first?: string; last?: string };
+  // Departures from the start of each direction (aligned with `variants`), when the operator publishes a
+  // timetable: "mf" Monday to Friday, "sat", "sun". null for a direction it gives none for.
+  timetable?: (Timetable | null)[];
   taxi?: boolean; // a grand taxi route: leaves its stand when full
   // From the data council (scripts/council.mjs): what this line's data rests on, and changes riders
   // report that no credible source confirms yet.

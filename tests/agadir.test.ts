@@ -178,6 +178,23 @@ test("Trambus passing times at a stop: from 06:00 plus the ride there, every 10 
   assert.deepEqual(nextPasses(bus, 0, 1, new Date()), [], "a bus without published times gets none");
 });
 
+test("airport shuttle: ALSA's own departures by day, across midnight", { skip: !have }, async () => {
+  const { nextPasses } = await import("../src/passes.ts");
+  const ae = net.lines.find((l) => l.ref === "AE")!;
+  const vi = ae.variants.findIndex((v) => /oiseaux/i.test(v.from));
+  assert.ok(ae.timetable?.[vi], "no timetable from Vallée des Oiseaux");
+  const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  // Monday 19:30: no 20:00 on weekdays, so the next is 21:00.
+  assert.equal(hhmm(nextPasses(ae, vi, 0, new Date(2026, 11, 14, 19, 30), 1)[0]), "21:00");
+  // Saturday 20:45, after the last (20:30): Sunday's 00:00.
+  const sat = nextPasses(ae, vi, 0, new Date(2026, 11, 19, 20, 45), 2);
+  assert.equal(sat[0].getDate(), 20);
+  assert.deepEqual(sat.map(hhmm), ["00:00", "04:00"]);
+  // At the airport end, the 19:00 is still to come at 19:30: it gets there after the ride.
+  const down = nextPasses(ae, vi, ae.variants[vi].stops.length - 1, new Date(2026, 11, 14, 19, 30), 1)[0];
+  assert.ok(down.getHours() === 19 && down.getMinutes() > 30, `at the airport ${hhmm(down)}`);
+});
+
 test("each line's two directions head to different places (ALSA copies the outbound names onto the return)", { skip: !have }, () => {
   for (const l of net.lines) {
     if (l.variants.length < 2) continue;

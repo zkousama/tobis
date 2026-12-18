@@ -1,7 +1,8 @@
-// When a line passes a stop, for lines that publish a first departure and a frequency
-// (the Trambus). There are no timetables, so these are estimates: the first departure
-// from the end of the line, plus the riding time to the stop, then every `headway` minutes.
+// When a line passes a stop. A line with a published timetable (the airport shuttle) passes at its
+// departures plus the riding time to the stop. For lines that publish only a first departure and a
+// frequency (the Trambus) these are estimates: the first departure, then every `headway` minutes.
 import { rideClock } from "./router.ts";
+import { departuresAround } from "./timetable.ts";
 import type { Line } from "./network.ts";
 
 const minutes = (hhmm?: string) => {
@@ -11,6 +12,15 @@ const minutes = (hhmm?: string) => {
 
 /** The next `count` estimated passages at stop index `at` of variant `vi`, from `now`; [] when the line publishes no times. */
 export function nextPasses(line: Line, vi: number, at: number, now: Date, count = 3): Date[] {
+  const tt = line.timetable?.[vi];
+  if (tt) {
+    const offset = rideClock(line.variants[vi].along, line.runtime)[at] / 60;
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    return departuresAround(tt, now)
+      .map((d) => new Date(day.getTime() + (d + offset) * 60000))
+      .filter((p) => p.getTime() >= now.getTime())
+      .slice(0, count);
+  }
   const first = minutes(line.hours?.first);
   if (first === undefined || !line.headway) return [];
   const last = minutes(line.hours?.last);

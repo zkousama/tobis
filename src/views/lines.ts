@@ -7,6 +7,8 @@ import { net, nm, phrase, render, router, state, type Endpoint, vEnds, vTo, towa
 import { go } from "../app/nav.ts";
 import { catchBusHere, plan, setEndpoint } from "../app/plan.ts";
 import { clock } from "./tripopts.ts";
+import { dayKey } from "../timetable.ts";
+import type { Line, Timetable } from "../network.ts";
 import { departuresAt, endsEl, header, lineNotices, linesAt, provenanceLine, reportButton, stopLine } from "./common.ts";
 
 export function linesBody() {
@@ -90,6 +92,7 @@ export function lineBody(li: number, vi: number) {
     // Badge, then what it is ("Trambus", "Line 3") over where it goes.
     header(h("span", { class: "head-line" }, lineBadge(l.ref, l.colour, "lg"), h("span", { class: "head-line-text" }, h("small", { class: "eyebrow" }, l.brt ? t("brt") : `${t("lineWord")} ${l.ref}`), endsEl(v))), facts),
     dirs,
+    timetableEl(l, vi),
     lineNotices(l),
     v.inferred ? h("p", { class: "fine", style: "margin:0 0 8px" }, t("orderInferred")) : null,
     v.stops.length < 2
@@ -107,6 +110,36 @@ export function lineBody(li: number, vi: number) {
         ),
     provenanceLine(l),
   );
+}
+
+// The published departures from this direction's first stop, today's list first; past ones fade.
+function timetableEl(l: Line, vi: number) {
+  const tt = l.timetable?.[vi];
+  if (!tt) return null;
+  const now = new Date();
+  const today = dayKey(now);
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const mins = (x: string) => Number(x.slice(0, 2)) * 60 + Number(x.slice(3, 5));
+  let day: keyof Timetable = today;
+  const box = h("section", { class: "timetable" });
+  const draw = () => {
+    const times = tt[day];
+    const next = day === today ? times.findIndex((x) => mins(x) >= nowMin) : -1;
+    const days = (["mf", "sat", "sun"] as const).map((d) =>
+      h("button", { class: d === day ? "on" : "", role: "tab", "aria-selected": d === day ? "true" : "false", onclick: () => ((day = d), draw()) }, t(`day_${d}`)),
+    );
+    box.replaceChildren(
+      h("h3", { class: "section-title label" }, t("departuresFrom", nm(net.stops[l.variants[vi].stops[0]].n))),
+      h("div", { class: "segmented", role: "tablist" }, days),
+      h(
+        "ol",
+        { class: "tt-times" },
+        times.map((x, i) => h("li", { class: day !== today ? "" : i === next ? "next" : next < 0 || i < next ? "past" : "" }, x)),
+      ),
+    );
+  };
+  draw();
+  return box;
 }
 
 export function stopBody(si: number) {

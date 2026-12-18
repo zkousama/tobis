@@ -313,6 +313,10 @@ const S = {
   stepGetOff: { fr: "Descendez à", ar: "هبط ف", en: "Get off at" },
   stepArrive: { fr: "Marchez jusqu'à", ar: "تمشى حتى ل", en: "Walk to" },
   noteGetReady: { fr: "juste après {x}, préparez-vous", ar: "مورا {x}، وجّد راسك", en: "right after {x}, get ready" },
+  departuresFrom: { fr: "Départs de {x}", ar: "أوقات الخروج من {x}", en: "Departures from {x}" },
+  day_mf: { fr: "Lun–ven", ar: "الاثنين–الجمعة", en: "Mon–Fri" },
+  day_sat: { fr: "Samedi", ar: "السبت", en: "Saturday" },
+  day_sun: { fr: "Dimanche", ar: "الحد", en: "Sunday" },
   noteWait: { fr: "toutes les {x} min", ar: "كل {x} دقيقة", en: "every {x} min" },
   avgWait: { fr: "attente moyenne {x}", ar: "التسناية {x} فالمتوسط", en: "average wait {x}" }, // ar (check)
   noteWaitUnknown: { fr: "attente estimée {x}", ar: "التسناية شي {x} تقريبا", en: "estimated wait {x}" },

@@ -100,3 +100,23 @@ test("a ride never crosses an untrusted section", () => {
       assert.ok(l.alight <= 4 || l.board >= 5, `rode ${l.board}->${l.alight}`);
     }
 });
+
+test("a line with a published timetable waits for its next departure, and isn't taken with none for hours", () => {
+  const net = makeNet();
+  const a = net.lines[0];
+  // Line A leaves A0 at 10:00 and 13:00 on weekdays only; nothing at the weekend.
+  a.timetable = [{ mf: ["10:00", "13:00"], sat: [], sun: [] }, null];
+  const r = new Router(net);
+  const wed = (h: number, m: number) => new Date(2026, 11, 16, h, m); // a Wednesday
+  const [best] = r.plan([-9.6201, 30.4002], [-9.5699, 30.3998], { at: wed(9, 30) });
+  const ride = rides(best)[0];
+  assert.equal(ride.line, 0);
+  // At A0 about a minute after 09:30, so the 10:00 is about 29 minutes away.
+  assert.ok(ride.wait > 25 * 60 && ride.wait < 30 * 60, `waited ${ride.wait / 60} min`);
+  // At 16:00 the next departure is the next morning: line A isn't a way to go.
+  const late = r.plan([-9.6201, 30.4002], [-9.5699, 30.3998], { at: wed(16, 0) });
+  assert.ok(!late.some((j) => rides(j).some((l) => l.line === 0 && l.variant === 0)), "rode A with no bus for hours");
+  // Without a start time, the usual estimate.
+  const [any] = r.plan([-9.6201, 30.4002], [-9.5699, 30.3998]);
+  assert.ok(rides(any).length > 0);
+});

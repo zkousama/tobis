@@ -1062,6 +1062,17 @@ lines.forEach((l, i) => (l.colour = l.brt ? "#ed6c36" : (l.colour ?? PALETTE[i %
 for (const l of lines) if (l.taxi) l.variants.forEach((v) => (v.inferred = undefined));
 // Where each line's data comes from, and unconfirmed reports about it (the council's).
 for (const l of lines) if (!l.taxi) Object.assign(l, provenance(l));
+// Timetables the operator publishes outside its line data (the airport shuttle's page): departures from
+// each end, by day type, attached to the direction that starts there.
+for (const [ref, tt] of Object.entries(cfg.timetables ?? {})) {
+  const l = lines.find((x) => x.ref === ref);
+  if (!l) { console.log(`  timetable for line ${ref}: no such line`); continue; }
+  const byEnd = new Map(Object.entries(tt.from).map(([end, days]) => [normKey(end), days]));
+  l.timetable = l.variants.map((v) => byEnd.get(normKey(v.from)) ?? null);
+  const missing = l.variants.filter((_, i) => !l.timetable[i]).map((v) => v.from);
+  if (missing.length) console.log(`  timetable for line ${ref}: nothing from ${missing.join(", ")}`);
+  if (!l.sources?.some((x) => x.url === tt.source.url)) l.sources = [...(l.sources ?? []), tt.source];
+}
 // One ticket for two lines (the council's network:transfer): which stops the change happens at.
 const transfers = [];
 {

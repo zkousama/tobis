@@ -138,7 +138,7 @@ export function compareBlock(extraNote: Node | null = null) {
   // From the evening on, a bus whose line publishes no hours may well not come.
   const unsure = (o: Option) => {
     if (!evening || o.journey === undefined) return false;
-    return state.journeys[o.journey].legs.some((l) => l.kind === "ride" && !net.lines[l.line].hours);
+    return state.journeys[o.journey].legs.some((l) => l.kind === "ride" && !net.lines[l.line].hours && !net.lines[l.line].timetable);
   };
   const draw = (preview = true) => {
     const ranked = recommend(options, prefs);

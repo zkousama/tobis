@@ -4262,3 +4262,33 @@ span.icon.icon-trambus svg {
     scale: 0.8;
   }
 }
+
+/* A published timetable on a line's page: the day's departures in a grid, past ones faded, the next marked. */
+.timetable {
+  margin: 4px 0 14px;
+}
+.tt-times {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.tt-times li {
+  padding: 6px 0;
+  border-radius: 8px;
+  text-align: center;
+  font-size: 0.9375rem;
+  color: var(--ink);
+}
+.tt-times li.past {
+  color: var(--muted);
+}
+.tt-times li.next {
+  background: var(--selected-bg);
+  color: var(--selected-ink);
+  box-shadow: inset 0 0 0 1.5px var(--selected-border);
+  font-weight: 600;
+}

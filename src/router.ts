@@ -4,6 +4,7 @@
 // stop using k buses. Costs are seconds: walking, an estimated wait at each
 // boarding, and riding time estimated from distance along the line.
 import { dist, Grid, type LngLat } from "./geo.ts";
+import { departuresAround, waitAt } from "./timetable.ts";
 import type { Network } from "./network.ts";
 
 export const WALK_SPEED = 1.25; // m/s, about 4.5 km/h
@@ -104,7 +105,7 @@ interface Label {
   // how we got here
   via:
     | { kind: "origin"; metres: number }
-    | { kind: "ride"; line: number; variant: number; board: number; alight: number; prevStop: number }
+    | { kind: "ride"; line: number; variant: number; board: number; alight: number; prevStop: number; wait?: number }
     | { kind: "transfer"; fromStop: number; metres: number };
 }
 
@@ -197,9 +198,12 @@ export class Router {
         if (opts.avoid?.has(f.line)) continue;
         const hours = this.net.lines[f.line].hours;
         const v = this.net.lines[f.line].variants[f.variant];
-        const wait = f.wait;
+        // A published timetable gives the real wait at each stop, once the trip has a start time.
+        const tt = this.net.lines[f.line].timetable?.[f.variant];
+        const deps = tt && opts.at ? departuresAround(tt, opts.at) : undefined;
         let boardAt = -1;
         let boardCost = Infinity;
+        let boardWait = f.wait;
         const breaks = v.breaks;
         for (let j = 0; j < v.stops.length; j++) {
           const s = v.stops[j];
@@ -213,19 +217,23 @@ export class Router {
             if (metres > 0) {
               const cost = boardCost + f.clock[j] - f.clock[boardAt] - DWELL;
               if (!cur[s] || cost < cur[s]!.cost)
-                cur[s] = { cost, via: { kind: "ride", line: f.line, variant: f.variant, board: boardAt, alight: j, prevStop: v.stops[boardAt] } };
+                cur[s] = { cost, via: { kind: "ride", line: f.line, variant: f.variant, board: boardAt, alight: j, prevStop: v.stops[boardAt], wait: boardWait } };
             }
           }
           const here = prev[s];
           // Not running at the time the rider would get on (published hours only).
           const running = !here || startMin === undefined || runsAt(hours, startMin + here.cost / 60);
           if (here && running && j < v.stops.length - 1) {
+            // No bus in the next 3 hours: not a way to go.
+            const next = deps ? waitAt(deps, f.clock[j] / 60, startMin! + here.cost / 60) : undefined;
+            const wait = deps ? (next === undefined ? Infinity : next * 60) : f.wait;
             const c = here.cost + wait + (k > 1 ? TRANSFER_PENALTY : 0);
             // Board here if it beats staying on from an earlier stop.
             const stayCost = boardAt >= 0 ? boardCost + f.clock[j] - f.clock[boardAt] - DWELL : Infinity;
             if (c < stayCost) {
               boardAt = j;
               boardCost = c;
+              boardWait = wait;
             }
           }
         }
@@ -294,7 +302,7 @@ export class Router {
         alight: via.alight,
         metres,
         seconds: this.rideSeconds(via.line, via.variant, via.board, via.alight),
-        wait: waitFor(this.net.lines[via.line]),
+        wait: via.wait ?? waitFor(this.net.lines[via.line]),
       });
       s = via.prevStop;
       k -= 1;
@@ -341,7 +349,11 @@ export function pickDiverse(js: Journey[], net: Network, limit: number): Journey
     const b = best.get(k);
     if (!b || j.seconds < b.seconds) best.set(k, j);
   }
-  const sorted = [...best.values()].sort((a, b) => a.seconds - b.seconds);
+  // A trip that needs more buses without getting there any sooner adds nothing (riding back and forth
+  // to pass the time before a timetabled departure, say).
+  const all = [...best.values()];
+  const pointless = (j: Journey) => j.rides > 0 && all.some((o) => o.rides < j.rides && o.seconds <= j.seconds + 30);
+  const sorted = all.filter((j) => !pointless(j)).sort((a, b) => a.seconds - b.seconds);
   const out: Journey[] = [];
   for (const j of sorted) {
     // Skip a trip that's slower than one we kept and needs at least as many buses.
