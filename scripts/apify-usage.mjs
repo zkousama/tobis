@@ -1,5 +1,5 @@
 // What the Apify account has spent this month, and on what: every run since the cycle began, with its
-// cost (the scrapers' per-item charges plus platform use), and the month's total against its limit.
+// cost (its total, per-item charges included), and the month's total against its limit.
 //   APIFY_TOKEN=... node scripts/apify-usage.mjs
 const token = process.env.APIFY_TOKEN;
 if (!token) throw new Error("set APIFY_TOKEN (Apify console → Settings → API & Integrations)");
@@ -22,7 +22,8 @@ console.log("started            scraper                                   status
 for (const r of runs.reverse()) {
   const run = await api(`/actor-runs/${r.id}`);
   const events = Object.values(run.eventUsage ?? {});
-  const cost = events.reduce((n, e) => n + (e.eventTotalUsd ?? 0), 0) + (run.usageTotalUsd ?? 0);
+  // The run's total already holds the scraper's per-item charges.
+  const cost = run.usageTotalUsd ?? events.reduce((n, e) => n + (e.eventTotalUsd ?? 0), 0);
   const items = Object.values(run.chargedEventCounts ?? {}).reduce((n, c) => n + c, 0);
   sum += cost;
   console.log(`${run.startedAt.slice(0, 16).replace("T", " ")}  ${(await name(run.actId)).padEnd(40)}  ${run.status.padEnd(10)}  ${String(items).padStart(5)}  $${cost.toFixed(3).padStart(6)}`);

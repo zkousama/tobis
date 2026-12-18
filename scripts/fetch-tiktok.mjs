@@ -16,6 +16,8 @@
 //     what people say under those videos, into tiktok-comments.json (about $0.00125 a comment on the free plan)
 //   APIFY_TOKEN=... node scripts/fetch-tiktok.mjs --comments his
 //     the same, under every video of his read so far whose comments aren't in yet
+//   APIFY_TOKEN=... node scripts/fetch-tiktok.mjs --comments --from-run <run id>
+//     an earlier comment run read again (free), e.g. one stopped when the month's credit ran out
 // Every run ends with what it cost; `bun run apify:usage` shows the month.
 //   APIFY_TOKEN=... node scripts/fetch-tiktok.mjs --from-run <run id>
 //     reads an earlier run's results again (free: nothing is scraped or transcribed)
@@ -187,15 +189,17 @@ export function keep(item) {
 if (import.meta.url === `file://${process.argv[1]}`) {
   const token = process.env.APIFY_TOKEN;
   if (!token) throw new Error("set APIFY_TOKEN (Apify console → Settings → API & Integrations)");
+  // `--comments --from-run <id>` reads an earlier comment run again (free).
+  if (process.argv[2] === "--comments" && process.argv[3] === "--from-run") process.argv.splice(2, 3, "--from-run", process.argv[4], "--comments");
   const fromRun = process.argv[2] === "--from-run" ? process.argv[3] : undefined;
   if (process.argv[2] === "--from-run" && !/^\w+$/.test(fromRun ?? "")) throw new Error("give the run id Apify printed");
-  const comments = process.argv[2] === "--comments";
+  const comments = process.argv[2] === "--comments" || (fromRun !== undefined && process.argv[4] === "--comments");
   const sources = process.argv[2] === "--sources";
   const search = process.argv[2] === "--search" || sources;
   const out = sources ? OUT_SOURCES : search ? OUT_SEARCH : OUT;
   const own = process.argv[2] === "--own-voice";
   const transcribe = process.argv[2] === "--transcribe" || own;
-  let urls = process.argv[2] === "--transcribe" || comments ? process.argv.slice(3) : [];
+  let urls = process.argv[2] === "--transcribe" || (comments && !fromRun) ? process.argv.slice(3) : [];
   if (comments && urls.length === 1 && urls[0] === "his") {
     if (!existsSync(OUT)) throw new Error(`run the full read first (no ${OUT} yet)`);
     const done = new Set((existsSync(OUT_COMMENTS) ? JSON.parse(readFileSync(OUT_COMMENTS, "utf8")) : []).map((c) => c.video.split("?")[0]));
@@ -211,8 +215,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     urls = pick.videos.map((v) => v.url);
     console.log(`transcribing ${urls.length} videos, ${pick.minutes} minutes of video (about $${(pick.minutes * 0.048).toFixed(2)} on the free plan)`);
   }
-  if ((transcribe || comments) && !urls.length) throw new Error(`give the video links to ${comments ? "read the comments of" : "transcribe"}`);
-  if (comments) console.log(`reading up to ${COMMENTS_PER_VIDEO} comments and 3 replies each under ${urls.length} videos (at most about $${(urls.length * COMMENTS_PER_VIDEO * 4 * 0.00125).toFixed(2)}, usually far less, on the free plan)`);
+  if ((transcribe || (comments && !fromRun)) && !urls.length) throw new Error(`give the video links to ${comments ? "read the comments of" : "transcribe"}`);
+  if (comments && !fromRun) console.log(`reading up to ${COMMENTS_PER_VIDEO} comments and 3 replies each under ${urls.length} videos (at most about $${(urls.length * COMMENTS_PER_VIDEO * 4 * 0.00125).toFixed(2)}, usually far less, on the free plan)`);
   if (urls.some((u) => !/^https:\/\/(www\.)?tiktok\.com\/@[\w.]+\/video\/\d+/.test(u))) throw new Error("those aren't TikTok video links");
   const count = transcribe ? urls.length : search ? Number(process.argv[3] || (sources ? 30 : 25)) : Number(process.argv[2] || 300);
   if (sources) console.log(`reading ${Object.keys(SOURCES).length} accounts, up to ${Object.keys(SOURCES).length * count} videos (about $${(Object.keys(SOURCES).length * count * 0.003).toFixed(2)} on the free plan)`);
@@ -246,17 +250,22 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     await new Promise((r) => setTimeout(r, 10_000));
     run = (await (await api(`/actor-runs/${run.id}`)).json()).data;
   }
-  if (run.status !== "SUCCEEDED") throw new Error(`the scrape (${run.id}) ended ${run.status}`);
+  // A comment read stopped early (the month's credit ran out, or it took too long) still keeps what it got.
+  if (run.status !== "SUCCEEDED" && !(comments && ["ABORTED", "TIMED-OUT"].includes(run.status))) throw new Error(`the scrape (${run.id}) ended ${run.status}`);
+  if (run.status !== "SUCCEEDED") console.log(`the comment read (${run.id}) ended ${run.status}: keeping what it got`);
   const items = await (await api(`/datasets/${run.defaultDatasetId}/items?clean=true`)).json();
-  // What this run cost: the scraper's per-item charges plus any platform use.
+  // What this run cost: its total, which already holds the scraper's per-item charges.
   const full = (await (await api(`/actor-runs/${run.id}`)).json()).data ?? run;
-  const cost = Object.values(full.eventUsage ?? {}).reduce((n, e) => n + (e.eventTotalUsd ?? 0), 0) + (full.usageTotalUsd ?? 0);
+  const cost = full.usageTotalUsd ?? Object.values(full.eventUsage ?? {}).reduce((n, e) => n + (e.eventTotalUsd ?? 0), 0);
   console.log(`this run cost $${cost.toFixed(3)}`);
   if (comments) {
     // Nothing of the scraper's own answer is saved here: it names every commenter.
     const before = existsSync(OUT_COMMENTS) ? JSON.parse(readFileSync(OUT_COMMENTS, "utf8")) : [];
     const byId = new Map(before.map((c) => [c.id, c]));
-    const kept = items.map(keepComment).filter((c) => c.id && c.text);
+    const all0 = items.map(keepComment);
+    const kept = all0.filter((c) => c.id && c.text);
+    const noId = all0.filter((c) => !c.id).length, noText = all0.filter((c) => c.id && !c.text).length;
+    if (noId || noText) console.log(`${items.length} items: ${noId} without an id and ${noText} without text were left out (fields seen on them: ${[...new Set(items.filter((x, i) => !all0[i].id || !all0[i].text).flatMap((x) => Object.keys(x)))].filter((k) => !/name|nick|avatar|uid|uniqueId|user/i.test(k)).join(", ")})`);
     for (const c of kept) byId.set(c.id, c);
     const all = [...byId.values()].sort((a, b) => a.video.localeCompare(b.video) || String(a.time).localeCompare(String(b.time)));
     await mkdir(DIR, { recursive: true });
