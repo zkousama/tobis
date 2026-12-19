@@ -83,12 +83,22 @@ class Heap {
   }
 }
 
+/** Where a point joins the street graph: the nearest spot on the nearest street (edge u-v, a fraction t
+ *  of the way from u), not the nearest corner, which can be behind the walker along the street. */
+interface Snap {
+  u: number;
+  v: number;
+  t: number;
+  len: number; // the edge, in metres
+  point: LngLat;
+  d: number; // metres from the point to the street
+}
+
 interface Tree {
   key: string;
   root: LngLat;
-  snap: number; // node the root snapped to
-  snapM: number;
-  d: Map<number, number>; // node -> metres
+  snap: Snap;
+  d: Map<number, number>; // node -> metres from the root
   prev: Map<number, number>;
 }
 
@@ -96,6 +106,8 @@ export class Walker {
   private g: WalkGraph;
   private cell = 0.0015;
   private grid = new Map<number, number[]>();
+  private egrid = new Map<number, number[]>(); // cell -> edges (CSR index, u < v) passing through it
+  private efrom: Uint32Array; // CSR index -> its source node
   private trees: Tree[] = [];
   readonly reach: number;
 
@@ -109,41 +121,69 @@ export class Walker {
       if (!c) this.grid.set(k, (c = []));
       c.push(i);
     }
+    // Every street piece, in each cell it passes through, so the nearest street is found even far from
+    // its ends (a long straight street has no corner near its middle).
+    this.efrom = new Uint32Array(g.to.length);
+    for (let u = 0; u < g.n; u++) for (let e = g.off[u]; e < g.off[u + 1]; e++) this.efrom[e] = u;
+    for (let e = 0; e < g.to.length; e++) {
+      const u = this.efrom[e], v = g.to[e];
+      if (u >= v) continue;
+      const steps = Math.max(1, Math.ceil(Math.max(Math.abs(g.lon[v] - g.lon[u]), Math.abs(g.lat[v] - g.lat[u])) / (this.cell / 2)));
+      let last = NaN;
+      for (let k = 0; k <= steps; k++) {
+        const key = this.cellKey(g.lon[u] + ((g.lon[v] - g.lon[u]) * k) / steps, g.lat[u] + ((g.lat[v] - g.lat[u]) * k) / steps);
+        if (key === last) continue;
+        last = key;
+        let c = this.egrid.get(key);
+        if (!c) this.egrid.set(key, (c = []));
+        if (c[c.length - 1] !== e) c.push(e);
+      }
+    }
   }
   private cellKey(lon: number, lat: number) {
     return Math.floor(lon / this.cell) * 100000 + Math.floor(lat / this.cell);
   }
-  nearest(p: LngLat, maxM = 250): { i: number; d: number } | null {
+  /** The nearest spot on the nearest street within maxM, or null. */
+  snap(p: LngLat, maxM = 250): Snap | null {
+    const g = this.g;
     const cx = Math.floor(p[0] / this.cell), cy = Math.floor(p[1] / this.cell);
-    let bestI = -1;
-    let bestD = Infinity;
+    const kx = Math.cos((p[1] * Math.PI) / 180);
+    let best = null as Snap | null;
+    const seen = new Set<number>();
     for (let r = 0; r <= 2; r++) {
       for (let x = cx - r; x <= cx + r; x++)
         for (let y = cy - r; y <= cy + r; y++) {
           if (r && Math.abs(x - cx) < r && Math.abs(y - cy) < r) continue;
-          for (const i of this.grid.get(x * 100000 + y) ?? []) {
-            const d = dist(p, [this.g.lon[i], this.g.lat[i]]);
-            if (d < bestD) {
-              bestD = d;
-              bestI = i;
-            }
+          for (const e of this.egrid.get(x * 100000 + y) ?? []) {
+            if (seen.has(e)) continue;
+            seen.add(e);
+            const u = this.efrom[e], v = g.to[e];
+            const ax = (g.lon[u] - p[0]) * kx, ay = g.lat[u] - p[1];
+            const dx = (g.lon[v] - g.lon[u]) * kx, dy = g.lat[v] - g.lat[u];
+            const l2 = dx * dx + dy * dy;
+            const t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0;
+            const q: LngLat = [g.lon[u] + (g.lon[v] - g.lon[u]) * t, g.lat[u] + (g.lat[v] - g.lat[u]) * t];
+            const d = dist(p, q);
+            if (!best || d < best.d) best = { u, v, t, len: g.len[e] / 10, point: q, d };
           }
         }
       // Anything in a farther ring is at least r cells away.
-      if (bestI >= 0 && bestD < this.cell * 96_000 * r) break;
+      if (best && best.d < this.cell * 96_000 * r) break;
     }
-    return bestI >= 0 && bestD <= maxM ? { i: bestI, d: bestD } : null;
+    return best && best.d <= maxM ? best : null;
   }
   private tree(root: LngLat, reach = this.reach): Tree | null {
     const key = `${reach}:${root[0].toFixed(6)},${root[1].toFixed(6)}`;
     const hit = this.trees.find((t) => t.key === key);
     if (hit) return hit;
-    const s = this.nearest(root);
+    const s = this.snap(root);
     if (!s) return null;
-    const d = new Map<number, number>([[s.i, 0]]);
-    const prev = new Map<number, number>([[s.i, -1]]);
+    // From the spot on the street, both ways along it.
+    const d = new Map<number, number>([[s.u, s.t * s.len], [s.v, (1 - s.t) * s.len]]);
+    const prev = new Map<number, number>([[s.u, -1], [s.v, -1]]);
     const heap = new Heap();
-    heap.push(0, s.i);
+    heap.push(s.t * s.len, s.u);
+    heap.push((1 - s.t) * s.len, s.v);
     const g = this.g;
     while (heap.size) {
       const [c, u] = heap.pop();
@@ -158,7 +198,7 @@ export class Walker {
         }
       }
     }
-    const t: Tree = { key, root, snap: s.i, snapM: s.d, d, prev };
+    const t: Tree = { key, root, snap: s, d, prev };
     this.trees.unshift(t);
     this.trees.length = Math.min(this.trees.length, 6);
     return t;
@@ -176,17 +216,24 @@ export class Walker {
     const fromB = haveB && !haveA;
     const tr = this.tree(fromB ? b : a, reach);
     const other = fromB ? a : b;
-    const end = tr ? this.nearest(other) : null;
-    const d = tr && end ? tr.d.get(end.i) : undefined;
-    if (!tr || !end || d === undefined) return { metres: crow * DETOUR };
-    const metres = tr.snapM + d + end.d;
+    const end = tr ? this.snap(other) : null;
+    if (!tr || !end) return { metres: crow * DETOUR };
+    const rs = tr.snap;
+    // Both on the same street piece: along it, no corner between.
+    const same = (rs.u === end.u && rs.v === end.v) ? Math.abs(rs.t - end.t) * rs.len : Infinity;
+    // Else in by whichever end of the other's street piece is nearer.
+    const viaU = (tr.d.get(end.u) ?? Infinity) + end.t * end.len;
+    const viaV = (tr.d.get(end.v) ?? Infinity) + (1 - end.t) * end.len;
+    const along = Math.min(same, viaU, viaV);
+    if (along === Infinity) return { metres: crow * DETOUR };
+    const metres = rs.d + along + end.d;
     // A path much longer than the straight line means the graph is missing a link.
     if (metres > crow * 3 + 300) return { metres: crow * DETOUR };
     const nodes: number[] = [];
-    for (let u = end.i; u !== -1 && u !== undefined; u = tr.prev.get(u)!) nodes.push(u);
-    const pts: LngLat[] = nodes.map((i) => [this.g.lon[i], this.g.lat[i]]);
-    // pts runs from `other` back to the tree root.
-    const path: LngLat[] = fromB ? [a, ...pts, b] : [a, ...pts.reverse(), b];
+    if (along !== same) for (let u = viaU <= viaV ? end.u : end.v; u !== -1 && u !== undefined; u = tr.prev.get(u)!) nodes.push(u);
+    // From the root's spot on its street, through the corners, to the other's spot on its street.
+    const inner: LngLat[] = [rs.point, ...nodes.reverse().map((i): LngLat => [this.g.lon[i], this.g.lat[i]]), end.point];
+    const path: LngLat[] = fromB ? [a, ...inner.reverse(), b] : [a, ...inner, b];
     return { metres, path };
   };
 }

@@ -42,46 +42,15 @@ export function projectOnLine(line: LngLat[], p: LngLat, fromSeg = 0, toSeg = li
 }
 
 /**
- * A walk drawn beside a bus line, not on it: each inner vertex (the ends stay put) closer than minM to any of
- * the lines moves out to minM, on the side it's already on. The walk graph has no pavement along some roads,
- * so the route is the same; only its drawing steps aside.
+ * A walk that reaches the stop and goes on (the street graph's nearest corner is past it) ends at the stop:
+ * on its street up to the first corner within `withinM` of it, then the last few steps to it. The rest of
+ * the path stays exactly on its streets.
  */
-export function clearOf(path: LngLat[], lines: LngLat[][], minM = 14): LngLat[] {
-  if (!lines.length || path.length < 2) return path;
-  // A walk that reaches the stop and goes on (the street graph's nearest corner is past it) ends at the stop.
+export function endAtStop(path: LngLat[], withinM = 20): LngLat[] {
+  if (path.length < 3) return path;
   const end = path[path.length - 1];
-  const reach = path.findIndex((v, i) => i > 0 && i < path.length - 1 && dist(v, end) < 20);
-  if (reach > 0) path = [...path.slice(0, reach), end];
-  // One side for the whole walk: the side its start is on.
-  const sideOf = (v: LngLat, line: LngLat[]) => {
-    const p = projectOnLine(line, v);
-    const a = line[p.seg], b = line[Math.min(p.seg + 1, line.length - 1)];
-    return Math.sign((b[0] - a[0]) * (v[1] - a[1]) - (b[1] - a[1]) * (v[0] - a[0])) || 1;
-  };
-  const sides = lines.map((l) => (l.length > 1 ? sideOf(path[0], l) : 1));
-  return path.map((v, i) => {
-    if (i === 0 || i === path.length - 1) return v; // the ends stay: the start, the stop
-    let out = v;
-    if (dist(v, end) < 25) return v; // the last steps go straight to the stop
-    for (const [li, line] of lines.entries()) {
-      if (line.length < 2) continue;
-      const p = projectOnLine(line, out);
-      if (p.offset >= minM && sideOf(out, line) === sides[li]) continue;
-      const kx = Math.cos(rad(out[1]));
-      // Out to the walk's own side of the line.
-      const a = line[p.seg], b = line[Math.min(p.seg + 1, line.length - 1)];
-      let ux = -(b[1] - a[1]) * sides[li], uy = (b[0] - a[0]) * kx * sides[li];
-      let n = Math.hypot(ux, uy);
-      if (n < 1e-12) {
-        ux = (out[0] - p.point[0]) * kx;
-        uy = out[1] - p.point[1];
-        n = Math.hypot(ux, uy) || 1;
-      }
-      const deg = minM / 111_320; // metres to degrees of latitude
-      out = [p.point[0] + ((ux / n) * deg) / kx, p.point[1] + (uy / n) * deg];
-    }
-    return out;
-  });
+  const reach = path.findIndex((v, i) => i > 0 && i < path.length - 1 && dist(v, end) < withinM);
+  return reach > 0 ? [...path.slice(0, reach + 1), end] : path;
 }
 
 /** The part of a polyline between two distances along it. */
@@ -175,4 +144,34 @@ export function projectNear(line: LngLat[], p: LngLat, alongM: number, win = 200
     cum = next;
   }
   return projectOnLine(line, p, Math.min(from, line.length - 2), Math.max(to, from + 1));
+}
+
+/**
+ * The last steps of a walk to a stop on a bus road (or, with atEnd false, the first steps from one): along
+ * the road to level with the stop, then straight across to it, as a person crosses, instead of a diagonal
+ * over the road. `line` is the bus line's shape and `alongM` the stop's place on it. The road's direction is
+ * taken over 60 m of the line, so a spur the line makes into the stop isn't walked. Only when the walk's
+ * corner is on that road and close to the stop; otherwise the path is left as it is.
+ */
+export function crossToStop(path: LngLat[], line: LngLat[], alongM: number, atEnd = true): LngLat[] {
+  if (path.length < 2 || line.length < 2) return path;
+  const p = atEnd ? path : [...path].reverse();
+  const stop = p[p.length - 1], corner = p[p.length - 2];
+  const s = projectNear(line, stop, alongM), k = projectNear(line, corner, alongM);
+  if (s.offset > 30 || k.offset > 12 || Math.abs(k.along - s.along) > 80) return path;
+  // The road's direction around the stop, and the point on it level with the stop, from the corner.
+  const at = (m: number) => sliceLine(line, Math.max(0, m), Math.max(0, m) + 0.01)[0];
+  const r0 = at(s.along - 30), r1 = at(s.along + 30);
+  if (!r0 || !r1) return path;
+  const kx = Math.cos(rad(corner[1]));
+  const dx = (r1[0] - r0[0]) * kx, dy = r1[1] - r0[1], n2 = dx * dx + dy * dy;
+  if (!n2) return path;
+  const t = ((stop[0] - corner[0]) * kx * dx + (stop[1] - corner[1]) * dy) / n2;
+  const level: LngLat = [corner[0] + (t * dx) / kx, corner[1] + t * dy];
+  if (dist(corner, level) < 3 || dist(level, stop) < 3) return path;
+  // Already coming along the road and past the stop: cross on the way, not after walking back.
+  const before = p.length > 2 ? p[p.length - 3] : undefined;
+  const back = before && dist(before, corner) > 3 && Math.abs(((bearing(corner, level) - bearing(before, corner) + 540) % 360) - 180) > 150;
+  const out = back ? [...p.slice(0, -2), level, stop] : [...p.slice(0, -1), level, stop];
+  return atEnd ? out : out.reverse();
 }

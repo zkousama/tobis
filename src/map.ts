@@ -9,9 +9,9 @@ import { layers, namedFlavor } from "@protomaps/basemaps";
 // The package only exports its source entry, so point at the built file directly.
 import rtlPluginUrl from "../node_modules/@mapbox/mapbox-gl-rtl-text/dist/mapbox-gl-rtl-text.js?url";
 import type { LngLat } from "./geo.ts";
-import { clearOf, dist, projectNear, sliceLine } from "./geo.ts";
+import { crossToStop, dist, endAtStop, projectNear, sliceLine } from "./geo.ts";
 import { nameOf, type Network } from "./network.ts";
-import type { Journey } from "./router.ts";
+import type { Journey, RideLeg } from "./router.ts";
 
 const base = new URL(import.meta.env.BASE_URL, location.href).href;
 
@@ -191,6 +191,18 @@ export class BusMap {
         l.layout = { ...l.layout, "icon-optional": false, "text-optional": false };
       }
     }
+    // Agadir's neighbourhood lanes are living streets in OpenStreetMap, which the base style draws as a
+    // faint line. Walks follow them, so they're drawn as the streets they are; footpaths a little stronger.
+    const lane = ["all", ["!has", "is_tunnel"], ["!has", "is_bridge"], ["==", "kind_detail", "living_street"]];
+    for (const l of L) {
+      if (l.type !== "line") continue;
+      if (l.id === "roads_minor_casing" || l.id === "roads_minor") l.filter = ["any", l.filter, lane] as unknown as maplibregl.FilterSpecification;
+      if (l.id === "roads_other") {
+        l.filter = ["all", l.filter, ["!=", "kind_detail", "living_street"]] as unknown as maplibregl.FilterSpecification;
+        l.paint = { ...l.paint, "line-width": ["interpolate", ["exponential", 1.6], ["zoom"], 14, 0.8, 20, 7] };
+        if (!this.dark) l.paint = { ...l.paint, "line-color": "#ffffff" };
+      }
+    }
     return L;
   }
 
@@ -316,6 +328,7 @@ export class BusMap {
 
   private handlers?: MapHandlers;
   private lastTrip?: FC;
+  private tripRides: RideLeg[] = []; // the trip's rides, for crossing to their stops on Ride
   private lastAlt?: FC;
   private lastFocus?: FC;
   private restyle() {
@@ -753,16 +766,14 @@ export class BusMap {
     this.setPins(origin, dest, labels);
     if (!j) {
       this.lastTrip = undefined;
+      this.tripRides = [];
       return src?.setData(empty());
     }
     const features: GeoJSON.Feature[] = [];
     const bounds = new maplibregl.LngLatBounds();
-    for (const leg of j.legs) {
+    for (const [li, leg] of j.legs.entries()) {
       if (leg.kind === "walk") {
-        // The walk ends on the stop (or the destination) itself, not at the street corner nearest it.
-        const coords = [...(leg.path ?? [leg.from, leg.to])];
-        if (dist(coords.at(-1)!, leg.to) > 3) coords.push(leg.to);
-        if (dist(coords[0], leg.from) > 3) coords.unshift(leg.from);
+        const coords = this.walkLine(j, li);
         coords.forEach((c) => bounds.extend(c));
         features.push({ type: "Feature", properties: { kind: "walk" }, geometry: { type: "LineString", coordinates: coords } });
         continue;
@@ -794,10 +805,8 @@ export class BusMap {
       const dest = j.legs.at(-1)!.kind === "walk" ? (j.legs.at(-1) as { to: LngLat }).to : off.ll;
       if (dist(off.ll, dest) > 400) this.marker(off.ll, badge(nameOf(off.n, this.lang) || (labels?.alight ?? ""), colour, "alight"), "bottom");
     }
-    // Walks drawn beside the bus lines, not on them.
-    const rides = features.filter((f) => f.properties?.kind === "ride").map((f) => (f.geometry as GeoJSON.LineString).coordinates as LngLat[]);
-    for (const f of features) if (f.properties?.kind === "walk") (f.geometry as GeoJSON.LineString).coordinates = clearOf((f.geometry as GeoJSON.LineString).coordinates as LngLat[], rides);
     this.lastTrip = { type: "FeatureCollection", features };
+    this.tripRides = j.legs.filter((l): l is RideLeg => l.kind === "ride");
     src?.setData(this.lastTrip);
     // Frame the other trips too, so their stops are on screen.
     for (const f of this.lastAlt?.features ?? []) if (f.geometry.type === "LineString") f.geometry.coordinates.forEach((c) => bounds.extend(c as [number, number]));
@@ -806,10 +815,31 @@ export class BusMap {
     requestAnimationFrame(() => this.declutter());
   }
 
+  /** Walk leg `li` of a trip as drawn: on its streets, ending on the stop (or the place) itself, and at a stop
+   *  on the bus's road, along the road to level with it, then across. */
+  private walkLine(j: Journey, li: number): LngLat[] {
+    const leg = j.legs[li];
+    if (leg.kind !== "walk") return [];
+    let coords = [...(leg.path ?? [leg.from, leg.to])];
+    if (dist(coords.at(-1)!, leg.to) > 3) coords.push(leg.to);
+    if (dist(coords[0], leg.from) > 3) coords.unshift(leg.from);
+    coords = endAtStop(coords);
+    const next = j.legs[li + 1], prev = j.legs[li - 1];
+    if (next?.kind === "ride") {
+      const v = this.net.lines[next.line].variants[next.variant];
+      coords = crossToStop(coords, v.shape, v.along[next.board]);
+    }
+    if (prev?.kind === "ride") {
+      const v = this.net.lines[prev.line].variants[prev.variant];
+      coords = crossToStop(coords, v.shape, v.along[prev.alight], false);
+    }
+    return coords;
+  }
+
   /** A trip's walks and rides as lines (no stops or labels): for the faint alternatives. */
   private tripLines(j: Journey): GeoJSON.Feature[] {
-    return j.legs.map((leg) => {
-      if (leg.kind === "walk") return { type: "Feature", properties: { kind: "walk" }, geometry: { type: "LineString", coordinates: leg.path ?? [leg.from, leg.to] } };
+    return j.legs.map((leg, li) => {
+      if (leg.kind === "walk") return { type: "Feature", properties: { kind: "walk" }, geometry: { type: "LineString", coordinates: this.walkLine(j, li) } };
       const v = this.net.lines[leg.line].variants[leg.variant];
       return { type: "Feature", properties: { kind: "ride" }, geometry: { type: "LineString", coordinates: sliceLine(v.shape, v.along[leg.board], v.along[leg.alight]) } };
     });
@@ -863,6 +893,7 @@ export class BusMap {
   }
   clearTrip() {
     this.lastTrip = undefined;
+    this.tripRides = [];
     this.lastAlt = undefined;
     (this.map.getSource("trip-alt") as GeoJSONSource | undefined)?.setData(empty());
     this.framed = undefined;
@@ -967,8 +998,13 @@ export class BusMap {
       const p = this.walkFn(a, b).path;
       if (p && p.length > 1) coords = p;
     }
-    const rides = (this.lastTrip?.features ?? []).filter((f) => f.properties?.kind === "ride").map((f) => (f.geometry as GeoJSON.LineString).coordinates as LngLat[]);
-    coords = clearOf(coords, rides);
+    coords = endAtStop(coords);
+    // To a stop on the bus's road: along it to level with the stop, then across, as on the trip.
+    const ride = b && this.tripRides.find((l) => dist(this.net.stops[this.net.lines[l.line].variants[l.variant].stops[l.board]].ll, b) < 1);
+    if (ride) {
+      const v = this.net.lines[ride.line].variants[ride.variant];
+      coords = crossToStop(coords, v.shape, v.along[ride.board]);
+    }
     this.meWalk = coords.length ? { type: "FeatureCollection", features: [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: coords } }] } : empty();
     (this.map.getSource("me-walk") as GeoJSONSource | undefined)?.setData(this.meWalk);
   }

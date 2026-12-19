@@ -10,8 +10,9 @@ import { RoadGraph } from "./roadgraph.mjs";
 const city = process.argv[2] ?? "agadir";
 const g = new RoadGraph(JSON.parse(await readFile(`data/raw/${city}/roads.json`, "utf8")));
 
-// Keep nodes with a walkable edge; collapse chains of degree-2 nodes that are
-// almost straight, so the file stays small without bending paths noticeably.
+// Keep nodes with a walkable edge; collapse chains of degree-2 nodes within 2 m of
+// straight, so the file stays small and a drawn walk stays inside its street (a
+// street is drawn about 5 m wide close in; at 4 m the dots cut across bends).
 const n0 = g.coord.length;
 const walkAdj = Array.from({ length: n0 }, (_, i) => {
   const seen = new Map();
@@ -28,18 +29,26 @@ function offLine(a, b, p) {
   const t = len2 ? Math.max(0, Math.min(1, (px * bx + py * by) / len2)) : 0;
   return Math.hypot(px - t * bx, py - t * by);
 }
+// The street points each merged edge stands for, so every merge is checked against all of them: checking
+// only the point being removed lets the error add up along a gentle curve.
+const via = new Map(); // "a,b" (a < b) -> original nodes between a and b
+const key = (a, b) => (a < b ? `${a},${b}` : `${b},${a}`);
 let removed = 0;
 for (let i = 0; i < n0; i++) {
   const nb = walkAdj[i];
   if (nb.size !== 2) continue;
   const [[a, la], [b, lb]] = [...nb.entries()];
   if (a === b || walkAdj[a].has(b)) continue;
-  if (offLine(a, b, i) > 4) continue;
+  const pts = [i, ...(via.get(key(a, i)) ?? []), ...(via.get(key(i, b)) ?? [])];
+  if (pts.some((q) => offLine(a, b, q) > 2)) continue;
   // Bypass i with one edge a-b of the combined length.
   walkAdj[a].delete(i);
   walkAdj[b].delete(i);
   walkAdj[a].set(b, la + lb);
   walkAdj[b].set(a, la + lb);
+  via.delete(key(a, i));
+  via.delete(key(i, b));
+  via.set(key(a, b), pts);
   nb.clear();
   removed++;
 }

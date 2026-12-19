@@ -4221,7 +4221,8 @@ button.map-chip {
   color: var(--surface);
   font-size: 0.8125rem;
 }
-.st-li-n svg {
+/* The icon's own box at the icon's size, so the circle centres the drawing. */
+.st-li-n .icon {
   width: 15px;
   height: 15px;
 }
