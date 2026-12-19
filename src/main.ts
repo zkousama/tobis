@@ -137,6 +137,10 @@ function render() {
   handle.setAttribute("aria-label", t("sheetResize"));
   locateBtn.setAttribute("aria-label", t("myLocation"));
   mapEl.setAttribute("aria-label", t("mapLabel"));
+  // MapLibre makes its canvas a second "Map" landmark: inside ours it's the part you pan with the keys.
+  const canvas = mapEl.querySelector(".maplibregl-canvas");
+  canvas?.setAttribute("role", "application");
+  canvas?.setAttribute("aria-label", t("mapLabel"));
   sheetBody.replaceChildren();
   sheet.className = `sheet view-${v.name}`;
   document.documentElement.style.removeProperty("--sheet-half");

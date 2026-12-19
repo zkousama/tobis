@@ -11,6 +11,7 @@ export const app = document.getElementById("app")!;
 app.replaceChildren();
 
 // Landmarks, so screen readers can jump between the map and the panel.
+// The map's one landmark: this box, which holds the canvas, the pins and the credits.
 export const mapEl = h("div", { id: "map", role: "region", "aria-label": t("mapLabel") });
 export const sheetBody = h("div", { class: "sheet-body" });
 export const handle = h("button", { class: "sheet-handle", "aria-label": t("sheetResize"), "aria-expanded": "false" });

@@ -836,7 +836,8 @@ button:active,
   position: sticky;
   top: 0;
   background: var(--surface);
-  z-index: 1;
+  /* Above what scrolls under it: the trip timeline's marks are positioned too. */
+  z-index: 5;
 }
 .view-title {
   flex: 1;
@@ -3331,7 +3332,8 @@ dialog.report::backdrop {
 /* Home departures on 2 lines: where it goes, then how often. Nothing is cut. */
 .near-dep {
   grid-template-columns: auto 1fr;
-  align-items: start;
+  /* One line (no times) or two, centred on the badge. */
+  align-items: center;
   min-height: 52px;
   padding-block: 6px;
 }
@@ -4204,7 +4206,9 @@ button.map-chip {
   line-height: 1.35;
 }
 .st-li .badge {
-  vertical-align: -3px;
+  vertical-align: middle;
+  position: relative;
+  top: -0.08em;
 }
 .st-li-n {
   display: inline-grid;

@@ -101,6 +101,19 @@ export class BusMap {
       pitchWithRotate: false,
     });
     this.map.touchZoomRotate.disableRotation();
+    // MapLibre names every marker "Map marker", a button, unless it has a name of its own. To a screen
+    // reader that says nothing, and it hides a chip's own text ("3 12"): a mark now reads what it shows,
+    // only real buttons stay buttons, and a mark with nothing to read stays silent.
+    new MutationObserver((changes) => {
+      for (const c of changes)
+        for (const el of c.addedNodes) {
+          if (!(el instanceof HTMLElement) || el.getAttribute("aria-label") !== "Map marker") continue;
+          el.removeAttribute("aria-label");
+          if (el.tagName === "BUTTON") continue;
+          el.removeAttribute("role");
+          if (!el.textContent?.trim()) el.setAttribute("aria-hidden", "true");
+        }
+    }).observe(this.map.getCanvasContainer(), { childList: true });
     this.map.on("error", (e) => console.error("map:", e.error ?? e));
     this.ready = new Promise((res, rej) =>
       this.map.once("load", () => {

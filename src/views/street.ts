@@ -115,19 +115,26 @@ export function streetView(st: Street, shape: Shape, aspect?: number) {
   // The 2 lanes: yours in the line's colour, the way the bus goes; the other way grey.
   const c = badgeFill(st.colour).bg;
   const lane = R / 2;
+  // The bus coming up your lane, short of the stop: where it is along the road, so no lane arrow sits on it.
+  const busA = -(tall ? 74 : 62) / D.scale, busLen = (tall ? 46 : 34) / D.scale;
+  const clearOfBus = (lo: number, hi: number) => hi < busA - busLen / 2 - 6 / D.scale || lo > busA + busLen / 2 + 6 / D.scale;
+  // Where the walk crosses the road (its numbered disc sits on the centre line, over both lanes).
+  const crossA = -(tall ? 30 : 26) / D.scale;
+  const clearOfCross = (lo: number, hi: number) => !st.start?.cross || hi < crossA - (tall ? 20 : 16) / D.scale || lo > crossA + (tall ? 20 : 16) / D.scale;
   const arrows = (v: number, dir: 1 | -1, cls: string) => {
     const step = (tall ? 120 : 110) / D.scale;
     for (let a = fromA + step * 0.6; a < toA - step * 0.3; a += step) {
       const tip = a + (dir * 9) / D.scale, back = a - (dir * 3) / D.scale, w = tall ? 7 : 5;
+      const lo = Math.min(tip, back), hi = Math.max(tip, back);
+      if ((v === lane && !clearOfBus(lo, hi)) || !clearOfCross(lo, hi)) continue;
       const el = line([pt(back, v - w), pt(tip, v), pt(back, v + w)], cls);
       if (cls === "st-arrow-on") el.setAttribute("style", `stroke:${c}`);
     }
   };
   arrows(lane, 1, "st-arrow-on");
   arrows(-lane, -1, "st-arrow-off");
-  // The bus coming up your lane, short of the stop.
   {
-    const a = -(tall ? 74 : 62) / D.scale, len = (tall ? 46 : 34) / D.scale, wd = tall ? 20 : 15;
+    const a = busA, len = busLen, wd = tall ? 20 : 15;
     const [x1, y1] = pt(a - len / 2, lane - wd / 2), [x2, y2] = pt(a + len / 2, lane + wd / 2);
     const bus = add("rect", { x: Math.min(x1, x2), y: Math.min(y1, y2), width: Math.abs(x2 - x1), height: Math.abs(y2 - y1), rx: 5, class: "st-bus" });
     bus.setAttribute("style", `fill:${c}`);
@@ -154,7 +161,6 @@ export function streetView(st: Street, shape: Shape, aspect?: number) {
     const side = st.start.cross ? -1 : 1;
     const sv = side * (R + P + (tall ? 30 : 22));
     const kerb = side * (R + P * 0.5);
-    const crossA = -(tall ? 30 : 26) / D.scale;
     const pts: [number, number][] = [pt(startA, sv), pt(startA, kerb)];
     if (st.start.cross) {
       pts.push(pt(crossA, kerb), pt(crossA, R + P * 0.5));

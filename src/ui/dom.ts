@@ -107,7 +107,8 @@ const towardMark = () => {
 };
 /** "Towards" a place: the heading mark, then the name (already made unbreakable where it should be). */
 export function towardEl(name: string) {
-  return h("span", { class: "toward" }, towardMark(), h("bdi", null, name));
+  // A word joiner first: the mark and the name's first word stay on one line (Safari would break between them).
+  return h("span", { class: "toward" }, towardMark(), h("bdi", null, `\u2060${name}`));
 }
 /** A stop: the bus seen from the front, the same glyph as in the map's stop disc. */
 export const STOP_GLYPH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17h-1v-11a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v11h-1M6 13h12M6 9h12M8 17a1 1 0 1 0 2 0a1 1 0 1 0-2 0M14 17a1 1 0 1 0 2 0a1 1 0 1 0-2 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
