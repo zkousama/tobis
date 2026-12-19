@@ -1,5 +1,5 @@
 import type { RideLeg } from "../router.ts";
-import { fmtDistance, fmtMinutes, t, sep } from "../i18n.ts";
+import { fmtDistance, fmtMinutes, getLang, t, sep } from "../i18n.ts";
 import { h, lineBadge } from "../ui/dom.ts";
 import { canSpeak, say, setSpeaking, speaking } from "../speak.ts";
 import { RideTracker } from "../ride.ts";
@@ -9,6 +9,8 @@ import { appVersion, bmap, meEndpoint, net, nm, ride, setRide, state, vTo, towar
 import { plan } from "../app/plan.ts";
 import { back } from "../app/nav.ts";
 import { srLive } from "../app/chrome.ts";
+import { facingDeg, noteFix, side } from "../compass.ts";
+import { bearing, type LngLat } from "../geo.ts";
 import { mustCross, stopLine, variantOf } from "./common.ts";
 import { departFor } from "../depart.ts";
 import type { Journey } from "../router.ts";
@@ -17,6 +19,8 @@ import type { Journey } from "../router.ts";
  * The bus to catch, as one row: the line's badge, where it goes, and how often it comes. Where the line
  * has estimated passing times (the Trambus), the next one's minutes are the row's big number.
  */
+const comma = () => (getLang() === "ar" ? "، " : ", ");
+
 function busRow(j: Journey, leg: RideLeg) {
   const line = net.lines[leg.line];
   const d = departFor(net, j, new Date());
@@ -121,6 +125,8 @@ export function rideBody(index: number) {
     if (speaking()) say(text);
     else srLive.textContent = text;
   };
+  const walkBand = new Map<number, number>(); // per walk: the nearest distance mark already said
+  const onWay = new Set<number>(); // ride legs whose confirmation was said
   let zoomedFor = -1; // the walk the map has already zoomed in for
   setRide(new RideTracker(net, j, (u) => {
     if (u.me) bmap?.setMe(u.me, u.acc);
@@ -144,10 +150,6 @@ export function rideBody(index: number) {
     }
     else if (leg.kind === "walk") {
       const next = j.legs[u.leg + 1] as RideLeg | undefined;
-      if (next && u.remaining !== undefined && u.remaining < 40) {
-        const nl = net.lines[next.line];
-        announce(`board:${u.leg}`, t("sayBoard", nl.brt ? t("brt") : `${t("lineWord")} ${nl.ref}`, vTo(variantOf(next))));
-      }
       const stop = next ? variantOf(next).stops[next.board] : undefined;
       // On the wrong side of the stop's road, by more than the GPS could be off: say to cross.
       const cross = stop !== undefined && !!u.me && u.remaining !== undefined && (u.acc ?? 99) <= 25 && mustCross(u.me, stop, u.remaining, Math.max(10, u.acc ?? 0));
@@ -157,6 +159,32 @@ export function rideBody(index: number) {
       // At most 3 parts: what's beside the stop, how far, how long. The area and compass stay on Trip.
       const near = stop !== undefined ? stopLine(stop, true, false)?.textContent?.trim() : "";
       const far = u.remaining !== undefined && u.me ? [fmtMinutes(u.remaining / 1.25), fmtDistance(u.remaining)] : [t("locating")];
+      // Which way, from where the rider faces: only when the fix is good enough for it to mean something.
+      if (u.me) noteFix(u.me, u.acc ?? 99);
+      const face = facingDeg();
+      const dir = u.me && u.remaining !== undefined && face !== undefined && u.remaining >= Math.max(15, (u.acc ?? 99) * 1.5) ? t(`side${side(bearing(u.me, leg.to as LngLat), face)}` as "side0") : undefined;
+      // Said aloud: on the way, how far and which way, again at 400, 200, 100 and 50 m; at the stop, what's
+      // beside it, the bus, and the other lines that stop there (the bus's number can't be read by everyone).
+      if (here && !cross && next && stop !== undefined) {
+        const nl = net.lines[next.line];
+        const others = [...new Set(net.lines.filter((l, li) => li !== next.line && l.variants.some((x) => x.stops.includes(stop))).map((l) => (l.brt ? t("brt") : l.ref)))];
+        announce(
+          `board:${u.leg}`,
+          [
+            near ? t("sayAtStop", near) : "",
+            t("sayBoard", nl.brt ? t("brt") : `${t("lineWord")} ${nl.ref}`, vTo(variantOf(next))),
+            others.length ? t(others.length === 1 ? "sayAlsoHere1" : "sayAlsoHereN", others.join(", ")) : "",
+          ].filter(Boolean).join(" "),
+        );
+      } else if (u.remaining !== undefined && u.me) {
+        const band = Math.min(walkBand.get(u.leg) ?? Infinity, [50, 100, 200, 400].find((b) => u.remaining! <= b) ?? Infinity);
+        walkBand.set(u.leg, band);
+        const name = stop !== undefined ? nm(net.stops[stop].n) : nm(state.to?.label);
+        // Spoken, the unit in full: an Arabic voice reads "م" as the letter, not as metres.
+        const said = getLang() === "ar" ? fmtDistance(u.remaining).replace(/\u00a0كلم$/, " كيلومتر").replace(/\u00a0م$/, " متر") : fmtDistance(u.remaining);
+        const what = [said, dir].filter(Boolean).join(comma());
+        announce(`walk:${u.leg}:${band}:${cross}`, [cross ? t("sayCross") : "", t(next ? "sayToStop" : "sayToDest", name, what)].filter(Boolean).join(" "));
+      }
       if (next && stop !== undefined) {
         const nl = net.lines[next.line];
         bmap?.setMeWalk(u.me ?? undefined, net.stops[stop].ll);
@@ -174,7 +202,7 @@ export function rideBody(index: number) {
         null,
         h("h2", { class: "ride-verb" }, verb),
         h("p", { class: "ride-stop" }, h("bdi", null, stop !== undefined ? nm(net.stops[stop].n) : nm(state.to?.label))),
-        h("p", { class: "ride-meta" }, [near, ...far].filter(Boolean).join(sep())),
+        h("p", { class: "ride-meta" }, [near, ...far].filter(Boolean).join(sep()), dir ? h("span", { class: "sr-only" }, `${comma()}${dir}`) : null),
         next ? busRow(j, next) : null,
       );
     } else {
@@ -185,9 +213,12 @@ export function rideBody(index: number) {
       const left = u.stopsLeft ?? leg.alight - leg.board;
       const alert = left <= 1;
       const off = nm(net.stops[v.stops[leg.alight]].n);
-      if (left === 0) announce(`off:${u.leg}`, t("sayGetOffNow", off));
-      else if (left === 1) announce(`next-off:${u.leg}`, t("sayGetOffNext", off));
-      else if (u.nextStop !== undefined) announce(`next:${u.leg}:${u.nextStop}`, t("sayNext", nm(net.stops[u.nextStop].n)));
+      // The first thing said on the bus confirms it: the rider is moving along this line.
+      const lead = onWay.has(u.leg) ? "" : `${t("sayOnWay", line.brt ? t("brt") : `${t("lineWord")} ${line.ref}`, vTo(v))} `;
+      onWay.add(u.leg);
+      if (left === 0) announce(`off:${u.leg}`, lead + t("sayGetOffNow", off));
+      else if (left === 1) announce(`next-off:${u.leg}`, lead + t("sayGetOffNext", off));
+      else if (u.nextStop !== undefined) announce(`next:${u.leg}:${u.nextStop}`, lead + t("sayNext", nm(net.stops[u.nextStop].n)));
       main = h(
         "div",
         null,

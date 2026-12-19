@@ -6,6 +6,7 @@ import type { Network } from "./network.ts";
 import type { Journey, RideLeg } from "./router.ts";
 import { PaceLearner } from "./pace.ts";
 import { flush, keep, LegTimer, sharing } from "./triptimes.ts";
+import { startCompass, stopCompass } from "./compass.ts";
 
 export interface RideUpdate {
   status: "ok" | "nogps" | "waiting";
@@ -47,6 +48,8 @@ export class RideTracker {
   }
 
   start() {
+    // Asked here, in the tap that starts the trip: an iPhone only asks for the compass on a tap.
+    startCompass();
     this.cb({ status: "waiting", leg: 0, follow: false });
     if (!navigator.geolocation) return this.cb({ status: "nogps", leg: this.leg, follow: false });
     this.watch = navigator.geolocation.watchPosition(
@@ -64,6 +67,7 @@ export class RideTracker {
     }
     for (const k of this.timers.keys()) this.endLeg(k); // deleting while iterating a Map is safe
     void flush();
+    stopCompass();
     this.wake?.release().catch(() => {});
     this.watch = undefined;
   }
