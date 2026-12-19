@@ -129,18 +129,22 @@ for (const ll of path.slice(0, 6)) {
   await sleep(500);
 }
 await until("stops left", () => document.querySelector(".ride-big .num"));
+// "Was the stop where the map showed it?" comes once per ride: taken off the page, not answered, so no
+// report is sent from here.
+await run(() => (document.querySelector(".ride-ask-stop")?.parentElement?.remove(), true));
 await settle();
 await shot("ride");
 await where(...TALBORJT);
 
-// A Trambus stop and its next passages.
-await open(SITE + "?s");
-await run(() => ([...document.querySelectorAll(".sheet-body .row")].find((r) => /Port/.test(r.textContent)).click(), true));
-await until("the Trambus line", () => document.querySelector(".line .row"));
-await run(() => (document.querySelectorAll(".line .row")[6].click(), true));
-await until("the stop", () => document.querySelector(".stop-passes"));
+// Where to wait: the street close-up of a bus stop (Trambus stations have none), on a line 3 trip.
+await open(SITE + "?c#from=-9.54485,30.39705,Qortoba%20Fish&to=-9.57995,30.43203,Centre%20Retrait%C3%A9s");
+await until("trips", () => document.querySelector(".option"));
+await run(() => (document.querySelector(".option").click(), true));
+await until("the trip", () => document.querySelector(".trip-start .btn-secondary"));
+await run(() => (document.querySelector(".trip-start .btn-secondary").click(), true));
+await until("the close-up", () => document.querySelector(".street-view .street"));
 await settle();
-await shot("stop");
+await shot("closeup");
 
 // Darija, dark.
 await phone("dark");

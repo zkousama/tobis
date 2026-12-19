@@ -3,7 +3,7 @@ name: facebook check
 # On the 1st of each month: fetch the last two months of ALSA Agadir's and Amalway's Facebook posts
 # (through Apify, with the APIFY_TOKEN secret; the overlap catches what a month's read missed) and list
 # the ones the council's claims don't cite or set aside yet. New posts open or update an issue; a
-# person reads them and adds claims (see the README's data council). Run by hand, it can go further
+# person reads them and adds claims (see docs/data.md). Run by hand, it can go further
 # back; the posts it read are attached to the run either way.
 on:
   schedule:
