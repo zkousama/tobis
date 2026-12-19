@@ -1119,6 +1119,7 @@ function lineChip(ref: string, colour: string) {
   b.style.setProperty("--t", f.text);
   if (ref === "Trambus" || ref === "BHNS") {
     b.innerHTML = `<span class="icon icon-trambus" aria-hidden="true">${TRAMBUS}</span>`;
+    b.setAttribute("role", "img");
     b.setAttribute("aria-label", "Trambus");
   } else b.textContent = ref;
   return b;

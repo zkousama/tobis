@@ -38,7 +38,12 @@ export function legChips(j: Journey) {
     // Read aloud as "1 min walk, Line 3, 3 min walk": the chevrons and the walker are pictures.
     if (i) parts.push(h("span", { class: "chev" }, icon.chevron(), h("span", { class: "sr-only" }, ", ")));
     if (l.kind === "walk") parts.push(h("span", { class: "walk-chip" }, icon.walk(), h("span", { class: "walk-chip-t" }, fmtMinutes(Math.max(60, l.seconds))), h("span", { class: "sr-only" }, ` ${t("walkMin")}`)));
-    else parts.push(lineBadge(net.lines[l.line].ref, net.lines[l.line].colour));
+    else {
+      // "Line 3", not a bare "3", to a screen reader; the badge itself stays the number.
+      const ref = net.lines[l.line].ref;
+      if (ref !== "BHNS" && !ref.startsWith("GT")) parts.push(h("span", { class: "sr-only" }, `${t("lineWord")} `));
+      parts.push(lineBadge(ref, net.lines[l.line].colour));
+    }
   });
   return h("div", { class: "legs" }, parts);
 }
