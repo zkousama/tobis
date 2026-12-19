@@ -40,7 +40,7 @@ export function resultsBody() {
                 { class: "row", onclick: () => go({ name: "stop", stop: x.stop }) },
                 h("span", { class: "row-icon" }, icon.stop()),
                 h("span", { class: "row-main" }, h("span", null, nm(net.stops[x.stop].n)), stopLine(x.stop)),
-                h("span", { class: "walk-min" }, icon.walk(), fmtMinutes((x.crow * 1.3) / 1.25)),
+                h("span", { class: "walk-min" }, icon.walk(), fmtMinutes((x.crow * 1.3) / 1.25), h("span", { class: "sr-only" }, ` ${t("walkMin")}`)),
                 linesAt(x.stop, 3),
               ),
             ),

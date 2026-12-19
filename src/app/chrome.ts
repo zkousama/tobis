@@ -25,6 +25,9 @@ sheet.prepend(progressBar);
 // No signal: a steady line at the top of the sheet for as long as it lasts.
 export const offlineBanner = h("p", { class: "offline-banner", role: "status", hidden: true }, icon.offline(), h("span", null, t("offlineNow")));
 sheet.insertBefore(offlineBanner, sheetBody);
+// What a screen reader should say during a ride when the app's own voice is off: hidden, read aloud on change.
+export const srLive = h("p", { class: "sr-only", role: "status", "aria-live": "polite" });
+sheet.insertBefore(srLive, sheetBody);
 export const locateBtn = h("button", { class: "fab fab-locate", "aria-label": t("myLocation"), onclick: () => locate(true) }, icon.locate());
 export const toast = h("div", { class: "toast", role: "status" });
 app.append(mapEl, topbar, locateBtn, sheet, toast);

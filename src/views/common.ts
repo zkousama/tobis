@@ -35,8 +35,9 @@ export function linesAt(stop: number, max = 99) {
 export function legChips(j: Journey) {
   const parts: Node[] = [];
   j.legs.forEach((l, i) => {
-    if (i) parts.push(h("span", { class: "chev" }, icon.chevron()));
-    if (l.kind === "walk") parts.push(h("span", { class: "walk-chip" }, icon.walk(), h("span", { class: "walk-chip-t" }, fmtMinutes(Math.max(60, l.seconds)))));
+    // Read aloud as "1 min walk, Line 3, 3 min walk": the chevrons and the walker are pictures.
+    if (i) parts.push(h("span", { class: "chev" }, icon.chevron(), h("span", { class: "sr-only" }, ", ")));
+    if (l.kind === "walk") parts.push(h("span", { class: "walk-chip" }, icon.walk(), h("span", { class: "walk-chip-t" }, fmtMinutes(Math.max(60, l.seconds))), h("span", { class: "sr-only" }, ` ${t("walkMin")}`)));
     else parts.push(lineBadge(net.lines[l.line].ref, net.lines[l.line].colour));
   });
   return h("div", { class: "legs" }, parts);

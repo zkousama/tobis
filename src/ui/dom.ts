@@ -1,4 +1,5 @@
 import { badgeFill } from "./colour.ts";
+import { t } from "../i18n.ts";
 import walkSvg from "../../node_modules/@tabler/icons/icons/outline/walk.svg?raw";
 import busSvg from "../../node_modules/@tabler/icons/icons/outline/bus.svg?raw";
 import swapSvg from "../../node_modules/@tabler/icons/icons/outline/arrows-up-down.svg?raw";
@@ -178,5 +179,7 @@ export function lineBadge(ref: string, colour: string, size: "sm" | "md" | "lg" 
   // The Trambus is its glyph, at the same size as a number badge, in every language.
   if (ref === "BHNS") return h("span", { class: `badge badge-${size} badge-brt`, style: `--c:${bg};--t:${text}`, role: "img", "aria-label": "Trambus" }, icon.tram());
   const label = ref.startsWith("GT") ? "Grand taxi" : ref;
-  return h("span", { class: `badge badge-${size}${ref.startsWith("GT") ? " badge-taxi" : ""}`, style: `--c:${bg};--t:${text}` }, label);
+  // A screen reader hears "Line 3", not a bare "3".
+  const said = ref.startsWith("GT") ? null : h("span", { class: "sr-only" }, `${t("lineWord")} `);
+  return h("span", { class: `badge badge-${size}${ref.startsWith("GT") ? " badge-taxi" : ""}`, style: `--c:${bg};--t:${text}` }, said, label);
 }

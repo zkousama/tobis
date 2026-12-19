@@ -355,7 +355,7 @@ export function pickStopBody(which: "board" | "alight") {
             { class: "row", "aria-current": chosen === x.stop ? "true" : undefined, onclick: () => pick(x.stop) },
             h("span", { class: "row-icon" }, icon.stop()),
             h("span", { class: "row-main" }, h("span", null, nm(net.stops[x.stop].n))),
-            h("span", { class: "walk-min" }, icon.walk(), fmtMinutes((x.crow * DETOUR) / WALK_SPEED)),
+            h("span", { class: "walk-min" }, icon.walk(), fmtMinutes((x.crow * DETOUR) / WALK_SPEED), h("span", { class: "sr-only" }, ` ${t("walkMin")}`)),
             linesAt(x.stop, 3),
           ),
         ),

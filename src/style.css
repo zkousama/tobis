@@ -4296,3 +4296,16 @@ span.icon.icon-trambus svg {
   box-shadow: inset 0 0 0 1.5px var(--selected-border);
   font-weight: 600;
 }
+
+/* Words only a screen reader hears ("walk", "Line"): the eye has the picture. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}

@@ -8,6 +8,7 @@ import { report } from "../reports.ts";
 import { appVersion, bmap, meEndpoint, net, nm, ride, setRide, state, vTo, towardTo } from "../app/state.ts";
 import { plan } from "../app/plan.ts";
 import { back } from "../app/nav.ts";
+import { srLive } from "../app/chrome.ts";
 import { mustCross, stopLine, variantOf } from "./common.ts";
 import { departFor } from "../depart.ts";
 import type { Journey } from "../router.ts";
@@ -113,10 +114,12 @@ export function rideBody(index: number) {
   };
   // What was last said, so each announcement is made once.
   let said = "";
+  // Spoken by the app when its voice is on; otherwise handed to the phone's screen reader, if one runs.
   const announce = (key: string, text: string) => {
     if (key === said) return;
     said = key;
-    say(text);
+    if (speaking()) say(text);
+    else srLive.textContent = text;
   };
   let zoomedFor = -1; // the walk the map has already zoomed in for
   setRide(new RideTracker(net, j, (u) => {
