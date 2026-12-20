@@ -9,6 +9,8 @@ const CDP = args.find((a) => a.startsWith("--cdp="))?.slice(6) ?? "http://127.0.
 // --at=01:28 pins the page clock to another time; --out=dir writes elsewhere (for reviews).
 const AT = args.find((a) => a.startsWith("--at="))?.slice(5) ?? "10:00";
 const OUT_ARG = args.find((a) => a.startsWith("--out="))?.slice(6);
+// --lang=en takes the shots in another language (the Darija one stays Darija).
+const LANG = args.find((a) => a.startsWith("--lang="))?.slice(7) ?? "fr";
 const OUT = OUT_ARG ? new URL(`file://${OUT_ARG.replace(/\/?$/, "/")}`) : new URL("../docs/screenshots/", import.meta.url);
 mkdirSync(OUT, { recursive: true });
 
@@ -99,7 +101,7 @@ async function shot(name) {
 
 await phone("light");
 await open(SITE);
-await run(() => (localStorage.setItem("lang", "fr"), true));
+await run((l) => (localStorage.setItem("lang", l), true), LANG);
 await open(SITE);
 await settle();
 await shot("home");
@@ -153,7 +155,7 @@ await open(SITE + "?ar" + TRIP);
 await until("trips", () => document.querySelector(".option"));
 await settle();
 await shot("darija-dark");
-await run(() => (localStorage.setItem("lang", "fr"), true));
+await run((l) => (localStorage.setItem("lang", l), true), LANG);
 
 await send("Target.disposeBrowserContext", { browserContextId }).catch(() => {});
 ws.close();
