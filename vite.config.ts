@@ -24,7 +24,7 @@ function precache(): Plugin {
         }
       };
       walk(outDir);
-      const skip = /^(sw\.js|precache\.json|_headers|_redirects|.*\.map|basemap\/fonts\/OFL\.txt)$/;
+      const skip = /^(sw\.js|precache\.json|_headers|_redirects|og\.jpg|.*\.map|basemap\/fonts\/OFL\.txt)$/;
       const list = files.filter((f) => !skip.test(f)).sort();
       const hash = createHash("sha256");
       for (const f of list) hash.update(f).update(readFileSync(join(outDir, f)));
