@@ -13,15 +13,24 @@ const edges: [number, number, boolean][] = [[0, 1, false], [2, 4, true], [4, 3, 
 
 function graph(): WalkGraph {
   const adj = nodes.map(() => [] as [number, boolean][]);
-  for (const [a, b, side] of edges) adj[a].push([b, side]), adj[b].push([a, side]);
+  for (const [a, b, side] of edges) {
+    adj[a].push([b, side]);
+    adj[b].push([a, side]);
+  }
   const off = new Uint32Array(nodes.length + 1), to: number[] = [], len: number[] = [], sides: boolean[] = [];
   adj.forEach((nb, i) => {
     off[i] = to.length;
-    for (const [b, side] of nb) to.push(b), len.push(Math.round(dist(nodes[i], nodes[b]) * 10)), sides.push(side);
+    for (const [b, side] of nb) {
+      to.push(b);
+      len.push(Math.round(dist(nodes[i], nodes[b]) * 10));
+      sides.push(side);
+    }
   });
   off[nodes.length] = to.length;
   const side = new Uint8Array(Math.ceil(to.length / 8));
-  sides.forEach((s, k) => s && (side[k >> 3] |= 1 << (k & 7)));
+  sides.forEach((s, k) => {
+    if (s) side[k >> 3] |= 1 << (k & 7);
+  });
   return {
     n: nodes.length,
     lon: Float64Array.from(nodes, (p) => p[0]),

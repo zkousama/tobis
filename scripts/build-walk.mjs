@@ -15,6 +15,10 @@ const g = new RoadGraph(raw);
 // one looks like it crosses blank ground. They're marked: the app takes the street beside them, and a
 // sidewalk only where it's the way through.
 const sidewalk = new Set(raw.elements.filter((w) => w.type === "way" && w.tags?.footway === "sidewalk").map((w) => w.id));
+// A square mapped as an area: its outline is the edge of a filled shape on the map, not a path, and a walk
+// around it loops over nothing. So the outline is left out and the square is crossed instead: straight
+// between each pair of points where a street or path meets it, as people cross a square.
+const square = new Set(raw.elements.filter((w) => w.type === "way" && w.tags?.area === "yes").map((w) => w.id));
 
 // Keep nodes with a walkable edge; collapse chains of degree-2 nodes within 2 m of
 // straight, so the file stays small and a drawn walk stays inside its street (a
@@ -23,13 +27,27 @@ const n0 = g.coord.length;
 const walkAdj = Array.from({ length: n0 }, (_, i) => {
   const seen = new Map(); // neighbour -> { len, side }
   for (const e of g.adj[i]) {
-    if (!e.walk || e.to === i) continue;
+    if (!e.walk || e.to === i || square.has(e.way)) continue;
     const side = sidewalk.has(e.way), cost = (l) => l.len * (l.side ? 1.3 : 1);
     const was = seen.get(e.to);
     if (!was || cost(was) > cost({ len: e.len, side })) seen.set(e.to, { len: e.len, side });
   }
   return seen;
 });
+for (const w of raw.elements) {
+  if (w.type !== "way" || !square.has(w.id)) continue;
+  const entries = [...new Set(w.nodes.map((id) => g.index.get(id)).filter((i) => i !== undefined && g.adj[i].some((e) => e.walk && !square.has(e.way))))];
+  for (const a of entries)
+    for (const b of entries) {
+      if (a >= b) continue;
+      const [ax, ay] = g.coord[a], [bx, by] = g.coord[b];
+      const len = Math.hypot((bx - ax) * 111_320 * Math.cos((ay * Math.PI) / 180), (by - ay) * 110_540);
+      const was = walkAdj[a].get(b);
+      if (was && was.len <= len) continue;
+      walkAdj[a].set(b, { len, side: false });
+      walkAdj[b].set(a, { len, side: false });
+    }
+}
 
 const kx = Math.cos((30.4 * Math.PI) / 180) * 111_320, ky = 110_540;
 function offLine(a, b, p) {

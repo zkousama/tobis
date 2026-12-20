@@ -192,14 +192,15 @@ export class BusMap {
       }
     }
     // Agadir's neighbourhood lanes are living streets in OpenStreetMap, which the base style draws as a
-    // faint line. Walks follow them, so they're drawn as the streets they are; footpaths a little stronger.
+    // faint line. Walks follow them, so they're drawn as the streets they are. Footpaths are drawn wider than
+    // the walk's dots close in, so a walk along one shows the path around its dots.
     const lane = ["all", ["!has", "is_tunnel"], ["!has", "is_bridge"], ["==", "kind_detail", "living_street"]];
     for (const l of L) {
       if (l.type !== "line") continue;
       if (l.id === "roads_minor_casing" || l.id === "roads_minor") l.filter = ["any", l.filter, lane] as unknown as maplibregl.FilterSpecification;
       if (l.id === "roads_other") {
         l.filter = ["all", l.filter, ["!=", "kind_detail", "living_street"]] as unknown as maplibregl.FilterSpecification;
-        l.paint = { ...l.paint, "line-width": ["interpolate", ["exponential", 1.6], ["zoom"], 14, 0.8, 20, 7] };
+        l.paint = { ...l.paint, "line-width": ["interpolate", ["exponential", 1.6], ["zoom"], 14, 0.8, 16, 2.4, 17, 4.5, 18, 7, 20, 13] };
         if (!this.dark) l.paint = { ...l.paint, "line-color": "#ffffff" };
       }
     }
@@ -485,7 +486,11 @@ export class BusMap {
       layout: { "line-cap": "round", "line-join": "round" },
       paint: { "line-color": this.dark ? "#8a939c" : "#8d969e", "line-opacity": 0.9, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 4, 16, 8] },
     });
-    // Planned trip: walking is dotted, riding is the line colour.
+    // Planned trip: walking is dotted, riding is the line colour. Each dot sits on a slightly bigger one in
+    // the casing colour, so a walk along a bus line reads as dots on the line, not a smudge in it (dash
+    // lengths are in line widths: 6.4 px apart at either width, so the two patterns line up).
+    const halo = { "line-color": P.casing, "line-width": 7, "line-dasharray": [0, 6.4 / 7] };
+    m.addLayer({ id: "trip-walk-halo", type: "line", source: "trip", filter: ["==", ["get", "kind"], "walk"], layout: { "line-cap": "round", "line-join": "round" }, paint: halo });
     m.addLayer({
       id: "trip-walk",
       type: "line",
@@ -496,6 +501,7 @@ export class BusMap {
     });
     // On Ride: from the rider to the stop, redrawn as they walk (on every trip, the Trambus too).
     m.addSource("me-walk", { type: "geojson", data: this.meWalk ?? empty() });
+    m.addLayer({ id: "me-walk-halo", type: "line", source: "me-walk", layout: { "line-cap": "round", "line-join": "round" }, paint: halo });
     m.addLayer({
       id: "me-walk",
       type: "line",
@@ -535,8 +541,7 @@ export class BusMap {
       },
     });
     // Walks drawn over the ride line, so where the walk meets the stop shows.
-    m.moveLayer("trip-walk", "trip-stops");
-    m.moveLayer("me-walk", "trip-stops");
+    for (const id of ["trip-walk-halo", "trip-walk", "me-walk-halo", "me-walk"]) m.moveLayer(id, "trip-stops");
     this.addKeepout();
 
     if (!bind) return;
