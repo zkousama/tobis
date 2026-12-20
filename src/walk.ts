@@ -11,7 +11,12 @@ export interface WalkGraph {
   off: Uint32Array; // CSR offsets, n + 1
   to: Uint32Array;
   len: Uint16Array; // decimetres
+  side?: Uint8Array; // a bit per edge: a sidewalk mapped on its own
 }
+
+const isSide = (g: WalkGraph, e: number) => !!g.side && (g.side[e >> 3] & (1 << (e & 7))) !== 0;
+// Sidewalks cost a little more to choose, so a walk keeps to the street the map draws beside them.
+const SIDE_COST = 1.3;
 
 export function parseWalkGraph(buf: ArrayBuffer): WalkGraph {
   const dv = new DataView(buf);
@@ -27,6 +32,9 @@ export function parseWalkGraph(buf: ArrayBuffer): WalkGraph {
   const to = new Uint32Array(buf, p, e);
   p += e * 4;
   const len = new Uint16Array(buf, p, e);
+  p += e * 2;
+  // Sidewalk edges, a bit each (older files don't have them).
+  const side = buf.byteLength >= p + Math.ceil(e / 8) ? new Uint8Array(buf, p, Math.ceil(e / 8)) : undefined;
   // Coordinates are delta-encoded micro-degrees.
   const lon = new Float64Array(n);
   const lat = new Float64Array(n);
@@ -37,7 +45,7 @@ export function parseWalkGraph(buf: ArrayBuffer): WalkGraph {
     lon[i] = x / 1e6;
     lat[i] = y / 1e6;
   }
-  return { n, lon, lat, off, to, len };
+  return { n, lon, lat, off, to, len, side };
 }
 
 class Heap {
@@ -148,7 +156,7 @@ export class Walker {
     const g = this.g;
     const cx = Math.floor(p[0] / this.cell), cy = Math.floor(p[1] / this.cell);
     const kx = Math.cos((p[1] * Math.PI) / 180);
-    let best = null as Snap | null;
+    let best = null as Snap | null, side = null as Snap | null;
     const seen = new Set<number>();
     for (let r = 0; r <= 2; r++) {
       for (let x = cx - r; x <= cx + r; x++)
@@ -164,12 +172,17 @@ export class Walker {
             const t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0;
             const q: LngLat = [g.lon[u] + (g.lon[v] - g.lon[u]) * t, g.lat[u] + (g.lat[v] - g.lat[u]) * t];
             const d = dist(p, q);
-            if (!best || d < best.d) best = { u, v, t, len: g.len[e] / 10, point: q, d };
+            const snap = { u, v, t, len: g.len[e] / 10, point: q, d };
+            // A walk joins a sidewalk only when no street is near: the map doesn't draw sidewalks.
+            if (isSide(g, e)) {
+              if (!side || d < side.d) side = snap;
+            } else if (!best || d < best.d) best = snap;
           }
         }
       // Anything in a farther ring is at least r cells away.
       if (best && best.d < this.cell * 96_000 * r) break;
     }
+    if (side && (!best || best.d > side.d + 25)) best = side;
     return best && best.d <= maxM ? best : null;
   }
   private tree(root: LngLat, reach = this.reach): Tree | null {
@@ -190,7 +203,7 @@ export class Walker {
       if (c > (d.get(u) ?? Infinity) || c > reach) continue;
       for (let e = g.off[u]; e < g.off[u + 1]; e++) {
         const v = g.to[e];
-        const nc = c + g.len[e] / 10;
+        const nc = c + (g.len[e] / 10) * (isSide(g, e) ? SIDE_COST : 1);
         if (nc < (d.get(v) ?? Infinity)) {
           d.set(v, nc);
           prev.set(v, u);
@@ -226,13 +239,15 @@ export class Walker {
     const viaV = (tr.d.get(end.v) ?? Infinity) + (1 - end.t) * end.len;
     const along = Math.min(same, viaU, viaV);
     if (along === Infinity) return { metres: crow * DETOUR };
-    const metres = rs.d + along + end.d;
     // A path much longer than the straight line means the graph is missing a link.
-    if (metres > crow * 3 + 300) return { metres: crow * DETOUR };
+    if (rs.d + along + end.d > crow * 3 + 300) return { metres: crow * DETOUR };
     const nodes: number[] = [];
     if (along !== same) for (let u = viaU <= viaV ? end.u : end.v; u !== -1 && u !== undefined; u = tr.prev.get(u)!) nodes.push(u);
     // From the root's spot on its street, through the corners, to the other's spot on its street.
     const inner: LngLat[] = [rs.point, ...nodes.reverse().map((i): LngLat => [this.g.lon[i], this.g.lat[i]]), end.point];
+    // Metres along the path itself: the graph's lengths carry a small cost on sidewalks, to choose by.
+    let metres = rs.d + end.d;
+    for (let i = 1; i < inner.length; i++) metres += dist(inner[i - 1], inner[i]);
     const path: LngLat[] = fromB ? [a, ...inner.reverse(), b] : [a, ...inner, b];
     return { metres, path };
   };
