@@ -13,50 +13,116 @@ async function clean(res) {
   return new Response(await res.blob(), { status: res.status, statusText: res.statusText, headers: res.headers });
 }
 
-async function precache() {
-  const list = await (await fetch(scopeUrl(`precache.json?v=${VERSION}`), { cache: "no-store" })).json();
-  const cache = await caches.open(CACHE);
-  await cache.put(scopeUrl("precache.json"), new Response(JSON.stringify(list), { headers: { "content-type": "application/json" } }));
-  const urls = list.files.map((f) => scopeUrl(f));
-  progress = { done: 0, total: urls.length };
-  // Files unchanged since the version already on the phone are copied over, not downloaded again.
+const listUrl = scopeUrl("precache.json");
+/** This version's files, as saved with them. */
+const savedList = async (cache) => (await cache.match(listUrl))?.json().catch(() => null);
+
+/** Files already on the phone from older versions, by address and fingerprint, and whether it had the whole map. */
+async function onPhone(list) {
   const kept = new Map();
+  let wholeMap = false;
   for (const name of await caches.keys()) {
     if (!name.startsWith("agadir-bus-") || name === CACHE) continue;
     const old = await caches.open(name);
-    const prev = await (await old.match(scopeUrl("precache.json")))?.json().catch(() => null);
+    const prev = await savedList(old);
     if (!prev?.hashes) continue;
+    const have = new Set((await old.keys()).map((r) => r.url));
     // Never the page itself: it is tiny, and its saved copy carries the old headers (the security policy).
-    prev.files.forEach((f, i) => f !== "./" && kept.set(`${scopeUrl(f)} ${prev.hashes[i]}`, old));
+    prev.files.forEach((f, i) => f !== "./" && have.has(scopeUrl(f)) && kept.set(`${scopeUrl(f)} ${prev.hashes[i]}`, () => old.match(scopeUrl(f))));
+    if (prev.later && prev.later.every((f) => have.has(scopeUrl(f)))) wholeMap = true;
+    // Older versions kept the map and the streets in one file each: cut from that, not downloaded again.
+    for (const w of list.was ?? []) {
+      const i = prev.files.indexOf(w.file);
+      if (i < 0 || !have.has(scopeUrl(w.file))) continue;
+      if (w.cut) wholeMap = true;
+      if (prev.hashes[i] !== w.hash) continue;
+      let blob;
+      w.into.forEach((f, k) =>
+        kept.set(`${scopeUrl(f)} ${list.hashes[list.files.indexOf(f)]}`, async () => {
+          const whole = await (blob ??= old.match(scopeUrl(w.file)).then((r) => r.blob()));
+          return new Response(w.cut ? whole.slice(k * w.cut, (k + 1) * w.cut) : whole, { headers: { "content-type": "application/octet-stream" } });
+        }),
+      );
+    }
   }
-  const hashOf = new Map(urls.map((u, i) => [u, list.hashes?.[i]]));
-  // Small files first so the app is usable while the map downloads.
-  const sized = urls.map((u, i) => ({ u, size: list.sizes[i] })).sort((a, b) => a.size - b.size);
+  return { kept, wholeMap };
+}
+
+/** Saves files that aren't yet, from the phone where it has them, else downloaded. */
+async function save(cache, files, kept, map) {
+  progress = { done: 0, total: files.length };
+  const have = new Set((await cache.keys()).map((r) => r.url));
+  // Small files first so the app is usable while the bigger ones download.
+  const queue = [...files].sort((a, b) => a.size - b.size);
   let next = 0;
   const worker = async () => {
-    while (next < sized.length) {
-      const { u } = sized[next++];
-      const old = kept.get(`${u} ${hashOf.get(u)}`);
-      const copy = !(await cache.match(u)) && old ? await old.match(u) : undefined;
-      if (copy) await cache.put(u, copy);
-      else if (!(await cache.match(u))) {
-        for (let attempt = 0; ; attempt++) {
-          try {
-            const res = await fetch(u, { cache: "no-cache" });
-            if (!res.ok) throw new Error(`${res.status}`);
-            await cache.put(u, await clean(res));
-            break;
-          } catch (err) {
-            if (attempt >= 3) throw err;
-            await new Promise((r) => setTimeout(r, 1000 * 2 ** attempt));
+    while (next < queue.length) {
+      const { f, u, hash } = queue[next++];
+      if (!have.has(u)) {
+        const copy = await kept?.get(`${u} ${hash}`)?.();
+        if (copy) await cache.put(u, copy);
+        else
+          for (let attempt = 0; ; attempt++) {
+            try {
+              const res = await fetch(u, { cache: "no-cache" });
+              if (!res.ok) throw new Error(`${res.status}`);
+              // A host can answer a missing file with the page itself.
+              if (f !== "./" && /text\/html/.test(res.headers.get("content-type") ?? "")) throw new Error(`no ${f}`);
+              await cache.put(u, await clean(res));
+              break;
+            } catch (err) {
+              if (attempt >= 3) throw err;
+              await new Promise((r) => setTimeout(r, 1000 * 2 ** attempt));
+            }
           }
-        }
       }
       progress.done++;
-      channel.postMessage({ type: "progress", ...progress });
+      channel.postMessage({ type: "progress", ...progress, map });
     }
   };
   await Promise.all(Array.from({ length: 4 }, worker));
+}
+const filesOf = (list, pick) => list.files.map((f, i) => ({ f, u: scopeUrl(f), size: list.sizes[i], hash: list.hashes?.[i] })).filter(pick);
+
+async function precache() {
+  const list = await (await fetch(scopeUrl(`precache.json?v=${VERSION}`), { cache: "no-store" })).json();
+  const cache = await caches.open(CACHE);
+  await cache.put(listUrl, new Response(JSON.stringify(list), { headers: { "content-type": "application/json" } }));
+  const { kept, wholeMap } = await onPhone(list);
+  const later = new Set(list.later);
+  // The map's street detail waits for the rider's word, unless this phone already keeps it; the parts it has
+  // looked at come along.
+  await save(cache, filesOf(list, ({ f, u, hash }) => !later.has(f) || wholeMap || kept.has(`${u} ${hash}`)), kept);
+}
+
+let savingMap;
+/** The rest of the map, once the rider asked for it or the phone is on Wi-Fi. What came down stays if it stops. */
+function saveMap() {
+  savingMap ??= (async () => {
+    const cache = await caches.open(CACHE);
+    const list = await savedList(cache);
+    const later = new Set(list?.later);
+    if (later.size) await save(cache, filesOf(list, ({ f }) => later.has(f)), undefined, "saving");
+  })()
+    .catch(() => {})
+    .finally(() => {
+      savingMap = undefined;
+      return tellStatus();
+    });
+  return savingMap;
+}
+
+/** What this phone has: the files the app needs, and whether the whole map is there. */
+async function tellStatus() {
+  if (savingMap) return channel.postMessage({ type: "progress", ...progress, map: "saving" });
+  const cache = await caches.open(CACHE);
+  const list = await savedList(cache);
+  if (!list) return;
+  const have = new Set((await cache.keys()).map((r) => r.url));
+  const later = new Set(list.later);
+  const needed = filesOf(list, ({ f }) => !later.has(f));
+  const map = [...later].every((f) => have.has(scopeUrl(f))) ? "yes" : "no";
+  channel.postMessage({ type: "progress", done: needed.filter(({ u }) => have.has(u)).length, total: needed.length, map });
 }
 
 // A new version waits until the page says it's a good moment (at launch, or
@@ -70,38 +136,18 @@ self.addEventListener("activate", (e) => {
     (async () => {
       for (const k of await caches.keys()) if (k.startsWith("agadir-bus-") && k !== CACHE) await caches.delete(k);
       await self.clients.claim();
-      channel.postMessage({ type: "progress", ...progress, done: progress.total });
+      await tellStatus();
     })(),
   );
 });
 
-self.addEventListener("message", async (e) => {
-  if (e.data?.type === "skipWaiting") return self.skipWaiting();
-  if (e.data?.type !== "status") return;
-  const cache = await caches.open(CACHE);
-  const keys = await cache.keys();
-  const list = await (await cache.match(scopeUrl("precache.json")))?.json().catch(() => null);
-  const total = list?.files?.length ?? keys.length;
-  channel.postMessage({ type: "progress", done: Math.min(keys.length, total), total });
+self.addEventListener("message", (e) => {
+  if (e.data?.type === "skipWaiting") self.skipWaiting();
+  if (e.data?.type === "status") e.waitUntil(tellStatus());
+  if (e.data?.type === "saveMap") e.waitUntil(saveMap());
 });
 
-// Serve a byte range out of a cached full response (the map file is read in pieces).
-async function rangeResponse(req, res) {
-  const m = /bytes=(\d+)-(\d*)/.exec(req.headers.get("range") || "");
-  const blob = await res.blob();
-  if (!m) return new Response(blob, { status: 200, headers: res.headers });
-  const start = Number(m[1]);
-  const end = m[2] ? Math.min(Number(m[2]), blob.size - 1) : blob.size - 1;
-  return new Response(blob.slice(start, end + 1), {
-    status: 206,
-    headers: {
-      "content-type": res.headers.get("content-type") || "application/octet-stream",
-      "content-range": `bytes ${start}-${end}/${blob.size}`,
-      "content-length": String(end - start + 1),
-      "accept-ranges": "bytes",
-    },
-  });
-}
+const MAP_DIR = scopeUrl("basemap/");
 
 self.addEventListener("fetch", (e) => {
   const req = e.request;
@@ -119,8 +165,10 @@ self.addEventListener("fetch", (e) => {
         return fetch(req);
       }
       const hit = await cache.match(key, { ignoreSearch: true });
-      if (hit) return req.headers.has("range") ? rangeResponse(req, hit) : clean(hit);
+      if (hit) return clean(hit);
       const res = await fetch(req);
+      // A part of the map that was looked at is there next time, signal or not.
+      if (key.startsWith(MAP_DIR) && res.status === 200 && !/text\/html/.test(res.headers.get("content-type") ?? "")) e.waitUntil(cache.put(key, res.clone()).catch(() => {}));
       return res;
     })(),
   );

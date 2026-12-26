@@ -2,10 +2,12 @@ import { getLang, LANGS, setLang, t, type Lang, sep } from "../i18n.ts";
 import { h, icon } from "../ui/dom.ts";
 import { getTheme, setTheme, type Theme } from "../theme.ts";
 import { fmtDH, hasCard, setHasCard } from "../fares.ts";
-import { appVersion, bmap, net, offlineMB, render } from "../app/state.ts";
+import { appVersion, bmap, mapMB, net, offlineMB, render } from "../app/state.ts";
 import { flash, offline } from "../app/chrome.ts";
+import { saveMap } from "../mapsave.ts";
 import { toggleCounted } from "../opens.ts";
-import { install, installEvent, isIos, standalone } from "../app/install.ts";
+import { install, installEvent } from "../app/install.ts";
+import { isIos, standalone } from "../device.ts";
 import { go } from "../app/nav.ts";
 import { replan, skipBrt } from "../app/plan.ts";
 import { header, reportUrl, segmented, settingToggle } from "./common.ts";
@@ -19,6 +21,20 @@ export function installBlock() {
     installEvent ? h("button", { class: "btn btn-primary", onclick: install }, icon.download(), t("installNow")) : h("p", null, isIos ? t("helpInstallIos") : t("helpInstallAndroid")),
     offlineMB ? h("small", { class: "muted" }, t("offlineSize", offlineMB)) : null,
   );
+}
+
+/** What's saved for when there's no signal: all of it, on its way, or the map still to save (or to finish). */
+function offlineBlock() {
+  if (!offline.total) return h("p", { class: "fine" }, t("helpOffline"));
+  if (offline.done < offline.total || offline.map === "saving") return h("p", { class: "fine" }, `${t("downloading")} · ${Math.floor((offline.done / offline.total) * 100)} %`);
+  if (offline.map === "no")
+    return h(
+      "div",
+      { class: "install-steps" },
+      h("button", { class: "btn btn-primary", onclick: () => saveMap(true) }, icon.download(), [t("saveMapCard"), mapMB ? t("megabytes", mapMB) : ""].filter(Boolean).join(" · ")),
+      h("small", { class: "muted" }, t("saveMapNote")),
+    );
+  return h("div", { class: "setting-list" }, h("div", { class: "setting-row setting-state" }, icon.check(), h("span", { class: "setting-label" }, t("offlineReady"))));
 }
 
 export function trambusSettings(): Node[] {
@@ -87,9 +103,7 @@ export function aboutBody() {
     ),
     h("p", { class: "fine" }, t("shareTimesNote")),
     h("h3", { class: "section-title label" }, t("helpOfflineTitle")),
-    offline.total && offline.done >= offline.total
-      ? h("div", { class: "setting-list" }, h("div", { class: "setting-row setting-state" }, icon.check(), h("span", { class: "setting-label" }, t("offlineReady"))))
-      : h("p", { class: "fine" }, offline.total ? `${t("downloading")} · ${Math.floor((offline.done / offline.total) * 100)} %` : t("helpOffline")),
+    offlineBlock(),
     h("h3", { class: "section-title label" }, t("helpInstallTitle")),
     installBlock(),
     h("button", { class: "cta", onclick: () => go({ name: "help" }) }, h("span", { class: "plus" }, "?"), t("helpLink")),

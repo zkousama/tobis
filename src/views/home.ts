@@ -1,10 +1,13 @@
 import { fmtMinutes, sep, t } from "../i18n.ts";
 import { h, icon, lineBadge } from "../ui/dom.ts";
-import { bmap, current, net, nm, offlineMB, render, router, state, vTo, towardTo } from "../app/state.ts";
+import { bmap, current, mapMB, net, nm, offlineMB, render, router, state, vTo, towardTo } from "../app/state.ts";
+import { mapOffered } from "../app/chrome.ts";
+import { saveMap } from "../mapsave.ts";
 import type { Names } from "../network.ts";
 import { dist, type LngLat } from "../geo.ts";
 import { departuresAt, endsEl } from "./common.ts";
 import { canInstall, install } from "../app/install.ts";
+import { isIos } from "../device.ts";
 import { go } from "../app/nav.ts";
 import { locate } from "../app/location.ts";
 import { planUsual, recents, setEndpoint, usualTrips } from "../app/plan.ts";
@@ -12,9 +15,10 @@ import { planUsual, recents, setEndpoint, usualTrips } from "../app/plan.ts";
 export function homeBody() {
   const rec = recents();
   const brt = net.lines.findIndex((l) => l.brt);
-  let dismissed = false;
+  let dismissed = false, mapDismissed = false;
   try {
     dismissed = localStorage.getItem("installDismissed") === "1";
+    mapDismissed = localStorage.getItem("mapDismissed") === "1";
   } catch {}
   // One look for everything under the search field: rows, like the search list.
   const row = (onclick: () => void, lead: Node, main: (Node | null)[], end: Node | null = icon.chevron()) =>
@@ -56,13 +60,39 @@ export function homeBody() {
       : null;
 
 
+  // On mobile data (or a phone that doesn't say), the map's streets are saved only when the rider wants them.
+  // An iPhone keeps an installed app's files apart from the browser's: there, installing is offered first.
+  const mapBanner =
+    mapOffered() && !mapDismissed && !(isIos && installBanner)
+      ? h(
+          "div",
+          { class: "install-banner" },
+          h("span", { class: "row-main" }, h("strong", null, t("saveMapCard")), mapMB ? h("small", { class: "muted" }, t("megabytes", mapMB)) : null),
+          h("button", { class: "btn btn-small btn-primary", onclick: () => saveMap(true) }, t("saveMapNow")),
+          h(
+            "button",
+            {
+              class: "icon-btn",
+              "aria-label": t("later"),
+              onclick: () => {
+                try {
+                  localStorage.setItem("mapDismissed", "1");
+                } catch {}
+                render();
+              },
+            },
+            icon.close(),
+          ),
+        )
+      : null;
+
   const brtLine = brt >= 0 ? net.lines[brt] : undefined;
   const usual = usualTrips();
   return h(
     "div",
     { class: "home" },
     locRow,
-    installBanner,
+    mapBanner ?? installBanner,
     usual.length
       ? h(
           "div",

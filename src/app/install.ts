@@ -1,5 +1,6 @@
 import { current, render } from "./state.ts";
 import { go } from "./nav.ts";
+import { isIos, standalone } from "../device.ts";
 
 // ---------- installing the app (it's a PWA) ----------
 export interface InstallPrompt extends Event {
@@ -7,8 +8,6 @@ export interface InstallPrompt extends Event {
   userChoice: Promise<{ outcome: string }>;
 }
 export let installEvent: InstallPrompt | undefined;
-export const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-export const standalone = () => matchMedia("(display-mode: standalone)").matches || (navigator as unknown as { standalone?: boolean }).standalone === true;
 addEventListener("beforeinstallprompt", (e) => {
   e.preventDefault();
   installEvent = e as InstallPrompt;

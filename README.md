@@ -35,7 +35,7 @@ It's a web app. Add it to your home screen and once it has loaded it works with 
 
 Open [tobis.pages.dev](https://tobis.pages.dev), then:
 
-- **iPhone (Safari):** Share, then *Add to Home Screen*. Open it once with signal so it saves the map and lines.
+- **iPhone (Safari):** Share, then *Add to Home Screen*. Open it once with signal so it saves the lines and the map.
 - **Android (Chrome):** tap *Installer l'appli* when it offers, or find it in *Menu*.
 
 It updates itself the next time it opens with signal.
@@ -51,13 +51,14 @@ It updates itself the next time it opens with signal.
 - Search finds neighbourhoods, streets, stops, pharmacies and shops offline, misspellings included. For somewhere else, paste a Google Maps link or a plus code.
 - Sends a trip on WhatsApp as a link that opens the same trip.
 - Remembers the trips you make often.
+- Works with no signal. The lines, search and walks are saved on the first visit, and the detailed map on Wi-Fi or when you tap *Télécharger* (13 MB), so it doesn't eat your mobile data.
 - Light and dark themes, large text, Darija right to left, and labels for screen readers.
 
 ## How it works
 
 - **Routes:** a round-based search (like RAPTOR) over every line and direction, with up to 2 changes. Waits come from each line's frequency (the Trambus comes every 8 minutes) and ride times from the distance between stops.
 - **Walking:** street distances and paths from a small street graph shipped with the app (`public/data/agadir-walk.bin`).
-- **Map:** vector tiles of Greater Agadir cut from the Protomaps world build (`public/basemap/agadir.pmtiles`), read in pieces from the offline cache.
+- **Map:** vector tiles of Greater Agadir cut from the Protomaps world build (`public/basemap/agadir.pmtiles`). The build cuts the file into 128 KB pieces, and the phone only fetches the ones it shows. Every phone keeps the whole city down to its main streets, which stand in for the detail when there's no signal.
 - **Ride mode:** GPS and the phone's compass, so it works offline too. It keeps the screen on while you ride.
 - **Search:** a prefix and typo-tolerant index built on the phone. Short `maps.app.goo.gl` links need a connection: a Cloudflare Pages Function opens them (`functions/api/expand.js`).
 
@@ -93,6 +94,7 @@ overturemaps download --bbox=-9.95,29.92,-9.08,30.78 --type=place -f geojsonseq 
 node scripts/extract-basemap.mjs agadir 15  # offline map
 node scripts/build-data.mjs agadir          # network, places, quality report
 node scripts/build-walk.mjs agadir          # walking graph
+bun run check:walks                         # 400 walks across the city, checked
 bun run check                               # types, lint, tests
 bun run build
 ```
@@ -105,7 +107,7 @@ Other cities: add a `cities/<id>.json` with its bounding box and networks, and r
 
 ## Deploy
 
-GitHub Actions deploys it (`.github/workflows/deploy.yml`). Each push and pull request runs the checks, builds, and drives a headless Chrome through every scenario as a phone and as a desktop (`scripts/smoke.mjs`: search, trips, options, ride mode with a simulated GPS, reports, settings, Darija, 200 % text, offline), with an axe accessibility check (WCAG 2.2 AA) on each screen. A push to `master` deploys tobis.pages.dev, and *Run workflow* deploys preview.tobis.pages.dev.
+GitHub Actions deploys it (`.github/workflows/deploy.yml`). Each push and pull request runs the checks, builds, and drives a headless Chrome through every scenario as a phone and as a desktop (`scripts/smoke.mjs`: search, trips, options, ride mode with a simulated GPS, reports, settings, Darija, 200 % text, no signal), with an axe accessibility check (WCAG 2.2 AA) on each screen. A push to `master` deploys tobis.pages.dev, and *Run workflow* deploys preview.tobis.pages.dev.
 
 The built data and map aren't in git. They ship as a GitHub release, and `data.lock.json` pins the one a deploy uses. After rebuilding the data, `bun run data:pack` packs it and prints the release command. Publish that release, then commit `data.lock.json`.
 
@@ -113,7 +115,7 @@ The deploy needs 2 repository secrets, `CLOUDFLARE_API_TOKEN` (Cloudflare Pages:
 
 2 more workflows watch the sources. `alsa-check.yml` reads ALSA's data every Monday and opens an issue when lines, stops, fares or timetables change, or when ALSA stops answering. `facebook-check.yml` reads ALSA's and Amalway's Facebook posts on the 1st of each month and opens an issue when there are new ones.
 
-Installed copies download only the files that changed (`precache.json` has a fingerprint per file). A new version takes over while the app opens, or shows a "new version" message if it's already open, so a trip in progress keeps its files. Settings shows the version. The build fails if the offline copy grows past 30 MiB.
+Installed copies download only the files that changed (`precache.json` has a fingerprint per file). A new version takes over while the app opens, or shows a "new version" message if it's already open, so a trip in progress keeps its files. Settings shows the version. The build fails if the first visit grows past 11 MiB or the whole offline copy past 30.
 
 ## Something wrong?
 

@@ -234,7 +234,7 @@ const S = {
   installNow: { fr: "Installer", ar: "إنسطالي", en: "Install" },
   installed: { fr: "L'app est installée sur ce téléphone.", ar: "لابليكاسيون مإنسطاليا فهاد التيليفون.", en: "The app is installed on this phone." },
   helpOfflineTitle: { fr: "Sans réseau", ar: "بلا ريزو", en: "With no signal" },
-  helpOffline: { fr: "Après la première ouverture, la carte, les lignes, la recherche et les itinéraires sont gardés sur le téléphone. Seule l'ouverture d'un lien Google Maps partagé demande internet.", ar: "من بعد أول مرة، الخريطة والخطوط والبحث والطرقان كيتخزنو فالتيليفون. غير فتيح شي لينك ديال Google Maps خاصو الريزو.", en: "After the first visit, the map, lines, search and routes are kept on the phone. Only opening a shared Google Maps link needs internet." },
+  helpOffline: { fr: "Après la première ouverture, les lignes, la recherche et les itinéraires sont gardés sur le téléphone. La carte détaillée aussi, en Wi-Fi ou quand vous touchez « Télécharger ». Seule l'ouverture d'un lien Google Maps partagé demande internet.", ar: "من بعد أول مرة، الخطوط والبحث والطرقان كيتخزنو فالتيليفون. والخريطة بالتفاصيل حتى هي، فالويفي ولا ملي تضغط على «خزن». غير فتيح شي لينك ديال Google Maps خاصو الريزو.", en: "After the first visit, the lines, search and routes are kept on the phone. So is the detailed map, on Wi-Fi or when you tap Save. Only opening a shared Google Maps link needs internet." },
   helpLocTitle: { fr: "Votre position", ar: "فين نتا", en: "Your location" },
   helpLoc: { fr: "Le GPS sert seulement à partir d'où vous êtes et à vous suivre pendant le trajet. En chemin, l'app apprend votre rythme de marche pour mieux estimer les temps. Tout reste sur ce téléphone, sauf si vous partagez vos temps de trajet (Réglages) : seulement les durées entre arrêts, sans position.", ar: "الـ ⁨GPS⁩ كيتخدم غير باش تبدا من فين نتا وباش يتبعك فالطريق. وفالطريق، لابليكاسيون كتعلم شحال كتمشى بالزربة باش تحسب الوقت مزيان. كلشي كيبقى فالتيليفون، إلا إلا شاركتي الأوقات ديال الطريق (الباراميترات): غير المدة بين اللاريات، بلا بلاصة.", en: "GPS is only used to start from where you are and to follow you during the ride. Along the way, the app learns your walking pace to estimate times better. It all stays on this phone, unless you share your ride times (Settings): then only the time between stops, no position." },
   // (check) the Darija of the sentence about errors.
@@ -252,6 +252,12 @@ const S = {
   howTo: { fr: "Comment faire", ar: "كيفاش", en: "How" },
   clear: { fr: "Effacer", ar: "مسح", en: "Clear" },
   cancel: { fr: "Annuler", ar: "رجع", en: "Cancel" },
+  // The map's streets, saved on the rider's word when it may use mobile data. (check) the Darija of these 6.
+  saveMapCard: { fr: "Garder la carte hors ligne", ar: "خزن الخريطة باش تخدم بلا ريزو", en: "Save the map for offline" },
+  saveMapNow: { fr: "Télécharger", ar: "خزن", en: "Save" },
+  saveMapNote: { fr: "Les lignes, la recherche et les itinéraires marchent déjà sans réseau.", ar: "الخطوط والبحث والطرقان خدامين بلا ريزو من دابا.", en: "Lines, search and routes already work with no signal." },
+  megabytes: { fr: "{x} Mo", ar: "{x} ميغا", en: "{x} MB" },
+  offlineNoMap: { fr: "Hors ligne : tout marche, mais la carte est moins détaillée.", ar: "بلا ريزو: كلشي خدام، غير الخريطة فيها تفاصيل قل.", en: "Offline: everything works, but the map has less detail." },
   installCard: { fr: "Installer Tobis", ar: "إنسطالي Tobis", en: "Install Tobis" },
   installSub: { fr: "Marche sans réseau · {x} Mo", ar: "كتخدم بلا ريزو · {x} ميغا", en: "Works with no signal · {x} MB" },
   later: { fr: "Plus tard", ar: "من بعد", en: "Later" },

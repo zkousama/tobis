@@ -1,5 +1,6 @@
 import { h } from "./ui/dom.ts";
 import type { Key } from "./i18n.ts";
+import type { OfflineProgress } from "./mapsave.ts";
 
 /**
  * Registers the service worker and reports how much of the offline copy is saved.
@@ -7,12 +8,12 @@ import type { Key } from "./i18n.ts";
  * when `quietMoment()` says so (the app has just opened), otherwise when the
  * rider taps the "new version" message; the page then reloads onto it.
  */
-export function registerOffline(onProgress: (done: number, total: number) => void, t: (k: Key) => string, quietMoment: () => boolean) {
+export function registerOffline(onProgress: (p: OfflineProgress) => void, t: (k: Key) => string, quietMoment: () => boolean) {
   if (!("serviceWorker" in navigator) || !import.meta.env.PROD) return;
   const sw = navigator.serviceWorker;
   const ch = new BroadcastChannel("offline");
   ch.onmessage = (e) => {
-    if (e.data?.type === "progress") onProgress(e.data.done, e.data.total);
+    if (e.data?.type === "progress") onProgress(e.data);
   };
   // Reload only onto a version this page asked for. The first install also
   // changes the controller (the worker claims the page), and that must not reload.

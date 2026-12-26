@@ -143,6 +143,21 @@ async function runProfile(P) {
   };
   await look();
 
+  /** The phone's signal, on or off: for the page, and for the offline worker, which has a network of its own. */
+  const workers = new Map();
+  async function signal(on) {
+    const net = { offline: !on, latency: 0, downloadThroughput: -1, uploadThroughput: -1 };
+    await send("Network.emulateNetworkConditions", net, s);
+    const { targetInfos } = await send("Target.getTargets");
+    const mine = targetInfos.filter((t) => t.type === "service_worker" && t.browserContextId === browserContextId);
+    if (!on && !mine.length) throw new Error("no offline worker to cut off");
+    for (const t of mine) {
+      if (!workers.has(t.targetId)) workers.set(t.targetId, (await send("Target.attachToTarget", { targetId: t.targetId, flatten: true })).sessionId);
+      await send("Network.enable", {}, workers.get(t.targetId));
+      await send("Network.emulateNetworkConditions", net, workers.get(t.targetId));
+    }
+  }
+
   /** Runs `fn` (a function's source) in the page and returns its result. */
   async function run(fn, ...a) {
     const r = await send("Runtime.evaluate", { expression: `(${fn})(...${JSON.stringify(a)})`, awaitPromise: true, returnByValue: true, userGesture: true }, s);
@@ -254,10 +269,72 @@ async function runProfile(P) {
     await until("the offline copy", async () => {
       const list = await (await fetch("precache.json")).json();
       const k = await caches.keys();
-      return k.length === 1 && (await (await caches.open(k[0])).keys()).length >= list.files.length + 1 && navigator.serviceWorker.controller;
+      if (k.length !== 1 || !navigator.serviceWorker.controller) return false;
+      const have = new Set((await (await caches.open(k[0])).keys()).map((r) => r.url));
+      // The map's street detail waits for the rider's word on a phone (the next check).
+      return list.files.every((f) => list.later.includes(f) || have.has(new URL(f, location.href).href));
     }, 120000);
     await sleep(1500);
     ok(await run(() => window.__firstVisit === true), "the page reloaded");
+  });
+
+  await step("the whole map: a phone is asked before 13 MB, a computer isn't; without it the main streets still show", async () => {
+    const left = () => run(async () => {
+      const list = await (await fetch("precache.json")).json();
+      const have = new Set((await (await caches.open((await caches.keys())[0])).keys()).map((r) => r.url));
+      return list.later.filter((f) => !have.has(new URL(f, location.href).href)).length;
+    });
+    const saved = async () => {
+      for (let i = 0; i < 300; i++) {
+        if (!(await left())) return;
+        await sleep(200);
+      }
+      throw new Error(`${await left()} files of the map still missing`);
+    };
+    if (!P.mobile) {
+      await saved();
+      ok(!(await run(() => !!document.querySelector(".install-banner"))), "a computer was asked about the map");
+      return;
+    }
+    await until("the offer", () => /Garder la carte hors ligne/.test(document.querySelector(".install-banner")?.textContent ?? ""));
+    ok(/\d+ Mo/.test(await text(".install-banner")), "the offer doesn't say its size");
+    ok((await left()) > 50, "the map came without asking");
+    await shot("map-offer");
+    await audit("map offer");
+    await click(".map-btn");
+    await until("the map in Settings", () => [...document.querySelectorAll(".sheet-body .btn")].some((b) => /Garder la carte hors ligne/.test(b.textContent)));
+    // At street level, with no signal and only the wider view on the phone.
+    const before = problems.length;
+    await signal(false);
+    try {
+      await open(SITE + "?nomap#from=-9.5981,30.4202,Talborjt&to=-9.5975,30.4290,Kasbah");
+      await tripOptions();
+      await until("the map with no signal", () => document.body.dataset.settled === "1", 15000);
+      await until("the banner that says the map has less detail", () => /moins détaillée/.test(document.querySelector(".offline-banner:not([hidden])")?.textContent ?? ""), 8000);
+      await shot("map-not-saved");
+    } finally {
+      await signal(true);
+    }
+    // Chrome logs each piece of map it couldn't fetch, which is the point here. Anything else is a problem.
+    problems.push(...problems.splice(before).filter((p) => !/^log: Failed to load resource: net::ERR_\w+ \S+\/basemap\/\S+$/.test(p)));
+    await open(SITE);
+    await until("the offer again", () => document.querySelector(".install-banner"));
+    await click(".install-banner button", "Télécharger");
+    await saved();
+    await until("the offer gone", () => !/Garder la carte/.test(document.querySelector(".install-banner")?.textContent ?? ""));
+    // A download that stopped halfway goes on by itself, now that the rider has said yes.
+    await run(async () => {
+      const c = await caches.open((await caches.keys())[0]);
+      const list = await (await fetch("precache.json")).json();
+      for (const f of list.later.slice(-20)) await c.delete(new URL(f, location.href).href);
+      return true;
+    });
+    ok((await left()) === 20, "20 files taken away");
+    await open(SITE + "?halfway");
+    await saved();
+    await click(".map-btn");
+    await until("'Prêt hors ligne' in Settings", () => /Prêt hors ligne/.test(document.querySelector(".sheet-body .setting-state")?.textContent ?? ""));
+    await open(SITE);
   });
 
   await step("empty-field hints don't look like typed text", async () => {
@@ -1091,7 +1168,7 @@ async function runProfile(P) {
   });
 
   await step("offline: opens, plans, shows the banner, explains short links", async () => {
-    await send("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }, s);
+    await signal(false);
     problems.length = 0;
     await open(SITE + "?offline" + TRIP);
     await tripOptions();
@@ -1118,13 +1195,13 @@ async function runProfile(P) {
     await until("the 'needs internet' message", () => window.__flashes.some((f) => /internet/i.test(f)), 5000).catch(async () => {
       throw new Error(`no 'needs internet' message; shown: ${await run(() => JSON.stringify({ onLineAtTap: window.__onLineAtClick, messages: window.__flashes }))}`);
     });
-    await send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }, s);
+    await signal(true);
   });
 
   await step("offline: a report waits on the phone, and goes when the signal is back", async () => {
     await open(SITE + "?reportoffline");
     await openLine("32");
-    await send("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }, s);
+    await signal(false);
     await until("no signal", () => !navigator.onLine, 5000);
     const n = reported.length;
     await openReportSheet(".provenance");
@@ -1133,7 +1210,7 @@ async function runProfile(P) {
     ok(q.length === 1 && q[0].k === "route" && q[0].l === "32" && q[0].t === "Il passe par la rue du marché", `waiting on the phone: ${JSON.stringify(q)}`);
     await sleep(500);
     ok(reported.length === n, "a report went out with no signal");
-    await send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }, s);
+    await signal(true);
     await until("the queue sent", () => localStorage.getItem("reports") === null, 10000);
     const r = await reportSent(n + 1);
     ok(r.k === "route" && r.t === "Il passe par la rue du marché", `sent ${JSON.stringify(r)}`);

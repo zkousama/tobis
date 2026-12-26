@@ -256,6 +256,15 @@ export class Walker {
 export async function loadWalkGraph(url: string): Promise<WalkFn> {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`walk graph: HTTP ${res.status}`);
-  const w = new Walker(parseWalkGraph(await res.arrayBuffer()));
+  const w = new Walker(parseWalkGraph(await unzipped(await res.arrayBuffer())));
   return w.walk;
+}
+/** The file as built, whether it came compressed (the built app), already opened by the browser, or as it was
+ *  kept by an older version. */
+export async function unzipped(buf: ArrayBuffer): Promise<ArrayBuffer> {
+  const b = new Uint8Array(buf);
+  if (b[0] !== 0x1f || b[1] !== 0x8b) return buf;
+  // iPhones before iOS 16.4 can't do it themselves.
+  if (typeof DecompressionStream === "undefined") return (await import("fflate")).gunzipSync(b).buffer as ArrayBuffer;
+  return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
 }

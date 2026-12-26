@@ -1,7 +1,7 @@
 import maplibregl, { type GeoJSONSource, type Map as MLMap, type MapMouseEvent } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { PMTiles, Protocol } from "pmtiles";
-import { RangeOrWholeSource } from "./tilesource.ts";
+import { PieceSource } from "./tilesource.ts";
 import { isDark, onThemeChange } from "./theme.ts";
 import { badgeFill, visible } from "./ui/colour.ts";
 import { STOP_GLYPH, towardEl } from "./ui/dom.ts";
@@ -21,6 +21,9 @@ import type { Journey, RideLeg } from "./router.ts";
 const base = new URL(import.meta.env.BASE_URL, location.href).href;
 
 const abs = (p: string) => new URL(p, base).href;
+
+/** The built app's map, in pieces (vite.config.ts); none on the dev server, which serves the one file. */
+declare const __MAP__: { dir: string; piece: number; size: number } | null;
 
 let protocol: Protocol | undefined;
 
@@ -54,7 +57,8 @@ export class BusMap {
       maplibregl.addProtocol("pmtiles", protocol.tile);
       if (maplibregl.getRTLTextPluginStatus() === "unavailable") maplibregl.setRTLTextPlugin(abs(rtlPluginUrl.replace(/^\//, "")), true);
     }
-    protocol.add(new PMTiles(new RangeOrWholeSource(abs(`basemap/${net.city}.pmtiles`))));
+    const file = abs(`basemap/${net.city}.pmtiles`);
+    protocol.add(new PMTiles(__MAP__ ? new PieceSource(file, abs(__MAP__.dir), __MAP__.piece, __MAP__.size) : file));
     const [w, s, e, n] = net.bbox;
     this.map = new maplibregl.Map({
       container: el,
@@ -88,7 +92,16 @@ export class BusMap {
           if (!el.textContent?.trim()) el.setAttribute("aria-hidden", "true");
         }
     }).observe(this.map.getCanvasContainer(), { childList: true });
-    this.map.on("error", (e) => console.error("map:", e.error ?? e));
+    this.map.on("error", (e) => {
+      const { error, tile } = e as { error?: Error & { notHere?: boolean }; tile?: { tileID: { canonical: { x: number; y: number; z: number } } } };
+      if (!error?.notHere || !tile) return console.error("map:", error ?? e);
+      // These streets aren't on the phone: the wider view stands in (the map looks for it once told to update),
+      // and they're drawn when there's signal.
+      this.missing.push(tile.tileID.canonical);
+      this.map._update();
+      this.retry ??= window.setTimeout(this.drawMissing, 20_000);
+    });
+    addEventListener("online", this.drawMissing);
     this.ready = new Promise((res, rej) =>
       this.map.once("load", () => {
         try {
@@ -122,6 +135,15 @@ export class BusMap {
       this.restyle();
     });
   }
+
+  private missing: { x: number; y: number; z: number }[] = []; // tiles that couldn't be had
+  private retry?: number;
+  private drawMissing = () => {
+    clearTimeout(this.retry);
+    this.retry = undefined;
+    if (!navigator.onLine || !this.missing.length) return;
+    this.map.refreshTiles("protomaps", this.missing.splice(0));
+  };
 
   private style(): maplibregl.StyleSpecification {
     return {

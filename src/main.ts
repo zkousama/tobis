@@ -10,7 +10,7 @@ import { loadWalkGraph } from "./walk.ts";
 import { registerOffline } from "./offline.ts";
 import { walkPace } from "./pace.ts";
 import { base, bmap, CITY, current, net, nm, ride, router, search, setAppVersion, setBmap, setNet, setOfflineMB, setRender, setRide, setRouter, state, phrase } from "./app/state.ts";
-import { handle, locateBtn, mapEl, offlineBanner, onOfflineProgress, settingsBtn, sheet, sheetBody } from "./app/chrome.ts";
+import { handle, locateBtn, mapEl, offlineBanner, offlineText, onOfflineProgress, settingsBtn, sheet, sheetBody } from "./app/chrome.ts";
 import { go, setSheet } from "./app/nav.ts";
 import { relocateOnReturn, watchLocationPermission } from "./app/location.ts";
 import { clearTripState, handleShare, plan, restoreFromHash, setEndpoint } from "./app/plan.ts";
@@ -46,7 +46,7 @@ async function boot() {
   let walkIn = false;
   let plannedWithout = false;
   let walkLoaded: WalkFn | undefined;
-  const walkReady = loadWalkGraph(`${base}data/${CITY}-walk.bin`)
+  const walkReady = loadWalkGraph(`${base}data/${CITY}-walk.bin${import.meta.env.PROD ? ".gz" : ""}`)
     .then((walk: WalkFn) => {
       router.setWalk(walk);
       walkLoaded = walk;
@@ -63,8 +63,10 @@ async function boot() {
   relocateOnReturn();
   fetch(`${base}precache.json`)
     .then((r) => (r.ok ? r.json() : null))
-    .then((j: { sizes?: number[]; version?: string } | null) => {
-      if (j?.sizes) setOfflineMB(Math.round(j.sizes.reduce((a, b) => a + b, 0) / 1048576));
+    .then((j: { files: string[]; sizes?: number[]; later?: string[]; version?: string } | null) => {
+      const later = new Set(j?.later);
+      const mb = (pick: (f: string) => boolean) => Math.round((j?.sizes ?? []).reduce((a, b, i) => a + (pick(j!.files[i]) ? b : 0), 0) / 1048576);
+      if (j?.sizes) setOfflineMB(mb(() => true), mb((f) => later.has(f)));
       if (j?.version) {
         setAppVersion(j.version.slice(0, 7));
         setCrashVersion(j.version.slice(0, 7));
@@ -141,7 +143,7 @@ function render() {
   document.title = t("appName");
   // The pieces that live outside the sheet body follow a language change too.
   settingsBtn.lastElementChild!.textContent = t("menuLabel");
-  offlineBanner.lastElementChild!.textContent = t("offlineNow");
+  offlineBanner.lastElementChild!.textContent = offlineText();
   handle.setAttribute("aria-label", t("sheetResize"));
   locateBtn.setAttribute("aria-label", t("myLocation"));
   mapEl.setAttribute("aria-label", t("mapLabel"));

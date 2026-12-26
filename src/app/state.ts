@@ -54,6 +54,7 @@ export const state = {
 
 export let net: Network;
 export let offlineMB = 0; // size of the offline copy, shown before anyone installs
+export let mapMB = 0; // the part of it that waits for the rider's yes: the map's street detail
 export let appVersion = ""; // content hash of this build, shown in Settings for bug reports
 export let router: Router;
 export let searchIndex: SearchIndex | undefined;
@@ -90,7 +91,7 @@ export const setNet = (n: Network) => (net = n);
 export const setRouter = (r: Router) => (router = r);
 export const setBmap = (m: BusMap) => (bmap = m);
 export const setRide = (r: RideTracker | undefined) => (ride = r);
-export const setOfflineMB = (n: number) => (offlineMB = n);
+export const setOfflineMB = (all: number, map: number) => ((offlineMB = all), (mapMB = map));
 export const setAppVersion = (v: string) => (appVersion = v);
 
 export function current(): View {

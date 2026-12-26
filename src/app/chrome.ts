@@ -1,5 +1,7 @@
 import { detectLang, setLang, t } from "../i18n.ts";
 import { h, icon } from "../ui/dom.ts";
+import { askForMap, onConnection, saveMap, type MapSaved, type OfflineProgress } from "../mapsave.ts";
+import { standalone } from "../device.ts";
 import { current, render, state } from "./state.ts";
 import { go, setSheet, userOpenedSheet } from "./nav.ts";
 import { locate } from "./location.ts";
@@ -33,17 +35,31 @@ export const toast = h("div", { class: "toast", role: "status" });
 app.append(mapEl, topbar, locateBtn, sheet, toast);
 
 // ---------- offline copy ----------
-export let offline = { done: 0, total: 0 };
-export function onOfflineProgress(done: number, total: number) {
-  const wasDownloading = offline.total > 0 && offline.done < offline.total;
-  offline = { done, total };
-  const complete = done >= total;
+export let offline: { done: number; total: number; map?: MapSaved } = { done: 0, total: 0 };
+let mapTried = false; // once per connection, so a download that fails isn't started over and over
+export function onOfflineProgress({ done, total, map = offline.map }: OfflineProgress) {
+  const was = offline;
+  offline = { done, total, map };
+  const complete = done >= total && map !== "saving";
   progressBar.hidden = complete;
   progressBar.style.setProperty("--p", `${Math.floor((done / Math.max(1, total)) * 100)}%`);
+  offlineBanner.lastElementChild!.textContent = offlineText();
   // Say it once, when it becomes true; after that it's in Settings.
-  if (complete && wasDownloading) flash(t("offlineReady"), 4000);
-  if (current().name === "about") render();
+  if (complete && map === "yes" && was.total > 0 && (was.done < was.total || was.map === "saving")) flash(t("offlineReady"), 4000);
+  if (map === "no" && !mapTried && navigator.onLine && !askForMap(standalone())) {
+    mapTried = true;
+    saveMap();
+  }
+  if (current().name === "about" || (current().name === "home" && was.map !== map)) render();
 }
+onConnection(() => {
+  mapTried = false;
+  if (offline.map === "no") onOfflineProgress(offline);
+});
+/** What still works with no signal: everything, but only the main streets when the map isn't saved. */
+export const offlineText = () => t(offline.map === "no" ? "offlineNoMap" : "offlineNow");
+/** The rider is asked to save the map: it isn't there, and saving it may use their mobile data. */
+export const mapOffered = () => offline.map === "no" && askForMap(standalone());
 
 export let toastTimer = 0;
 export function flash(msg: string, ms = 5000) {
