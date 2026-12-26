@@ -1,0 +1,281 @@
+/* ---------- where to wait, drawn ---------- */
+.street {
+  position: relative;
+  width: 100%;
+  background: var(--map-paper);
+  overflow: hidden;
+}
+.street svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.st-ground {
+  fill: var(--map-block);
+}
+.st-pave {
+  fill: var(--map-pave);
+}
+.st-road {
+  fill: var(--map-road);
+}
+.st-centre {
+  fill: none;
+  stroke: var(--map-line);
+  stroke-width: 2;
+  stroke-dasharray: 10 10;
+}
+.st-arrow-on,
+.st-arrow-off {
+  fill: none;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.st-arrow-off {
+  stroke: var(--map-line);
+}
+.st-bus {
+  stroke: var(--map-road);
+  stroke-width: 2;
+}
+.st-glass {
+  fill: #1b2430;
+  opacity: 0.85;
+}
+.st-shelter-on {
+  fill: var(--ink);
+  stroke-width: 3;
+}
+.st-shelter-off {
+  fill: var(--map-road);
+  stroke: var(--map-line);
+  stroke-width: 2;
+}
+.st-walk {
+  fill: none;
+  stroke: var(--ink-2);
+  stroke-width: 3.5;
+  stroke-dasharray: 0 7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.st-start {
+  fill: var(--surface);
+  stroke: var(--origin);
+  stroke-width: 4;
+}
+.st-place {
+  fill: var(--muted);
+}
+.st-num {
+  fill: var(--ink);
+}
+.st-num-t {
+  fill: var(--surface);
+  font: 700 13px var(--font);
+}
+/* Words on the drawing, each beside its point. */
+.st-label {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  font-size: 0.8125rem;
+  line-height: 1.25;
+  color: var(--ink-2);
+  max-width: 34%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.st-label[data-where="right"] {
+  translate: 8px -50%;
+  max-width: calc(100% - var(--x) - 16px);
+}
+.st-label[data-where="left"] {
+  translate: calc(-100% - 8px) -50%;
+  text-align: right;
+  max-width: calc(var(--x) - 16px);
+}
+.st-label[data-where="below"] {
+  translate: -50% 4px;
+  text-align: center;
+  max-width: 30%;
+}
+.st-label[data-where="above"] {
+  translate: -50% calc(-100% - 4px);
+  text-align: center;
+  max-width: 30%;
+}
+.st-label[data-where="start"] {
+  translate: -50% 0;
+  text-align: center;
+  font-weight: 600;
+  color: var(--ink);
+  max-width: 30%;
+}
+.st-label[data-where="right-up"] {
+  left: auto;
+  right: 8px;
+  translate: 0 calc(-100% - 6px);
+}
+.st-label[data-where="below-right"] {
+  translate: -30% 2px;
+}
+.st-label[data-where="above-left"] {
+  translate: -70% calc(-100% - 2px);
+}
+.st-here {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: none;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--chip-strong);
+  color: var(--chip-strong-ink);
+  font-size: 0.875rem;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+}
+.st-step {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--chip-strong-ink);
+  color: var(--chip-strong);
+  font-size: 0.75rem;
+}
+.st-other {
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: var(--chip-quiet);
+  color: var(--chip-2);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  max-width: none;
+}
+.street-wide .st-label {
+  font-size: 0.75rem;
+}
+.street-wide .st-here {
+  padding: 4px 8px;
+  font-size: 0.8125rem;
+}
+/* In the trip's step: the drawing small, a tap opens it full screen. */
+.street-card {
+  display: block;
+  width: 100%;
+  margin: 10px 0 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: none;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+.street-card .street {
+  pointer-events: none;
+}
+/* Full screen: Back at the top, the drawing, then the steps and Start trip. */
+.street-view {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  background: var(--map-paper);
+}
+.street-stage {
+  position: relative;
+  display: grid;
+  min-height: 0;
+  overflow: hidden;
+}
+.street-stage .street {
+  align-self: stretch;
+}
+.street-back {
+  position: absolute;
+  top: calc(var(--safe-top) + 12px);
+  inset-inline-start: 12px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 16px 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  font: 600 0.875rem var(--font);
+}
+[dir="rtl"] .street-back {
+  padding: 0 10px 0 16px;
+}
+[dir="rtl"] .street-back svg {
+  transform: scaleX(-1);
+}
+.street-panel {
+  display: grid;
+  gap: 16px;
+  padding: 18px 20px calc(env(safe-area-inset-bottom, 0px) + 16px);
+  border-radius: 20px 20px 0 0;
+  background: var(--surface);
+  box-shadow: 0 -2px 16px rgba(0, 0, 0, 0.08);
+}
+.st-steps {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.st-li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  font-size: var(--t-row);
+  line-height: 1.35;
+}
+.st-li .badge {
+  vertical-align: middle;
+  position: relative;
+  top: -0.08em;
+}
+.st-li-n {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 0.8125rem;
+}
+/* The icon's own box at the icon's size, so the circle centres the drawing. */
+.st-li-n .icon {
+  width: 15px;
+  height: 15px;
+}
+.st-li-quiet {
+  color: var(--muted);
+  font-size: var(--t-body);
+}
+.st-li-dot {
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--rule);
+}
+.in-street #app > .sheet,
+.in-street #app > .topbar {
+  visibility: hidden;
+}

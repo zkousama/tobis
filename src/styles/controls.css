@@ -1,0 +1,209 @@
+/* ---------- buttons ---------- */
+.actions {
+  position: sticky;
+  bottom: 0;
+  padding: 14px 0 4px;
+  background: linear-gradient(transparent, var(--surface) 30%);
+  display: grid;
+  gap: 10px;
+}
+/* Spoken announcements on: the button says so in the accent colour, not only by its icon. */
+.btn-voice[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.actions.ride-actions {
+  grid-template-columns: auto 1fr;
+}
+.actions.two {
+  grid-template-columns: 1fr 1fr;
+  position: static;
+  background: none;
+  padding-top: 4px;
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 18px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  font-weight: 600;
+}
+.btn:hover {
+  filter: brightness(0.97);
+}
+.btn-primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.btn-primary:hover {
+  background: var(--accent-2);
+  filter: none;
+}
+.btn-secondary {
+  min-height: 48px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: var(--t-row);
+  font-weight: 600;
+}
+.btn-secondary .icon {
+  width: 20px;
+  height: 20px;
+}
+.btn-small {
+  height: 40px;
+  padding: 0 14px;
+  font-size: 0.875rem;
+}
+.btn .dot-to {
+  background: currentColor;
+}
+.btn .dot-from {
+  border-color: currentColor;
+}
+
+/* ---------- lines ---------- */
+.segmented {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  margin-bottom: 10px;
+  overflow-x: auto;
+}
+.segmented button {
+  flex: 1;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 0.8438rem;
+  font-weight: 500;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.about .segmented {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+}
+.about .segmented button {
+  white-space: normal;
+  line-height: 1.2;
+  text-align: center;
+}
+.segmented .on {
+  background: var(--selected-bg);
+  color: var(--selected-ink);
+  box-shadow: inset 0 0 0 1.5px var(--selected-border);
+  /* On-states not shown by colour alone. */
+  font-weight: 600;
+}
+.setting-list {
+  display: grid;
+  margin-bottom: 6px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+.setting-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px 12px;
+  text-align: start;
+}
+.setting-row + .setting-row {
+  border-top: 1px solid var(--rule);
+}
+.setting-label {
+  flex: 1;
+  min-width: 0;
+}
+/* A switch, the control settings screens use for on and off: the knob's side shows the state, not only its colour. */
+.switch {
+  flex: none;
+  position: relative;
+  width: 44px;
+  height: 26px;
+  border-radius: 13px;
+  background: var(--rule);
+  transition: background 0.2s;
+}
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  inset-inline-start: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  transition: inset-inline-start 0.2s;
+}
+[aria-checked="true"] > .switch {
+  background: var(--accent);
+}
+[aria-checked="true"] > .switch::after {
+  inset-inline-start: 21px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .switch,
+  .switch::after {
+    transition: none;
+  }
+}
+.line-stops {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  position: relative;
+}
+.line-stops::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 13px;
+  top: 26px;
+  bottom: 26px;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--c, var(--ink));
+}
+.line-stops .row {
+  padding-inline-start: 38px;
+  position: relative;
+  border-bottom: 0;
+  min-height: 56px;
+}
+.line-stops .row::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 9px;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 2.5px solid var(--c, var(--ink));
+  box-sizing: border-box;
+}
+/* The ends of the line: filled. */
+.line-stops .end .row::before {
+  background: var(--c, var(--ink));
+}
+.notice {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  font-size: 0.875rem;
+}
+.notice .icon {
+  vertical-align: -4px;
+  color: #1e8e3e;
+}

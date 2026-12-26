@@ -1,0 +1,300 @@
+/* Page sheets (Settings, Help, lines, a line, a stop): 16px from the handle to the title. */
+.sheet:has(.sheet-body > * > .view-head:first-child, .sheet-body > .view-head:first-child) .sheet-handle {
+  height: 20px;
+}
+@media (pointer: coarse) {
+  .sheet:has(.sheet-body > * > .view-head:first-child, .sheet-body > .view-head:first-child) .sheet-handle {
+    height: 32px;
+  }
+}
+
+/* Results card, row 1: the duration, its delta and the arrival each stay whole; the arrival wraps whole
+   to its own line at the end edge when the row is too narrow. */
+.option .opt-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+  row-gap: 2px;
+}
+.option .opt-head > *,
+.opt-dur-wrap > * {
+  white-space: nowrap;
+}
+.option .opt-head .opt-clock {
+  margin-inline-start: auto;
+}
+
+/* Trip summary: the duration, then the arrival, then the range line, each a step quieter. */
+.trip-sum-when {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  margin-top: 4px;
+}
+.trip-sum-meta {
+  font-size: 0.9375rem;
+  font-weight: 400;
+}
+
+/* Home, Near you: the stops as plain dots above the rider's own dot. */
+/* Home's nearby stops: the stop mark (the boarding stop's shape, in ink: several lines stop here), and
+   a tag above with those lines. */
+.near-stop {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 3px var(--ink), 0 1px 3px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+}
+.near-stop svg {
+  width: 13px;
+  height: 13px;
+}
+.maplibregl-marker:has(> .near-stop),
+.maplibregl-marker.near-stop {
+  z-index: 3;
+}
+.maplibregl-marker.near-tag {
+  z-index: 4;
+  cursor: pointer;
+}
+.map-chip-more {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--chip-2);
+  padding-inline: 2px;
+}
+.maplibregl-marker.me-dot,
+.maplibregl-marker:has(> .me-dot) {
+  z-index: 2;
+}
+/* Under each nearby stop, its first 2 lines: badge, where it goes, when or how often. */
+.near-deps {
+  list-style: none;
+  margin: 0 0 4px;
+  padding: 0;
+}
+.near-dep {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  column-gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding-block: 0;
+  padding-inline: calc(40px + 14px) 2px; /* under the stop name, past its icon */
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.near-you > li > .row {
+  border-bottom: 0;
+}
+.near-deps {
+  border-bottom: 1px solid var(--rule);
+}
+.near-dep-to {
+  font-size: 0.9375rem;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.near-dep-eta {
+  display: grid;
+  justify-items: end;
+  line-height: 1.15;
+}
+.near-dep-eta small {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.near-dep-eta b {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.near-empty {
+  margin: 0;
+  padding: 8px 16px;
+}
+
+/* A stop's icon: the stop disc's bus-front glyph at 20px, in a 40px circle (Home's Near you, search). */
+.near-you .row-icon,
+.view-search .row-icon {
+  width: 40px;
+  height: 40px;
+}
+
+/* Line page header: back, badge, then one column for the eyebrow, title and both fact lines. */
+.line .view-head .view-title {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  column-gap: 12px;
+  align-items: start;
+}
+.line .view-head .view-title > h2,
+.line .view-head .head-line {
+  display: contents;
+}
+.line .view-head .view-title > p {
+  grid-column: 2;
+  margin: 4px 0 0;
+}
+.line .facts-shape {
+  font-size: 0.9375rem;
+  color: var(--ink-2);
+}
+.line .facts-cost {
+  font-size: 0.8125rem;
+  color: var(--ink-2);
+}
+/* All lines: a title runs to 3 lines before it's cut. */
+.line-row .row-main > span:first-child {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+
+/* Stop page: the area line sits just under the name, at its left edge. */
+.stop .view-head .view-title > p {
+  margin: 2px 0 0;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.stop .stop-foot + .actions,
+.stop .stop-foot + .actions.two {
+  margin-top: 16px;
+}
+
+/* Report: the same header as Settings and Help (handle, a 48px row with the title and ×, the subject). */
+dialog.report .sheet-handle {
+  height: 20px;
+}
+.report-about {
+  margin-top: 4px;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.report-about .icon {
+  width: 16px;
+  height: 16px;
+}
+/* The dimmed map behind a dialog: grey, not tinted. */
+dialog.report::backdrop {
+  background: rgba(20, 24, 28, 0.28);
+}
+/* Dark, an "on" switch: the thumb in the dark ink used on light-blue buttons, not white on pale blue. */
+:root[data-theme="dark"] [aria-checked="true"] > .switch::after {
+  background: var(--on-accent);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) [aria-checked="true"] > .switch::after {
+    background: var(--on-accent);
+  }
+}
+/* Settings, With no signal: "Ready offline" as a card like the other settings. */
+.install-steps {
+  margin-top: 12px;
+}
+/* Settings, Put the app on your phone: the steps in the note style. */
+.install-steps > p,
+.install-steps > small {
+  font-size: 0.9375rem;
+  font-weight: 400;
+  line-height: 1.5rem;
+  color: var(--ink-2);
+}
+/* Help: the card's padding even on all sides, then 32px to the next section, no rule. */
+.help-card {
+  padding: 16px;
+  margin-bottom: 32px;
+}
+.help-card .help-section {
+  padding: 0;
+  border-bottom: 0;
+}
+.help-card + .help-section {
+  border-top: 0;
+  padding-top: 0;
+}
+/* Info notes: the icon on the first line of a long note. */
+.tl-note,
+.notice {
+  align-items: flex-start;
+}
+.tl-note > .icon,
+.notice > .icon {
+  margin-top: 2px;
+}
+
+/* Home departures on 2 lines: where it goes, then how often. Nothing is cut. */
+.near-dep {
+  grid-template-columns: auto 1fr;
+  /* One line (no times) or two, centred on the badge. */
+  align-items: center;
+  min-height: 52px;
+  padding-block: 6px;
+}
+.near-dep .badge {
+  margin-top: 0;
+}
+.near-dep-main {
+  display: grid;
+  min-width: 0;
+}
+.near-dep-to {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  text-wrap: balance;
+}
+.near-dep-eta {
+  display: block;
+  justify-items: initial;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.near-dep-eta b {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* One sheet header: the title's first line on the back button's centre, the subtitle 2px under it. */
+.view-title h2 {
+  display: block;
+  min-height: 0;
+  padding-top: 8px;
+}
+@media (pointer: coarse) {
+  .view-title h2 {
+    min-height: 0;
+    padding-top: 10px;
+  }
+}
+.view-title p {
+  margin-top: 2px;
+}

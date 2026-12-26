@@ -1,0 +1,350 @@
+/* Report: the page header, the same handle as the other sheets, no scrim: the map stays as it is. */
+dialog.report .view-head {
+  margin-bottom: 24px;
+}
+@media (pointer: coarse) {
+  dialog.report .sheet-handle {
+    height: 32px;
+  }
+}
+dialog.report::backdrop {
+  background: transparent;
+}
+dialog.report {
+  box-shadow: 0 -6px 24px rgba(16, 24, 32, 0.18);
+}
+:root[data-theme="dark"] dialog.report {
+  box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.5);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) dialog.report {
+    box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.5);
+  }
+}
+.report-about .icon {
+  width: 16px;
+  height: 16px;
+  vertical-align: -3px;
+  margin-inline-end: 4px;
+}
+/* Ready offline: a settings row with a tick. */
+.setting-state .icon {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  color: var(--ink-2);
+}
+/* Help: one 32px rhythm between sections, no rules. */
+.help .help-section {
+  border: 0;
+  padding-top: 0;
+}
+.help .help-card {
+  margin-bottom: 32px;
+}
+.help .help-section + .help-section {
+  margin-top: 32px;
+}
+.help .help-section > .step-title {
+  margin: 0 0 8px;
+}
+/* Options: 16px above the first label. */
+.trip-panel > .section-title:first-child {
+  margin-top: 4px;
+}
+
+/* Facts break between items, never inside one ("toutes les 8 min" stays whole). */
+.fact-row {
+  display: flex;
+  flex-wrap: wrap;
+}
+.fact {
+  white-space: nowrap;
+}
+.fact + .fact::before {
+  content: "·";
+  margin-inline: 6px;
+}
+[dir="rtl"] .fact + .fact::before {
+  content: "،";
+  margin-inline: 0 6px;
+}
+
+/* Every row icon is 40px, so all row text on a screen starts on one column. */
+.row-icon {
+  width: 40px;
+  height: 40px;
+}
+
+/* Ride: Voice is a switch, like the settings. */
+.btn-voice {
+  gap: 10px;
+}
+.btn-voice .switch {
+  margin-inline-start: 2px;
+}
+
+/* Stop page rows, one form: headsign, the figure in bold, then any published times. */
+.stop-row > bdi {
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--ink);
+}
+.stop-row .stop-when {
+  display: grid;
+}
+.stop-row .stop-when b {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.stop-row .stop-when small {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
+.ui-label {
+  white-space: nowrap;
+}
+
+/* Facts: the separator stays at the end of the line it follows, never starts a line. */
+.fact + .fact::before {
+  content: none;
+}
+.fact:not(:last-child)::after {
+  content: "\00a0·";
+  margin-inline-end: 6px;
+}
+[dir="rtl"] .fact:not(:last-child)::after {
+  content: "،";
+}
+/* Line badges: no outline in dark either; the badge's own fill carries it. */
+:root[data-theme="dark"] .badge {
+  box-shadow: none;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .badge {
+    box-shadow: none;
+  }
+}
+/* Dark: the map's buttons get an edge, not only a shadow. */
+:root[data-theme="dark"] .map-btn,
+:root[data-theme="dark"] .fab {
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .map-btn,
+  :root:not([data-theme="light"]) .fab {
+    border: 1px solid rgba(255, 255, 255, 0.16);
+  }
+}
+/* Stop page: one 24px step between its blocks. */
+.stop > .section-title {
+  margin-top: 16px;
+}
+.stop > .provenance {
+  margin-top: 16px;
+}
+
+/* Help: the same rhythm as Settings and Report: 20px from the header, 32px between sections, nothing extra
+   under a section's last block. Section headings in the shared label style. */
+.help > .help-card {
+  margin-top: 24px;
+}
+.help .help-section > :last-child,
+.help .help-card > :last-child {
+  margin-bottom: 0;
+}
+.help > .help-section > .step-title {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--muted);
+  margin: 0 0 8px;
+}
+.help strong {
+  white-space: nowrap;
+}
+/* Settings: a note belongs to the card above it (8px), then the next section's label. */
+.setting-list + .fine,
+.segmented + .fine {
+  margin-top: 8px;
+  margin-bottom: 0;
+}
+/* Report: the same section gap as Settings. */
+.report-form fieldset {
+  margin-bottom: 24px;
+}
+/* Dark: the Paste button stands out of its card, as in light. */
+:root[data-theme="dark"] .help-card .help-action {
+  background: var(--surface);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .help-card .help-action {
+    background: var(--surface);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+  }
+}
+
+/* The Leave now menu over the trips: what's under it steps back, so no half-hidden text shows beside it. */
+.results:has(.when-pop:not([hidden])) .options,
+.results:has(.when-pop:not([hidden])) .near-block {
+  opacity: 0.12;
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
+.trip-panel.when-pop {
+  width: min(280px, calc(100% - 32px));
+}
+/* Options: the first label as close to the top as in the time panel. */
+.trip-panel:not(.when-pop) > :first-child {
+  margin-top: 0;
+}
+.trip-panel:not(.when-pop) {
+  padding-top: 12px;
+}
+
+/* Ride's card: the destination wraps (big type), never cut. */
+.ride-bus-to {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  text-wrap: balance;
+}
+
+/* One separator, after each fact but the last, in every language: the old "before" one is off in RTL too. */
+[dir="rtl"] .fact + .fact::before {
+  content: none;
+}
+.fact:not(:last-child)::after {
+  margin-inline-end: 4.5px;
+}
+/* The Leave now menu: the trips under it go behind a scrim, so no half-hidden text shows beside it. */
+.results:has(.when-pop:not([hidden])) .options,
+.results:has(.when-pop:not([hidden])) .near-block {
+  opacity: 1;
+}
+.results:has(.when-pop:not([hidden])) .sheet-body {
+  position: relative;
+}
+.results:has(.when-pop:not([hidden])) .options::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--surface);
+  opacity: 0.88;
+  pointer-events: auto;
+}
+.results:has(.when-pop:not([hidden])) .options {
+  position: relative;
+}
+
+/* Options: the first label's margin collapsed through its wrapper and doubled the panel's top; 12px, as the time panel. */
+.trip-panel > div > .section-title:first-child,
+.trip-panel > div > :first-child {
+  margin-top: 0;
+}
+/* Help: 24px between sections, as Settings; nothing under a section's last block. */
+.help > .help-section {
+  margin-top: 24px;
+  padding-bottom: 0;
+}
+.help .help-list > li:last-child {
+  margin-bottom: 0;
+  padding-bottom: 0;
+}
+/* Stop page: 8px from the header to "Lines at this stop", and from the actions to the report link. */
+.stop > .section-title {
+  margin-top: 8px;
+}
+.stop > .provenance {
+  margin-top: 8px;
+}
+/* Report: the same section gap as Settings. */
+.report-form fieldset {
+  margin-bottom: 16px;
+}
+/* The Leave now menu: what's under it is covered, not faded. */
+.results:has(.when-pop:not([hidden])) .options::after {
+  opacity: 1;
+}
+
+/* The time panel: Now / Leave at / Arrive by as one segmented control, as on Settings. */
+.when-menu.segmented {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  margin-bottom: 0;
+  background: var(--surface);
+}
+.when-menu.segmented .radio-row {
+  min-height: 40px;
+  padding: 8px 6px;
+  justify-content: center;
+  text-align: center;
+  border-radius: 8px;
+  font-size: var(--t-meta);
+  font-weight: 600;
+  color: var(--ink-2);
+  border: 0;
+  background: none;
+}
+.when-menu.segmented .radio-row.on {
+  background: var(--selected-bg);
+  color: var(--selected-ink);
+}
+.when-pick > .when-menu {
+  margin-bottom: 12px;
+}
+.when-menu.segmented .radio-row + .radio-row {
+  border-top: 0;
+}
+
+/* A walk leg's time in one weight, the same "1 min" form as everywhere else. */
+.walk-chip-t {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.tl-note > span {
+  white-space: pre-line;
+}
+/* Settings: the install steps in the same note size as the page's other notes. */
+.about .install-steps > p,
+.about .install-steps > small {
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+}
+/* Dark: a sheet's top edge shows against the dark map. */
+:root[data-theme="dark"] .sheet,
+:root[data-theme="dark"] dialog.report {
+  box-shadow: 0 -1px 0 rgba(255, 255, 255, 0.14), 0 -6px 20px rgba(0, 0, 0, 0.45);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .sheet,
+  :root:not([data-theme="light"]) dialog.report {
+    box-shadow: 0 -1px 0 rgba(255, 255, 255, 0.14), 0 -6px 20px rgba(0, 0, 0, 0.45);
+  }
+}
+/* Line header: one size for its facts; how often the line comes in the main ink. */
+.line .facts-shape,
+.line .facts-cost,
+.line .facts-often {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.line .facts-often {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Line header: the fare's 2 facts each on their own line, no separator. */
+.line .facts-cost.fact-row {
+  display: grid;
+}
+.line .facts-cost .fact::after {
+  content: none;
+}

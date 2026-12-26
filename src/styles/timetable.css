@@ -1,0 +1,71 @@
+/* The Trambus icon, wherever it is: 4 wide for 3 tall, its height set by the badge or chip it's in.
+   Both sizes are explicit: Safari stretches an auto width to the whole row instead of following aspect-ratio. */
+span.icon.icon-trambus {
+  width: calc(var(--tb, 20px) * 4 / 3);
+  height: var(--tb, 20px);
+  flex: none;
+}
+span.icon.icon-trambus svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* A mark new on the map settles in: a short fade and grow, from its point (the pin's tip, the tag's tail). */
+@media (prefers-reduced-motion: no-preference) {
+  .maplibregl-marker.enter {
+    animation: mark-in 0.22s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  }
+  .maplibregl-marker-anchor-bottom.enter {
+    transform-origin: 50% 100%;
+  }
+}
+@keyframes mark-in {
+  from {
+    opacity: 0;
+    scale: 0.8;
+  }
+}
+
+/* A published timetable on a line's page: the day's departures in a grid, past ones faded, the next marked. */
+.timetable {
+  margin: 4px 0 14px;
+}
+.tt-times {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.tt-times li {
+  padding: 6px 0;
+  border-radius: 8px;
+  text-align: center;
+  font-size: 0.9375rem;
+  color: var(--ink);
+}
+.tt-times li.past {
+  color: var(--muted);
+}
+.tt-times li.next {
+  background: var(--selected-bg);
+  color: var(--selected-ink);
+  box-shadow: inset 0 0 0 1.5px var(--selected-border);
+  font-weight: 600;
+}
+
+/* Words only a screen reader hears ("walk", "Line"): the eye has the picture. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}

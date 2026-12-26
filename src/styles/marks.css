@@ -1,0 +1,221 @@
+/* ---------- the map's marks: one label, one stop, one start ---------- */
+/* Map paper and ink, in both themes: the labels and the street drawing use them. */
+:root {
+  --map-paper: #f1eee8;
+  --map-block: #e5e0d7;
+  --map-road: #ffffff;
+  --map-pave: #f1eee8;
+  --map-line: #e2ddd3;
+  --chip: #ffffff;
+  --chip-ink: #15191d;
+  --chip-2: #5e666e;
+  --chip-strong: #15191d;
+  --chip-strong-ink: #ffffff;
+  --chip-quiet: rgba(255, 255, 255, 0.92);
+}
+:root[data-theme="dark"] {
+  --map-paper: #171a1d;
+  --map-block: #1c2024;
+  --map-road: #353c43;
+  --map-pave: #282d32;
+  --map-line: #4a525b;
+  --chip: #2a3036;
+  --chip-ink: #eceff1;
+  --chip-2: #aab2ba;
+  --chip-strong: #eceff1;
+  --chip-strong-ink: #15191d;
+  --chip-quiet: rgba(42, 48, 54, 0.92);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --map-paper: #171a1d;
+    --map-block: #1c2024;
+    --map-road: #353c43;
+    --map-pave: #282d32;
+    --map-line: #4a525b;
+    --chip: #2a3036;
+    --chip-ink: #eceff1;
+    --chip-2: #aab2ba;
+    --chip-strong: #eceff1;
+    --chip-strong-ink: #15191d;
+    --chip-quiet: rgba(42, 48, 54, 0.92);
+  }
+}
+/* A label: rounded, a short tail down onto its spot. */
+.map-chip {
+  display: block;
+  padding: 0 0 6px;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--chip-ink);
+  text-align: start;
+  cursor: default;
+}
+button.map-chip {
+  cursor: pointer;
+}
+.map-chip-body {
+  position: relative;
+  display: grid;
+  gap: 1px;
+  padding: 5px 9px;
+  border-radius: 10px;
+  background: var(--chip);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.12);
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.map-chip-body::after {
+  content: "";
+  position: absolute;
+  left: calc(50% - 5px + var(--ax, 0px));
+  bottom: -5px;
+  width: 10px;
+  height: 10px;
+  background: inherit;
+  transform: rotate(45deg);
+  border-radius: 0 0 2px 0;
+}
+.map-chip-top {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.map-chip-top strong {
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+/* No name, no slot: an empty one would still take the row's gap (a stop label's rule makes it a block). */
+.map-chip .map-chip-top strong:empty {
+  display: none;
+}
+.map-chip-sub {
+  font-size: 0.75rem;
+  color: var(--chip-2);
+  max-width: min(52vw, 200px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.map-chip-strong .map-chip-body {
+  background: var(--chip-strong);
+  color: var(--chip-strong-ink);
+}
+.map-chip-strong .map-chip-sub {
+  color: inherit;
+  opacity: 0.8;
+}
+.map-chip-quiet .map-chip-body {
+  background: var(--chip-quiet);
+  color: var(--chip-2);
+  box-shadow: none;
+}
+.map-chip-quiet .map-chip-top strong {
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+/* Hung below its spot instead (2 stops a road apart). */
+.map-chip.below {
+  translate: 0 calc(100% + 34px);
+}
+.map-chip.below .map-chip-body::after,
+.map-chip.tail-up .map-chip-body::after {
+  bottom: auto;
+  top: -5px;
+}
+.map-line {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 5px;
+  background: var(--c);
+  color: var(--t, #fff);
+  font: 700 0.75rem var(--font);
+  font-variant-numeric: tabular-nums;
+}
+/* A stop's name (where you get off, the stop page) is a plain label; where you get on, the line's badge. */
+.stop-badge {
+  pointer-events: none;
+}
+.stop-badge .map-chip-top strong {
+  display: block;
+  max-width: min(40vw, 160px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.stop-badge-board .map-chip-body {
+  padding: 3px;
+  border-radius: 8px;
+}
+.has-wait-tag .stop-badge-board {
+  display: none;
+}
+/* Zoomed out: a name that would sit on the destination or the boarding stop fades away until there's room. */
+.stop-badge > .map-chip-body {
+  transition: opacity 0.15s;
+}
+.stop-badge.crowded > .map-chip-body {
+  opacity: 0;
+}
+/* A stop's other kerb mark, while the 2 touch. */
+.near-stop.crowded {
+  visibility: hidden;
+}
+/* The start: a ring, as in the From field. The destination: a red pin with its name beside it. */
+.pin-origin {
+  width: 20px;
+  height: 20px;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.3));
+}
+.pin-origin svg,
+.pin-dest svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.pin-dest {
+  position: relative;
+  width: 28px;
+  height: 35px;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
+}
+.pin-label {
+  position: absolute;
+  left: calc(100% + 2px);
+  top: 4px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: var(--chip);
+  color: var(--chip-ink);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.12);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  max-width: min(44vw, 180px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+[dir="rtl"] .pin-label {
+  left: auto;
+  right: calc(100% + 2px);
+}
+/* Where you get on: a rounded square ringed in the line's colour, a bus inside. */
+.board-pin {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 3.5px var(--c), 0 1px 3px rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+}
+.board-pin svg {
+  width: 15px;
+  height: 15px;
+}

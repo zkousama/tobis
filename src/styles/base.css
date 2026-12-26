@@ -1,0 +1,329 @@
+/*
+  Plain surfaces and one typeface that covers Latin and Arabic. The interface
+  blue comes from Moroccan road and bus-stop signs; each line keeps its
+  operator's colour (ALSA's line colours, Amalway's orange for the Trambus).
+*/
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --font: "Rubik Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --surface-2: #f2f4f5;
+  --ink: #15191d;
+  --ink-2: #474e55;
+  --muted: #565e66;
+  --rule: #e2e5e8;
+  --accent: #1f56a8;
+  --dest: #c8392b; /* the destination pin: 5.5:1 on white */
+  --warn-bg: #fdf3dc;
+  --warn-ink: #5c4400;
+  --origin: #39424b; /* the start mark */
+  --accent-2: #17468d;
+  --on-accent: #ffffff;
+  --accent-soft: #e7eefa;
+  --alert: #f4b400;
+  --on-alert: #15191d;
+  --shadow: 0 1px 2px rgba(16, 24, 32, 0.08), 0 6px 20px rgba(16, 24, 32, 0.1);
+  --radius: 12px;
+  --sheet-peek: 172px;
+  --sheet-half: 62dvh;
+  --sheet-full: 92dvh;
+  color-scheme: light;
+  --seg-walk: #6b737b;
+  --seg-walk-bg: #d7dbdf;
+  --seg-wait: #c9ced3;
+  /* Side safe areas (notch in landscape), on the side the buttons sit. */
+  --safe-end: env(safe-area-inset-right, 0px);
+  /* One type scale: caption, meta, body, row, title, head, hero. */
+  --t-caption: 0.75rem;
+  --t-meta: 0.8125rem;
+  --t-body: 0.9375rem;
+  --t-row: 1.0625rem;
+  --t-title: 1.25rem;
+  --t-head: 1.75rem;
+  --t-hero: 2.5rem;
+  /* States: the same roles in both themes. */
+  --disabled-bg: #e2e5e8;
+  --disabled-ink: #565e66;
+  --selected-bg: #e7eefa;
+  --selected-border: #1f56a8;
+  --selected-ink: #1f56a8;
+  --casing: #ffffff;
+  --handle: #c9ced3;
+}
+/* Darija reads 1px larger at the small sizes. */
+[dir="rtl"] {
+  --t-meta: 0.875rem;
+  --t-body: 1rem;
+  --t-row: 1.125rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111417;
+    --surface: #181c20;
+    --surface-2: #20252a;
+    --ink: #eceff1;
+    --ink-2: #bcc3c9;
+    --muted: #9ba3aa;
+    --rule: #2b3137;
+    --accent: #7aa7f0;
+  --dest: #ff7b6b;
+  --warn-bg: #3a2f12;
+  --warn-ink: #f5d78a;
+  --origin: #dbe2e8;
+    --accent-2: #9bbcf5;
+    --on-accent: #0c1726;
+    --accent-soft: #1b2738;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 20px rgba(0, 0, 0, 0.45);
+    color-scheme: dark;
+    --seg-walk: #9aa3aa;
+    --seg-walk-bg: #3a4147;
+    --seg-wait: #2f353b;
+    --disabled-bg: #2b3137;
+    --disabled-ink: #8a939b;
+    --selected-bg: #22324a;
+    --selected-border: #7aa7f0;
+    --selected-ink: #9bbcf5;
+    --casing: #111417;
+    --handle: #3a4147;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111417;
+  --surface: #181c20;
+  --surface-2: #20252a;
+  --ink: #eceff1;
+  --ink-2: #bcc3c9;
+  --muted: #9ba3aa;
+  --rule: #2b3137;
+  --accent: #7aa7f0;
+  --dest: #ff7b6b;
+  --warn-bg: #3a2f12;
+  --warn-ink: #f5d78a;
+  --origin: #dbe2e8;
+  --accent-2: #9bbcf5;
+  --on-accent: #0c1726;
+  --accent-soft: #1b2738;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 20px rgba(0, 0, 0, 0.45);
+  color-scheme: dark;
+  --seg-walk: #9aa3aa;
+  --seg-walk-bg: #3a4147;
+  --seg-wait: #2f353b;
+  --disabled-bg: #2b3137;
+  --disabled-ink: #8a939b;
+  --selected-bg: #22324a;
+  --selected-border: #7aa7f0;
+  --selected-ink: #9bbcf5;
+  --casing: #111417;
+  --handle: #3a4147;
+}
+[dir="rtl"] {
+  --safe-end: env(safe-area-inset-left, 0px);
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+/* Text follows the phone's text-size setting: rem everywhere, and on iPhone
+   the base comes from Dynamic Type (-apple-system-body). */
+@supports (font: -apple-system-body) {
+  html {
+    font: -apple-system-body;
+  }
+}
+body {
+  line-height: 1.45;
+  font-size: 0.9375rem;
+}
+/* Arabic script reads better a little larger. */
+[dir="rtl"] body {
+  font-size: 1rem;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: inherit;
+}
+a {
+  color: var(--accent);
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+[hidden] {
+  display: none !important;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+#app {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+#map {
+  position: absolute;
+  inset: 0;
+  background: var(--surface-2);
+}
+.display {
+  font-size: 1.75rem;
+  font-weight: 650;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+}
+[dir="rtl"] .display {
+  letter-spacing: 0;
+}
+.muted {
+  color: var(--muted);
+}
+small {
+  font-size: 0.8125rem;
+}
+.fine {
+  margin-top: 20px;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+.label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.icon {
+  display: inline-flex;
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.icon svg {
+  width: 100%;
+  height: 100%;
+}
+[dir="rtl"] .flip-rtl svg {
+  transform: scaleX(-1);
+}
+
+/* ---------- the one button on the map ---------- */
+.topbar {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 10px);
+  inset-inline-end: 10px;
+  z-index: 3;
+}
+.icon-btn {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  flex: none;
+}
+.icon-btn:hover {
+  background: var(--surface-2);
+}
+.map-btn {
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  /* The menu says what it is: icon plus a word. */
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  height: 44px;
+  padding: 0 14px 0 12px;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+.map-btn:hover {
+  background: var(--surface);
+}
+[dir="rtl"] .map-btn {
+  padding: 0 12px 0 14px;
+}
+/* Offline copy downloading: a thin bar along the top edge of the sheet. */
+.sheet-progress {
+  position: fixed;
+  top: 0;
+  inset-inline: 0;
+  z-index: 50;
+  height: 2px;
+  overflow: hidden;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+.sheet-progress[hidden] {
+  display: block;
+  opacity: 0;
+}
+.sheet-progress::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: var(--p, 0%);
+  background: var(--accent);
+  transition: width 0.3s ease;
+}
+/* No signal: a steady line at the top of the sheet while it lasts. */
+.offline-banner {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 16px 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  font-size: 0.8125rem;
+  color: var(--ink-2);
+}
+.offline-banner[hidden] {
+  display: none;
+}
+.fab {
+  position: absolute;
+  inset-inline-end: 10px;
+  bottom: calc(var(--sheet-h, var(--sheet-half)) + 10px);
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: var(--shadow);
+  transition: bottom 0.25s ease;
+}
+#app:has(.sheet[data-size="peek"]) .fab {
+  --sheet-h: var(--sheet-peek);
+}
+#app:has(.sheet[data-size="full"]) .fab {
+  opacity: 0;
+  pointer-events: none;
+}

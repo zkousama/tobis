@@ -1,0 +1,199 @@
+/* ---------- lists and rows ---------- */
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 54px;
+  padding: 8px 2px;
+  border-bottom: 1px solid var(--rule);
+}
+.list li:last-child > .row {
+  border-bottom: 0;
+}
+.row:hover {
+  background: var(--surface-2);
+}
+.row-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  flex: none;
+}
+.row-icon .icon {
+  width: 18px;
+  height: 18px;
+}
+.row-icon.accent {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+/* A long name wraps to a second line; only past two is it cut. */
+.row-main > span {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+.row > .icon {
+  color: var(--muted);
+}
+/* Pressed state on everything tappable. */
+button:active,
+.row:active,
+.option:active {
+  opacity: 0.72;
+}
+.clear-history {
+  margin: 4px 2px 8px;
+}
+.empty {
+  padding: 18px 2px;
+  color: var(--muted);
+}
+.section-title {
+  margin: 20px 0 4px;
+}
+.search-actions {
+  margin-top: 6px;
+  border-top: 1px solid var(--rule);
+}
+.cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 0 4px;
+  font-weight: 500;
+  color: var(--accent);
+}
+.cta .plus {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* ---------- line badges, in the operator's colour ---------- */
+/* One line badge in 3 sizes: S (map callouts, inline), M (strips, rows, chips), L (line header, Ride). */
+.badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 36px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 7px;
+  background: var(--c, var(--ink));
+  color: var(--t, #fff);
+  font-weight: 700;
+  font-size: var(--t-body);
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+.badge-sm {
+  min-width: 24px;
+  height: 20px;
+  font-size: var(--t-caption);
+  border-radius: 5px;
+  padding: 0 5px;
+}
+.badge-lg {
+  min-width: 52px;
+  height: 40px;
+  padding: 0 12px;
+  font-size: var(--t-title);
+  border-radius: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .badge {
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14);
+  }
+}
+:root[data-theme="dark"] .badge {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+.badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  justify-content: flex-end;
+  max-width: 45%;
+}
+
+/* ---------- home cards ---------- */
+.tip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  text-align: start;
+}
+.tip strong {
+  font-weight: 600;
+}
+.tip small {
+  line-height: 1.35;
+}
+.tip-help {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  margin: 10px 0;
+}
+.tip-help.tip-strong {
+  background: var(--accent-soft);
+}
+.tip-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+/* Install offer: one line, its action and a cross. */
+.install-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0 2px;
+  padding: 8px 6px 8px 12px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+.install-banner .row-main {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+.install-banner strong {
+  font-weight: 600;
+}
+.install-banner .icon-btn {
+  color: var(--muted);
+}
+.home > .list:first-child .row {
+  border-bottom: 0;
+}

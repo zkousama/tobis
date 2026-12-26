@@ -1,0 +1,191 @@
+/* ---------- sheet ---------- */
+.sheet {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  height: var(--sheet-half);
+  background: var(--surface);
+  border-radius: 20px 20px 0 0;
+  box-shadow: 0 -4px 20px rgba(16, 24, 32, 0.12);
+  transition: height 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.sheet.dragging {
+  transition: none;
+}
+.sheet[data-size="peek"] {
+  height: var(--sheet-peek);
+}
+.sheet[data-size="full"] {
+  height: var(--sheet-full);
+}
+.sheet-handle {
+  flex: none;
+  height: 26px;
+  width: 100%;
+  touch-action: none;
+  position: relative;
+}
+.sheet-handle::after {
+  content: "";
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  width: 36px;
+  height: 4px;
+  margin-left: -18px;
+  border-radius: 2px;
+  background: var(--handle);
+}
+.sheet-body {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 16px calc(env(safe-area-inset-bottom) + 24px);
+}
+@media (min-width: 900px) {
+  .sheet,
+  .sheet[data-size] {
+    top: 12px;
+    bottom: 12px;
+    inset-inline-start: 12px;
+    inset-inline-end: auto;
+    width: 420px;
+    height: auto;
+    border-radius: 14px;
+    box-shadow: var(--shadow);
+  }
+  .sheet-handle {
+    display: none;
+  }
+  .sheet-body {
+    padding-top: 16px;
+    padding-inline: 20px;
+  }
+  .topbar {
+    inset-inline-end: 12px;
+    top: 12px;
+  }
+  .fab,
+  #app:has(.sheet[data-size="peek"]) .fab,
+  #app:has(.sheet[data-size="full"]) .fab {
+    opacity: 1;
+    pointer-events: auto;
+    bottom: 24px;
+  }
+}
+
+/* ---------- home ---------- */
+@media (max-width: 520px) {
+  .display {
+    font-size: 1.5rem;
+  }
+}
+
+/* ---------- planner ---------- */
+.planner {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 0 8px;
+}
+.fields {
+  flex: 1;
+  display: grid;
+  gap: 6px;
+}
+.field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 2px solid transparent;
+  min-height: 3.125rem;
+}
+.field.active,
+.field:focus-within {
+  background: var(--surface);
+  border-color: var(--accent);
+}
+.field-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  font-size: 1rem;
+}
+/* What the rider typed stands out; the hint inside an empty field reads as a hint. */
+.field-input {
+  color: var(--ink);
+  font-weight: 600;
+}
+.field-input::placeholder {
+  color: var(--muted);
+  font-weight: 400;
+  opacity: 1;
+}
+.field-clear {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-inline-end: -12px;
+  border-radius: 50%;
+  color: var(--muted);
+  flex: none;
+}
+.field-clear .icon {
+  width: 16px;
+  height: 16px;
+}
+/* Labels that stay once a field is filled. */
+.field-stack {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+.field-label {
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+}
+/* Start: a punched round mark (.icon-origin). Destination: a filled pin (.icon-dest). */
+.icon-origin {
+  width: 20px;
+  height: 20px;
+  color: var(--origin);
+}
+.icon-dest {
+  width: 20px;
+  height: 20px;
+  color: var(--dest);
+}
+.me-live {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #2f6fde;
+  box-shadow: 0 0 0 4px rgba(47, 111, 222, 0.18);
+  flex: none;
+}
+.planner-back {
+  margin-inline-start: -8px;
+}
+.planner-home {
+  padding-top: 4px;
+}
+.planner-home .field {
+  min-height: 54px;
+}

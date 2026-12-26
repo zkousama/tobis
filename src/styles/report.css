@@ -1,0 +1,310 @@
+/* "Signaler une erreur": a sheet over the screen, from the bottom on a phone, in the middle on a desktop. */
+dialog.report {
+  width: 100%;
+  max-width: 480px;
+  max-height: 92dvh;
+  margin: auto auto 0;
+  padding: 0 16px calc(env(safe-area-inset-bottom) + 16px);
+  border: 0;
+  border-radius: 20px 20px 0 0;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+dialog.report::backdrop {
+  background: rgba(16, 24, 32, 0.45);
+}
+@media (min-width: 900px) {
+  dialog.report {
+    margin: auto;
+    padding: 16px 20px 20px;
+    border-radius: 14px;
+  }
+}
+dialog.report .sheet-handle {
+  display: block;
+  height: 20px;
+  touch-action: auto;
+}
+.report-form fieldset {
+  min-width: 0;
+  margin: 0 0 14px;
+  padding: 0;
+  border: 0;
+}
+.report-form legend {
+  padding: 0;
+  margin-bottom: 6px;
+}
+.report-choices {
+  display: grid;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+.report-choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+.report-choice + .report-choice {
+  border-top: 1px solid var(--rule);
+}
+.report-choice input {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  appearance: none;
+  border: 2px solid var(--muted);
+  border-radius: 50%;
+  background: transparent;
+}
+.report-choice input:checked {
+  border-color: var(--accent);
+}
+.report-choice input:checked::after {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+/* The choice made: the radio's dot, and the words in bold (not by colour alone). */
+.report-choice:has(input:checked) {
+  font-weight: 600;
+}
+.report-text {
+  display: block;
+  width: 100%;
+  min-height: 4.75em;
+  margin: 6px 0 14px;
+  padding: 10px 12px;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  resize: none;
+  min-height: 96px;
+  max-height: 160px;
+  field-sizing: content;
+}
+.report-text:focus {
+  outline: 0;
+  border-color: var(--accent);
+  background: var(--surface);
+}
+.report-text::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.report-form .btn {
+  width: 100%;
+}
+.report-form .btn:disabled {
+  opacity: 1;
+  background: var(--disabled-bg);
+  color: var(--disabled-ink);
+  cursor: default;
+  filter: none;
+}
+.report-pick {
+  margin: 8px 0 0;
+  font-size: var(--t-meta);
+  font-weight: 500;
+  color: var(--muted);
+  text-align: center;
+}
+.report-pick[hidden] {
+  display: none;
+}
+.report-form .fine {
+  margin-top: 10px;
+  text-align: center;
+}
+/* Settings: where to report now, and GitHub for those who'd rather write there. */
+.report-elsewhere {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 6px;
+  color: var(--ink-2);
+}
+.report-elsewhere .icon {
+  margin-top: 1px;
+}
+
+/* Headings focused by script (a sheet opening on its title) need no ring. */
+[tabindex="-1"]:focus {
+  outline: none;
+}
+
+/* A line's summary: its shape on one line, its price on the next. */
+.facts {
+  display: grid;
+  gap: 2px;
+}
+.facts-shape {
+  font-size: var(--t-body);
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.facts-cost {
+  font-size: var(--t-meta);
+  font-weight: 500;
+  color: var(--muted);
+}
+.head-line > span:last-child {
+  font-size: var(--t-title);
+  font-weight: 700;
+}
+/* All lines: search, then one aligned column of badges. */
+.find-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  margin: 0 0 8px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.find-line {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--t-row);
+  outline: 0;
+}
+.badge-col {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 56px;
+}
+.line-row {
+  gap: 12px;
+}
+.brt-tile {
+  min-width: 36px;
+  padding: 0;
+}
+/* A stop's lines: the next one in minutes, then the clock times. */
+.stop-when {
+  display: flex;
+  flex-direction: column;
+}
+.stop-when small {
+  display: block;
+}
+.stop-when b {
+  font-size: var(--t-row);
+  font-weight: 700;
+  color: var(--ink);
+}
+.stop-when small {
+  font-size: var(--t-meta);
+  font-weight: 500;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.stop-foot {
+  margin-top: 8px;
+}
+
+/* The map credit's links, when open: 44px to tap (OpenStreetMap's credit stays readable and reachable). */
+.maplibregl-ctrl-attrib a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  font-size: 0.8125rem;
+}
+/* The credit: a slim pill at launch, with no (i) button; it fades away after 5 s or the first touch. */
+#app .maplibregl-ctrl-attrib.maplibregl-compact {
+  min-height: 0;
+  padding: 2px 8px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-size: var(--t-caption);
+  color: var(--muted);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  box-shadow: none;
+  transition: opacity 0.2s;
+}
+#app .maplibregl-ctrl-attrib.maplibregl-compact a {
+  color: var(--muted);
+  font-size: var(--t-caption);
+}
+#app .maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-button {
+  display: none;
+}
+#app .maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-inner {
+  display: block;
+}
+#app .maplibregl-ctrl-attrib.maplibregl-compact a {
+  min-height: 20px;
+}
+#app .maplibregl-ctrl-attrib.credit-gone {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.2s, visibility 0s 0.2s;
+}
+@media (prefers-reduced-motion: reduce) {
+  #app .maplibregl-ctrl-attrib.maplibregl-compact, #app .maplibregl-ctrl-attrib.credit-gone {
+    transition: none;
+  }
+}
+/* Dark: the credit follows the theme instead of glaring white. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) #app .maplibregl-ctrl-attrib {
+    background-color: var(--surface);
+    color: var(--ink-2);
+  }
+  :root:not([data-theme="light"]) #app .maplibregl-ctrl-attrib a {
+    color: var(--ink-2);
+  }
+  :root:not([data-theme="light"]) #app .maplibregl-ctrl-attrib-button {
+    filter: invert(1);
+  }
+}
+:root[data-theme="dark"] #app .maplibregl-ctrl-attrib {
+  background-color: var(--surface);
+  color: var(--ink-2);
+}
+:root[data-theme="dark"] #app .maplibregl-ctrl-attrib a {
+  color: var(--ink-2);
+}
+:root[data-theme="dark"] #app .maplibregl-ctrl-attrib-button {
+  filter: invert(1);
+}
+.maplibregl-ctrl-attrib-inner {
+  font-size: 0.8125rem;
+}
+
+.tl-links {
+  display: flex;
+  gap: 4px;
+}
+/* Both links the same size, same line, each a full finger high. */
+.tl-links .link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-block: -8px;
+  padding-inline-end: 12px;
+  font-size: 0.8125rem;
+}

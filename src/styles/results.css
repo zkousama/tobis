@@ -1,0 +1,259 @@
+/* The map credit's (i) button: 44px to hit, the drawn circle stays small. */
+.maplibregl-ctrl-attrib-button {
+  min-width: 44px;
+  min-height: 44px;
+  background-size: 24px 24px;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-color: transparent;
+}
+/* Opened, the credit's links must not run under the (i) button. */
+
+@media (min-width: 900px) {
+  [dir="ltr"] #app:has(.sheet[data-size]) .maplibregl-ctrl-bottom-right {
+    right: 62px;
+  }
+}
+.when-said {
+  margin: 6px 2px 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.stop-passes {
+  font-weight: 600;
+  color: var(--ink-2);
+}
+/* In a filled button the pin takes the button's text colour (red on blue didn't read). */
+.btn-primary .icon-dest {
+  color: currentColor;
+}
+/* "Démarrer": the navigation arrowhead tilted to go forward, as maps apps draw it. */
+.trip-start .btn .icon svg {
+  transform: rotate(45deg);
+}
+[dir="rtl"] .trip-start .btn .icon svg {
+  transform: rotate(-45deg);
+}
+/* Direction tabs on a line: arrow and destination side by side, centred on the text. */
+.line .segmented button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+/* "Towards" a place: a small heading mark before the name, in the text's colour, a little lighter. */
+/* The mark never ends a line on its own; the name still wraps inside. */
+.toward {
+  white-space: nowrap;
+}
+.toward > bdi {
+  white-space: normal;
+}
+.toward .icon-toward {
+  display: inline-block;
+  width: 0.72em;
+  height: 0.72em;
+  margin-inline-end: 0.32em;
+  vertical-align: 0.02em;
+  opacity: 0.7;
+}
+.toward .icon-toward svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* "Prendre un bus ici": two lines, what it does and how you get there. */
+.btn-take {
+  justify-content: flex-start;
+  text-align: start;
+  gap: 12px;
+}
+.btn-two-lines {
+  display: grid;
+  line-height: 1.25;
+}
+.btn-two-lines small {
+  font-weight: 500;
+  opacity: 0.8;
+}
+/* "Autre arrêt": a small link with a full 44px to tap; the extra height overlaps the gap around it. */
+.tl-other {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-block: -8px;
+  padding-inline-end: 12px;
+}
+.trip-start {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+.trip-start .btn-primary {
+  min-height: 52px;
+  border-radius: 12px;
+  font-size: var(--t-row);
+}
+/* "Envoyer sur WhatsApp": under Start, quieter than it, the same trip for someone else. */
+.share-wa {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 4px;
+  color: var(--ink-2);
+  font-weight: 600;
+  text-decoration: none;
+}
+/* A long place name ends in "…" in its field rather than being cut mid-word. */
+.field-input {
+  text-overflow: ellipsis;
+}
+/* Late at night: the warning above the trips, so it's read first. */
+.tip-night {
+  align-items: flex-start;
+  margin: 0 0 10px;
+  background: var(--warn-bg, #fdf3dc);
+  color: var(--warn-ink, #5c4400);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+/* A warning tag (late night) reads as a warning, not as praise. */
+.opt-tag-warn {
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+}
+/* Results: one line per field, as in a maps app; the ring and the pin say which is which.
+   The word stays for screen readers. */
+.planner-results .field-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.planner-results .field {
+  min-height: 46px;
+}
+/* ---------- a trip card, the way a maps app lists it ---------- */
+.option {
+  gap: 6px;
+}
+.opt-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+/* Under the duration, the worst case; under the price, the Trambus card when it's due. */
+.option .ticket-time,
+.option .ticket-fare {
+  text-align: end;
+  flex: none;
+}
+.option .ticket-range,
+.option .fare-card {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--muted);
+}
+.opt-head {
+  align-items: baseline;
+}
+.opt-dur {
+  font-size: var(--t-head);
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.option .opt-clock {
+  font-size: var(--t-body);
+  font-weight: 500;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+.option .ticket-fare {
+  flex: none;
+  font-size: var(--t-body);
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+/* "From Salam Anas Bnou Malek, across the road": where to get on. */
+.opt-catch {
+  margin: 0;
+  font-size: var(--t-body);
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ink);
+}
+/* "5 min à pied · toutes les 10 min · jusqu'à 55 min": the walk, how often, how late it could be. */
+.opt-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+  margin: 0;
+  font-size: var(--t-meta);
+  font-weight: 500;
+  color: var(--muted);
+}
+.opt-meta > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.opt-meta .icon {
+  width: 16px;
+  height: 16px;
+}
+/* The trip chosen on the map is outlined in the list. */
+.option.chosen {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+/* Header: the title's first line is exactly as tall as the back button beside it (40px, 44px on touch
+   screens), with the text centred in it, so chevron and title line up on every screen. */
+.view-title {
+  padding-top: 0;
+}
+.view-title h2 {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+}
+@media (pointer: coarse) {
+  .view-title h2 {
+    min-height: 44px;
+  }
+}
+/* A change riders report that isn't confirmed yet: amber, like the night warning, labelled as unconfirmed. */
+.tip-unconfirmed {
+  align-items: flex-start;
+  margin: 6px 0 10px;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  font-size: 0.875rem;
+}
+.tip-unconfirmed .icon {
+  flex: none;
+}
+.notice-line {
+  display: block;
+}
+.notice-line small {
+  display: block;
+  opacity: 0.85;
+}
+.provenance {
+  margin-top: 12px;
+}

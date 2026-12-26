@@ -1,0 +1,135 @@
+/* ---------- toast, loading ---------- */
+.toast {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, -10px);
+  z-index: 10;
+  /* A snackbar in the theme's inverse (ink on light, light on dark), so it stands off the map and the sheet. */
+  width: max-content;
+  max-width: min(calc(100vw - 32px), 360px);
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: var(--surface);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18), 0 8px 24px rgba(0, 0, 0, 0.22);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.35;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s, transform 0.2s;
+  /* Snackbar-style: just above the sheet (its offset is set when shown). */
+  top: auto;
+  bottom: calc(var(--sheet-half) + 12px);
+}
+.toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.toast.update {
+  top: auto;
+  bottom: calc(env(safe-area-inset-bottom) + 16px);
+  z-index: 20;
+  pointer-events: auto;
+  cursor: pointer;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+.loading {
+  display: grid;
+  place-items: center;
+  height: 120px;
+  gap: 10px;
+  align-content: center;
+}
+.spinner {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2.5px solid var(--rule);
+  border-top-color: var(--accent);
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.maplibregl-ctrl-attrib {
+  font-family: var(--font);
+}
+/* #app raises these above MapLibre's own stylesheet, which loads later. On a phone the launch credit
+   sits in the map's bottom-start corner, 8px above the sheet, across from the locate button. */
+#app .maplibregl-ctrl-bottom-right {
+  top: auto;
+  bottom: calc(var(--sheet-half) - 2px); /* + the control's own 10px margin = 8px above the sheet */
+  left: 6px;
+  right: auto;
+}
+[dir="rtl"] #app .maplibregl-ctrl-bottom-right {
+  left: auto;
+  right: 6px;
+}
+#app:has(.sheet[data-size="full"]) .maplibregl-ctrl-bottom-right {
+  display: none;
+}
+@media (min-width: 900px) {
+  #app .maplibregl-ctrl-bottom-right,
+  [dir="rtl"] #app .maplibregl-ctrl-bottom-right,
+  #app:has(.sheet[data-size]) .maplibregl-ctrl-bottom-right {
+    display: block;
+    top: auto;
+    bottom: 0;
+    left: auto;
+    right: 0;
+  }
+}
+@media (pointer: coarse) {
+  /* Touch targets: at least 44px where fingers are the pointer. */
+  .row {
+    min-height: 56px;
+  }
+  .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+  .link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 2px;
+  }
+  .segmented button {
+    min-height: 44px;
+  }
+  .chip-toggle {
+    height: 44px;
+  }
+  .field-clear {
+    width: 44px;
+    height: 44px;
+    margin-inline-end: -10px;
+  }
+  .cta {
+    min-height: 44px;
+  }
+  .btn-small {
+    height: 44px;
+  }
+  /* 44px to grab, the bar where it was: the extra height overlaps the panel's top padding. */
+  .sheet-handle {
+    height: 44px;
+    margin-bottom: -8px;
+  }
+  .sheet-handle::after {
+    top: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
