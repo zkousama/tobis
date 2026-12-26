@@ -52,6 +52,10 @@ A report changes nothing by itself. The ones that hold up go into `claims.json` 
 
 Once a day, a phone that opens the app adds 1 to that day's count ([`functions/api/opens.js`](../functions/api/opens.js)), with the app's language and whether it's the installed app. There's no row per phone, so a phone that opens it on 3 days counts 3. `TIMES_KEY=... bun run usage` prints the counts.
 
+## What breaks
+
+When something in the app breaks, the phone says what and where in the code, once a day for each ([`functions/api/crashes.js`](../functions/api/crashes.js)). It's the error's own words with quoted text, addresses and numbers taken out, the kind of browser ("iOS 17") and the app's version. There's no row per phone. `TIMES_KEY=... bun run crashes` lists them, latest first.
+
 ## Setting up the database
 
 Once, with wrangler:
@@ -61,6 +65,7 @@ wrangler d1 create tobis-times
 wrangler d1 execute tobis-times --remote --file migrations/0001_times.sql
 wrangler d1 execute tobis-times --remote --file migrations/0002_reports.sql
 wrangler d1 execute tobis-times --remote --file migrations/0003_opens.sql
+wrangler d1 execute tobis-times --remote --file migrations/0004_crashes.sql
 ```
 
 Then bind it to the Pages project as `DB`.

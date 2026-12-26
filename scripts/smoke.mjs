@@ -88,11 +88,18 @@ async function runProfile(P) {
   const problems = [];
   const reported = []; // reports the app sent, as the endpoint received them
   const opened = []; // the daily "opened" ticks the app sent
+  const broke = []; // the crashes the app sent
   const onEvent = (m) => {
     if (m.sessionId !== s) return;
     if (m.method === "Fetch.requestPaused" && /\/api\/opens/.test(m.params.request.url)) {
       opened.push(JSON.parse(m.params.request.postData || "{}"));
       send("Fetch.fulfillRequest", { requestId: m.params.requestId, responseCode: 200, responseHeaders: [{ name: "content-type", value: "application/json" }], body: Buffer.from('{"ok":true}').toString("base64") }, s).catch(() => {});
+      return;
+    }
+    if (m.method === "Fetch.requestPaused" && /\/api\/crashes/.test(m.params.request.url)) {
+      const items = JSON.parse(m.params.request.postData || "{}").items ?? [];
+      broke.push(...items);
+      send("Fetch.fulfillRequest", { requestId: m.params.requestId, responseCode: 200, responseHeaders: [{ name: "content-type", value: "application/json" }], body: Buffer.from(JSON.stringify({ kept: items.length, dropped: 0 })).toString("base64") }, s).catch(() => {});
       return;
     }
     if (m.method === "Fetch.requestPaused") {
@@ -109,7 +116,7 @@ async function runProfile(P) {
   listeners.push(onEvent);
   for (const d of ["Page", "Runtime", "Log", "Network"]) await send(`${d}.enable`, {}, s);
   // The local server has no /api/reports (a Pages Function): reports are answered here, and kept to check.
-  await send("Fetch.enable", { patterns: [{ urlPattern: "*/api/reports*", requestStage: "Request" }, { urlPattern: "*/api/opens*", requestStage: "Request" }] }, s);
+  await send("Fetch.enable", { patterns: [{ urlPattern: "*/api/reports*", requestStage: "Request" }, { urlPattern: "*/api/opens*", requestStage: "Request" }, { urlPattern: "*/api/crashes*", requestStage: "Request" }] }, s);
   await send(
     "Page.addScriptToEvaluateOnNewDocument",
     {
@@ -1130,6 +1137,24 @@ async function runProfile(P) {
     await until("the queue sent", () => localStorage.getItem("reports") === null, 10000);
     const r = await reportSent(n + 1);
     ok(r.k === "route" && r.t === "Il passe par la rue du marché", `sent ${JSON.stringify(r)}`);
+  });
+
+  await step("what breaks is counted once, without what a rider typed; nothing broke in the checks above", async () => {
+    ok(!broke.length, `broke: ${JSON.stringify(broke)}`);
+    await open(SITE + "?crash");
+    await until("the version", async () => !!(await (await fetch("precache.json")).json()).version);
+    await sleep(500);
+    await run(() => {
+      const error = new TypeError('no place called "rue 20 Août"');
+      error.stack = `TypeError: no\n    at f (${location.origin}/assets/index-check.js:1:20)`;
+      for (let i = 0; i < 3; i++) dispatchEvent(new ErrorEvent("error", { error, message: error.message }));
+      return true;
+    });
+    for (let i = 0; i < 25 && !broke.length; i++) await sleep(200);
+    await sleep(500);
+    ok(broke.length === 1, `sent ${broke.length} times`);
+    const { d, av, b, e, at, ...more } = broke[0];
+    ok(e === "TypeError: no place called <text>" && at === "index-check.js:1:20" && /^[0-9a-f]{7}$/.test(av) && /^\d{4}-\d\d-\d\d$/.test(d) && / \d+$/.test(b) && !Object.keys(more).length, `sent ${JSON.stringify(broke[0])}`);
   });
 
   listeners.splice(listeners.indexOf(onEvent), 1);

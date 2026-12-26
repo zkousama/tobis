@@ -1,3 +1,4 @@
+import "./app/crashwatch.ts"; // first, so it hears what breaks while the rest loads
 import { closeStreet } from "./views/street.ts";
 import { dist } from "./geo.ts";
 import "./style.css";
@@ -23,6 +24,7 @@ import { rideBody } from "./views/ride.ts";
 import { flush as flushTimes } from "./triptimes.ts";
 import { flush as flushReports } from "./reports.ts";
 import { countOpen } from "./opens.ts";
+import { crashed, flush as flushCrashes, setCrashVersion } from "./crashes.ts";
 import { lineBody, linesBody, pointBody, stopBody } from "./views/lines.ts";
 import { aboutBody } from "./views/settings.ts";
 import { helpBody } from "./views/help.ts";
@@ -63,7 +65,10 @@ async function boot() {
     .then((r) => (r.ok ? r.json() : null))
     .then((j: { sizes?: number[]; version?: string } | null) => {
       if (j?.sizes) setOfflineMB(Math.round(j.sizes.reduce((a, b) => a + b, 0) / 1048576));
-      if (j?.version) setAppVersion(j.version.slice(0, 7));
+      if (j?.version) {
+        setAppVersion(j.version.slice(0, 7));
+        setCrashVersion(j.version.slice(0, 7));
+      }
       // Settings opened before this arrived: its version line and size fill in.
       if (current().name === "about") render();
     })
@@ -73,11 +78,12 @@ async function boot() {
   addEventListener("offline", signal);
   addEventListener("online", signal);
   signal();
-  // Ride times the rider chose to share, and reports, kept while offline: sent now, and when the signal comes back.
+  // Ride times the rider chose to share, reports and crashes, kept while offline: sent now, and when the signal comes back.
   void flushTimes();
   void flushReports();
   void countOpen();
-  addEventListener("online", () => (void flushTimes(), void flushReports(), void countOpen()));
+  void flushCrashes();
+  addEventListener("online", () => (void flushTimes(), void flushReports(), void countOpen(), void flushCrashes()));
   const { BusMap } = await mapModule;
   setBmap(new BusMap(mapEl, net, getLang(), {
     onStop: (s) => go({ name: "stop", stop: s }),
@@ -246,5 +252,6 @@ setRender(render);
 
 boot().catch((err) => {
   console.error(err);
+  void crashed(err, "start");
   sheetBody.replaceChildren(h("p", { class: "notice" }, String(err)));
 });

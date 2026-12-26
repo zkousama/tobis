@@ -24,6 +24,8 @@
     "council:times": "node scripts/fetch-times.mjs",
     "council:reports": "node scripts/fetch-reports.mjs",
     "usage": "node scripts/fetch-opens.mjs",
+    "crashes": "node scripts/fetch-crashes.mjs",
+    "check:walks": "node scripts/check-walks.mjs",
     "refresh:alsa": "node scripts/refresh-alsa.mjs",
     "apify:usage": "node scripts/apify-usage.mjs",
     "stops:photos": "node scripts/stop-photos.mjs"
