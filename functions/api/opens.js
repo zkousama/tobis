@@ -1,7 +1,8 @@
 // Cloudflare Pages Function: how many phones open Tobis, day by day.
 //
 //   POST /api/opens   { v: 1, d: "YYYY-MM-DD", lang: "fr" | "ar" | "en", inst: true | false }
-//                     sent once a day by each phone that opens the app; adds 1 to that day's count
+//                     sent once a day by each phone that opens the app (a day opened offline comes
+//                     later, with its own date); adds 1 to that day's count
 //   GET  /api/opens   the counts per day; only with the key (Authorization: Bearer <TIMES_KEY>)
 //
 // Stored: counts per day, language and installed or not. Nothing about who sent it: no IP, no device
@@ -20,9 +21,10 @@ export function clean(x, today = new Date()) {
   if (!x || typeof x !== "object" || x.v !== 1) return null;
   const { d, lang, inst } = x;
   if (typeof d !== "string" || !DAY.test(d) || !LANGS.includes(lang) || typeof inst !== "boolean") return null;
-  // Today on the phone, give or take a time zone.
+  // A day up to 30 days back (a phone that opened the app offline sends it later), never ahead of today
+  // beyond a time zone.
   const age = (today.getTime() - new Date(`${d}T12:00:00Z`).getTime()) / 86_400_000;
-  if (!(age >= -1 && age <= 1)) return null;
+  if (!(age >= -1 && age <= 31)) return null;
   return { day: d, lang, installed: inst ? 1 : 0 };
 }
 

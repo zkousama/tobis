@@ -32,7 +32,9 @@ test("the daily count adds 1 per tick, by day, language and installed, and keeps
 });
 
 test("a tick that's off is refused, and only the owner reads the counts", async () => {
-  assert.equal(clean({ v: 1, d: day(5), lang: "fr", inst: true }), null); // not today
+  assert.ok(clean({ v: 1, d: day(5), lang: "fr", inst: true })); // a day opened offline, sent later
+  assert.equal(clean({ v: 1, d: day(40), lang: "fr", inst: true }), null); // too old
+  assert.equal(clean({ v: 1, d: day(-3), lang: "fr", inst: true }), null); // ahead of today
   assert.equal(clean({ v: 1, d: day(0), lang: "de", inst: true }), null);
   assert.equal(clean({ v: 1, d: day(0), lang: "fr", inst: "yes" }), null);
   assert.equal(clean({ d: day(0), lang: "fr", inst: true }), null);
@@ -63,6 +65,49 @@ test("a phone marked as ours never sends its daily tick, and counts again once u
     assert.ok(isCounted());
     assert.equal(await countOpen(), true);
     assert.equal(sent.length, 1);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("days opened offline are kept and sent with their own date once online; a refused one is dropped", async () => {
+  const store = new Map<string, string>();
+  const sent: { d: string }[] = [];
+  let online = false;
+  let answer = () => new Response('{"ok":true}');
+  const realFetch = globalThis.fetch;
+  Object.assign(globalThis, {
+    localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, String(v)), removeItem: (k: string) => store.delete(k) },
+    matchMedia: () => ({ matches: true }),
+  });
+  Object.defineProperty(globalThis.navigator, "onLine", { get: () => online, configurable: true });
+  globalThis.fetch = (async (_url: string, init: RequestInit) => (sent.push(JSON.parse(String(init.body))), answer())) as typeof fetch;
+  try {
+    const { countOpen } = await import("../src/opens.ts");
+    const at = (n: number) => Date.now() - n * 86_400_000;
+    const local = (n: number) => {
+      const x = new Date(at(n));
+      return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+    };
+    // Opened offline 3 days ago (twice) and 2 days ago: nothing sent, 2 days kept.
+    assert.equal(await countOpen(at(3)), false);
+    assert.equal(await countOpen(at(3)), false);
+    assert.equal(await countOpen(at(2)), false);
+    assert.equal(sent.length, 0);
+    // Online today: the 2 old days and today go, each with its own date, once.
+    online = true;
+    assert.equal(await countOpen(at(0)), true);
+    assert.deepEqual(sent.map((t) => t.d), [local(3), local(2), local(0)]);
+    assert.equal(await countOpen(at(0)), false);
+    assert.equal(sent.length, 3);
+    // The server down: the day waits. A refused day is dropped, not retried forever.
+    answer = () => new Response("down", { status: 503 });
+    assert.equal(await countOpen(at(-1)), false);
+    answer = () => new Response('{"error":"bad tick"}', { status: 400 });
+    assert.equal(await countOpen(at(-1)), false);
+    answer = () => new Response('{"ok":true}');
+    assert.equal(await countOpen(at(-1)), false);
+    assert.equal(sent.length, 5);
   } finally {
     globalThis.fetch = realFetch;
   }
