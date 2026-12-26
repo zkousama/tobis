@@ -64,6 +64,8 @@ async function boot() {
     .then((j: { sizes?: number[]; version?: string } | null) => {
       if (j?.sizes) setOfflineMB(Math.round(j.sizes.reduce((a, b) => a + b, 0) / 1048576));
       if (j?.version) setAppVersion(j.version.slice(0, 7));
+      // Settings opened before this arrived: its version line and size fill in.
+      if (current().name === "about") render();
     })
     .catch(() => {});
   // Say what still works when the signal goes, once each time it happens.

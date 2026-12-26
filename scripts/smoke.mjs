@@ -151,9 +151,11 @@ async function runProfile(P) {
       await sleep(200);
     }
   }
-  async function open(url) {
+  async function open(url, { lastTrip = false } = {}) {
     // Mark the current document, so the wait below can't be answered by it.
     await run(() => ((window.__smokeOld = true), true)).catch(() => {});
+    // The app reopens the last trip once its map is ready, which would take Home away mid-check: only where asked for.
+    if (!lastTrip) await run(() => (localStorage.removeItem("lastTrip"), true)).catch(() => {});
     await send("Page.navigate", { url }, s);
     await until("the app", () => !window.__smokeOld && document.querySelector(".sheet-body .planner, .sheet-body .view-head, .sheet-body .empty-state") && document.readyState === "complete");
     await run(() => document.fonts.ready.then(() => true));
@@ -989,7 +991,8 @@ async function runProfile(P) {
     await open(SITE + "?settings");
     await click(".map-btn");
     await until("settings", () => document.querySelector(".setting-list"));
-    ok(/Version [0-9a-f]{7}/.test(await text(".sheet-body .fine")), "no version line");
+    // The version comes with the list of files, which can land after Settings has opened.
+    await until("the version line", () => [...document.querySelectorAll(".sheet-body .fine")].some((e) => /Version [0-9a-f]{7}/.test(e.textContent)), 8000);
     ok(await run(() => !![...document.querySelectorAll(".gh-link")].find((a) => a.href === "https://github.com/zkousama/tobis")?.querySelector("svg")), "no GitHub link with its mark");
     // Reports are made in the app now; GitHub stays here only, for those who'd rather write there.
     ok(await run(() => [...document.querySelectorAll(".report-elsewhere a")].some((a) => a.href.includes("template=data-correction.yml") && /ou sur GitHub/.test(a.textContent))), "no 'ou sur GitHub' link");
@@ -1076,7 +1079,7 @@ async function runProfile(P) {
   await step("reopening brings back the last trip", async () => {
     await open(SITE + "?last" + TRIP);
     await tripOptions();
-    await open(SITE);
+    await open(SITE, { lastTrip: true });
     await until("the trip again", () => document.querySelector(".sheet.view-results") && document.querySelector(".option"));
   });
 
