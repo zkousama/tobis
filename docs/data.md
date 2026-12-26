@@ -56,6 +56,18 @@ Once a day, a phone that opens the app adds 1 to that day's count ([`functions/a
 
 When something in the app breaks, the phone says what and where in the code, once a day for each ([`functions/api/crashes.js`](../functions/api/crashes.js)). It's the error's own words with quoted text, addresses and numbers taken out, the kind of browser ("iOS 17") and the app's version. There's no row per phone. `TIMES_KEY=... bun run crashes` lists them, latest first.
 
+## Checking walks
+
+`bun run check:walks` walks 400 routes between places near stops, the same ones each time. It fails when a walk's metres aren't those of the line drawn, or when it turns back on itself. After a change to the street graph, compare with the one before: `bun run check:walks --against=data-pack/<older pack>.tar.gz` also fails on a walk that lost its streets or got over 20 % longer.
+
+## The street snapshot
+
+The walking graph is built from `data/raw/agadir/roads.json` (39 MB, not in git). `fetch-osm.mjs` downloads today's streets, not the same ones, so the snapshot in use is kept as a release:
+
+```sh
+gh release download osm-roads-2026-11-03 --pattern "*.tar.gz" --output - | tar -xz
+```
+
 ## Setting up the database
 
 Once, with wrangler:
