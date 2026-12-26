@@ -19,5 +19,5 @@ if (!days.size) console.log("no phone has opened the app since counting started"
 console.log("day          phones  installed   fr   ar   en");
 for (const [day, d] of [...days].sort((a, b) => b[0].localeCompare(a[0])).slice(0, 60))
   console.log(`${day}  ${String(d.total).padStart(6)}  ${String(d.installed).padStart(9)}  ${String(d.fr).padStart(3)}  ${String(d.ar).padStart(3)}  ${String(d.en).padStart(3)}`);
-const last7 = [...days].filter(([day]) => day >= new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10)).reduce((a, [, d]) => a + d.total, 0);
+const last7 = [...days].filter(([day]) => day >= new Date(Date.now() - 6 * 86_400_000).toISOString().slice(0, 10)).reduce((a, [, d]) => a + d.total, 0);
 console.log(`\nlast 7 days: ${last7} phone-days (a phone that opens the app on 3 days counts 3)`);
