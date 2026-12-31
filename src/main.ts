@@ -157,6 +157,9 @@ function foldBetweenRows() {
   if (best > innerHeight * 0.4) document.documentElement.style.setProperty("--sheet-half", `${Math.round(best)}px`);
 }
 function render() {
+  // The lines are still on their way (Settings tapped early, or the browser's install offer): the loading
+  // screen stays, and the screen asked for is drawn once they're here.
+  if (!net) return;
   const v = current();
   document.title = t("appName");
   // The pieces that live outside the sheet body follow a language change too.
