@@ -6,7 +6,7 @@
 //
 //   node scripts/smoke.mjs [site] [--cdp=http://127.0.0.1:9222] [--only=phone|desktop] [--step=words] [--styles=out.json]
 //
-// --step runs only the checks with these words in their name.
+// --step runs only the checks with these words in their name ("first visit|the whole map" runs 2).
 // --styles records the computed style and box of every element in the sheet and
 // the map buttons on the phone's main screens; scripts/style-diff.mjs compares two.
 const args = process.argv.slice(2);
@@ -15,7 +15,7 @@ const SITE = args.find((a) => !a.startsWith("--")) ?? "http://127.0.0.1:4173/";
 const CDP = opt("cdp", "http://127.0.0.1:9222");
 const STYLES = opt("styles");
 const ONLY = opt("only");
-const STEP = opt("step");
+const STEP = opt("step") && new RegExp(opt("step"));
 
 // The accessibility checker (axe, WCAG 2.2 AA rules plus best practices), put into the page on demand.
 const { readFileSync } = await import("node:fs");
@@ -222,7 +222,7 @@ async function runProfile(P) {
     if (!cond) throw new Error(msg);
   };
   async function step(name, fn) {
-    if (STEP && !name.includes(STEP)) return;
+    if (STEP && !STEP.test(name)) return;
     const before = problems.length;
     try {
       await fn();
@@ -277,6 +277,7 @@ async function runProfile(P) {
     // The first check, which pins French, may be left out.
     await open(SITE);
     await setLang("fr");
+    await open(SITE);
   }
   await step("home: map, rows, no sideways scroll", async () => {
     // A fresh profile follows the browser's language: pin French, the default the checks read.
