@@ -16,7 +16,7 @@ app.replaceChildren();
 // The map's one landmark: this box, which holds the canvas, the pins and the credits.
 export const mapEl = h("div", { id: "map", role: "region", "aria-label": t("mapLabel") });
 // Where the map would be, when it can't start.
-export const mapNote = h("p", { class: "map-note" }, t("noMap"));
+export const mapNote = h("p", { class: "map-note" }, icon.mapOff(), h("span", null, t("noMap")));
 export const sheetBody = h("div", { class: "sheet-body" });
 export const handle = h("button", { class: "sheet-handle", "aria-label": t("sheetResize"), "aria-expanded": "false" });
 export const sheet = h("main", { class: "sheet", "data-size": state.sheet }, handle, sheetBody);

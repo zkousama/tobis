@@ -168,7 +168,7 @@ function render() {
   handle.setAttribute("aria-label", t("sheetResize"));
   locateBtn.setAttribute("aria-label", t("myLocation"));
   mapEl.setAttribute("aria-label", t("mapLabel"));
-  mapNote.textContent = t("noMap");
+  mapNote.lastElementChild!.textContent = t("noMap");
   // MapLibre makes its canvas a second "Map" landmark: inside ours it's the part you pan with the keys.
   const canvas = mapEl.querySelector(".maplibregl-canvas");
   canvas?.setAttribute("role", "application");

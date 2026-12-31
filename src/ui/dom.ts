@@ -4,6 +4,7 @@ import busSvg from "../../node_modules/@tabler/icons/icons/outline/bus.svg?raw";
 import swapSvg from "../../node_modules/@tabler/icons/icons/outline/arrows-up-down.svg?raw";
 import locateSvg from "../../node_modules/@tabler/icons/icons/outline/current-location.svg?raw";
 import pinSvg from "../../node_modules/@tabler/icons/icons/outline/map-pin.svg?raw";
+import mapOffSvg from "../../node_modules/@tabler/icons/icons/outline/map-off.svg?raw";
 import backSvg from "../../node_modules/@tabler/icons/icons/outline/chevron-left.svg?raw";
 import closeSvg from "../../node_modules/@tabler/icons/icons/outline/x.svg?raw";
 import chevronSvg from "../../node_modules/@tabler/icons/icons/outline/chevron-right.svg?raw";
@@ -128,6 +129,7 @@ export const icon = {
   swap: tabler(swapSvg),
   locate: tabler(locateSvg),
   pin: tabler(pinSvg),
+  mapOff: tabler(mapOffSvg),
   back: tabler(backSvg, "icon flip-rtl"),
   close: tabler(closeSvg),
   chevron: tabler(chevronSvg, "icon flip-rtl"),

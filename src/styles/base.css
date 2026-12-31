@@ -192,7 +192,11 @@ p {
 .map-note {
   position: absolute;
   inset-inline: 0;
-  top: 22%;
+  top: 18%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
   max-width: 32ch;
   margin: 0 auto;
   padding: 0 16px;
@@ -201,10 +205,14 @@ p {
   font-size: var(--t-row);
   color: var(--ink-2);
 }
+.map-note .icon {
+  width: 32px;
+  height: 32px;
+}
 @media (min-width: 900px) {
   .map-note {
     inset-inline-start: 444px;
-    top: 45%;
+    top: 42%;
   }
 }
 .display {
