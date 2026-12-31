@@ -59,6 +59,8 @@ export let appVersion = ""; // content hash of this build, shown in Settings for
 export let router: Router;
 export let searchIndex: SearchIndex | undefined;
 export let bmap: BusMap | undefined;
+/** The map couldn't start here (no WebGL, say): everything else works without it. */
+export let noMap = false;
 // Built when the phone is idle, or on first use, whichever comes first.
 export const search = () => (searchIndex ??= new SearchIndex(net));
 export let ride: RideTracker | undefined;
@@ -89,7 +91,8 @@ export const phrase = (k: Key): Names => ({ d: t(k), k });
 export const meEndpoint = (ll: LngLat): Endpoint => ({ ll, label: phrase("myLocation"), kind: "me" });
 export const setNet = (n: Network) => (net = n);
 export const setRouter = (r: Router) => (router = r);
-export const setBmap = (m: BusMap) => (bmap = m);
+export const setBmap = (m: BusMap | undefined) => (bmap = m);
+export const setNoMap = () => (noMap = true);
 export const setRide = (r: RideTracker | undefined) => (ride = r);
 export const setOfflineMB = (all: number, map: number) => ((offlineMB = all), (mapMB = map));
 export const setAppVersion = (v: string) => (appVersion = v);

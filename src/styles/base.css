@@ -188,6 +188,25 @@ p {
   inset: 0;
   background: var(--surface-2);
 }
+/* In place of the map when it can't start: in the open, above the panel (beside it on a computer). */
+.map-note {
+  position: absolute;
+  inset-inline: 0;
+  top: 22%;
+  max-width: 32ch;
+  margin: 0 auto;
+  padding: 0 16px;
+  text-align: center;
+  text-wrap: balance;
+  font-size: var(--t-row);
+  color: var(--ink-2);
+}
+@media (min-width: 900px) {
+  .map-note {
+    inset-inline-start: 444px;
+    top: 45%;
+  }
+}
 .display {
   font-size: 1.75rem;
   font-weight: 650;

@@ -149,6 +149,8 @@ const S = {
   whereIAm: { fr: "là où je suis", ar: "فين أنا", en: "where I am" },
   sourceCode: { fr: "Code source sur GitHub", ar: "الكود على GitHub", en: "Source code on GitHub" },
   newTrip: { fr: "Effacer le trajet", ar: "مسح الطريق", en: "Clear this trip" },
+  // (check) the Darija.
+  noMap: { fr: "La carte ne peut pas s'afficher ici. Les itinéraires et les lignes marchent quand même.", ar: "الخريطة ما بغاتش تبان هنا. الطرقان والخطوط خدامين عادي.", en: "The map can't show here. Trips and lines still work." },
   mapLabel: { fr: "Carte", ar: "الخريطة", en: "Map" },
   dayAndTime: { fr: "Jour et heure", ar: "النهار والساعة", en: "Day and time" },
   routeTitle: { fr: "Itinéraire", ar: "الطريق", en: "Route" },

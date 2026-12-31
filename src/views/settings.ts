@@ -2,7 +2,7 @@ import { getLang, LANGS, setLang, t, type Lang, sep } from "../i18n.ts";
 import { h, icon } from "../ui/dom.ts";
 import { getTheme, setTheme, type Theme } from "../theme.ts";
 import { fmtDH, hasCard, setHasCard } from "../fares.ts";
-import { appVersion, bmap, mapMB, net, offlineMB, render } from "../app/state.ts";
+import { appVersion, bmap, mapMB, net, noMap, offlineMB, render } from "../app/state.ts";
 import { flash, offline } from "../app/chrome.ts";
 import { saveMap } from "../mapsave.ts";
 import { toggleCounted } from "../opens.ts";
@@ -27,7 +27,7 @@ export function installBlock() {
 function offlineBlock() {
   if (!offline.total) return h("p", { class: "fine" }, t("helpOffline"));
   if (offline.done < offline.total || offline.map === "saving") return h("p", { class: "fine" }, `${t("downloading")} · ${Math.floor((offline.done / offline.total) * 100)} %`);
-  if (offline.map === "no")
+  if (offline.map === "no" && !noMap)
     return h(
       "div",
       { class: "install-steps" },

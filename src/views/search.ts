@@ -4,7 +4,7 @@ import { fmtDistance, t, typeLabel, sep } from "../i18n.ts";
 import { h, icon, lineBadge } from "../ui/dom.ts";
 import type { Hit } from "../search.ts";
 import { parseInput } from "../geoinput.ts";
-import { current, meEndpoint, net, nm, render, search, state } from "../app/state.ts";
+import { current, meEndpoint, net, nm, noMap, render, search, state } from "../app/state.ts";
 import { flash } from "../app/chrome.ts";
 import { back, go, setSheet, setStack } from "../app/nav.ts";
 import { here, setRefreshPlanner } from "../app/location.ts";
@@ -135,21 +135,23 @@ export function searchBody(field: "from" | "to") {
         h("span", { class: "row-icon accent" }, icon.locate()),
         h("span", { class: "row-main" }, h("span", null, t("myLocation")), locSub ? h("small", { class: "muted" }, locSub) : null),
       ),
-      h(
-        "button",
-        {
-          class: "row",
-          onclick: () => {
-            state.pickOnMap = field;
-            setStack([]);
-            render();
-            setSheet("peek");
-            flash(t("tapMap"), 6000);
-          },
-        },
-        h("span", { class: "row-icon" }, icon.pin()),
-        h("span", { class: "row-main" }, h("span", null, t("pointOnMap"))),
-      ),
+      noMap
+        ? null
+        : h(
+            "button",
+            {
+              class: "row",
+              onclick: () => {
+                state.pickOnMap = field;
+                setStack([]);
+                render();
+                setSheet("peek");
+                flash(t("tapMap"), 6000);
+              },
+            },
+            h("span", { class: "row-icon" }, icon.pin()),
+            h("span", { class: "row-main" }, h("span", null, t("pointOnMap"))),
+          ),
       h(
         "button",
         { class: "row", onclick: () => pasteFromClipboard(field) },

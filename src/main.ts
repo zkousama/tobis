@@ -9,8 +9,8 @@ import { h } from "./ui/dom.ts";
 import { loadWalkGraph } from "./walk.ts";
 import { registerOffline } from "./offline.ts";
 import { walkPace } from "./pace.ts";
-import { base, bmap, CITY, current, net, nm, ride, router, search, setAppVersion, setBmap, setNet, setOfflineMB, setRender, setRide, setRouter, state, phrase } from "./app/state.ts";
-import { handle, locateBtn, mapEl, offlineBanner, offlineText, onOfflineProgress, settingsBtn, sheet, sheetBody } from "./app/chrome.ts";
+import { base, bmap, CITY, current, net, nm, ride, router, search, setAppVersion, setBmap, setNet, setNoMap, setOfflineMB, setRender, setRide, setRouter, state, phrase } from "./app/state.ts";
+import { handle, locateBtn, mapEl, mapNote, offlineBanner, offlineText, onOfflineProgress, settingsBtn, sheet, sheetBody } from "./app/chrome.ts";
 import { go, setSheet } from "./app/nav.ts";
 import { relocateOnReturn, watchLocationPermission } from "./app/location.ts";
 import { clearTripState, handleShare, plan, restoreFromHash, setEndpoint } from "./app/plan.ts";
@@ -24,7 +24,7 @@ import { rideBody } from "./views/ride.ts";
 import { flush as flushTimes } from "./triptimes.ts";
 import { flush as flushReports } from "./reports.ts";
 import { countOpen } from "./opens.ts";
-import { crashed, flush as flushCrashes, setCrashVersion } from "./crashes.ts";
+import { crashed, flush as flushCrashes, setCrashVersion, where } from "./crashes.ts";
 import { lineBody, linesBody, pointBody, stopBody } from "./views/lines.ts";
 import { aboutBody } from "./views/settings.ts";
 import { helpBody } from "./views/help.ts";
@@ -86,22 +86,27 @@ async function boot() {
   void countOpen();
   void flushCrashes();
   addEventListener("online", () => (void flushTimes(), void flushReports(), void countOpen(), void flushCrashes()));
-  const { BusMap } = await mapModule;
-  setBmap(new BusMap(mapEl, net, getLang(), {
-    onStop: (s) => go({ name: "stop", stop: s }),
-    onLine: (l) => go({ name: "line", line: l, variant: 0 }),
-    onPoint: (ll) => {
-      if (state.pickOnMap) {
-        const field = state.pickOnMap;
-        state.pickOnMap = undefined;
-        setEndpoint(field, { ll, label: phrase("pointOnMap"), kind: "map" });
-        return;
-      }
-      go({ name: "point", ll });
-    },
-  }));
-  if (walkLoaded) bmap!.walkFn = walkLoaded;
-  await bmap!.ready;
+  try {
+    const { BusMap } = await mapModule;
+    const map = new BusMap(mapEl, net, getLang(), {
+      onStop: (s) => go({ name: "stop", stop: s }),
+      onLine: (l) => go({ name: "line", line: l, variant: 0 }),
+      onPoint: (ll) => {
+        if (state.pickOnMap) {
+          const field = state.pickOnMap;
+          state.pickOnMap = undefined;
+          setEndpoint(field, { ll, label: phrase("pointOnMap"), kind: "map" });
+          return;
+        }
+        go({ name: "point", ll });
+      },
+    });
+    setBmap(map);
+    if (walkLoaded) map.walkFn = walkLoaded;
+    await map.ready;
+  } catch (err) {
+    withoutMap(err);
+  }
   if (state.me) bmap?.setMe(state.me.ll, state.me.acc);
   // Redraw so the screen's map layers appear, except mid-search: that would erase what the rider is typing.
   if (current().name !== "search") render();
@@ -111,6 +116,19 @@ async function boot() {
   await Promise.race([walkReady, new Promise((r) => setTimeout(r, 3000))]);
   plannedWithout = !walkIn;
   if (!(await handleShare())) restoreFromHash();
+}
+
+/** The map can't start (a computer or phone with no WebGL): the app says so in its place and goes on without it. */
+function withoutMap(err: unknown) {
+  console.warn("no map:", err);
+  // MapLibre's own message is a list of settings in quotes, which the count takes out: said plainly instead.
+  if (/Failed to initialize WebGL/.test(String(err))) void crashed(new Error("no WebGL, so no map"), "start");
+  else void crashed(err, where(err) ?? "start");
+  setBmap(undefined);
+  setNoMap();
+  state.pickOnMap = undefined;
+  mapEl.replaceChildren(mapNote);
+  locateBtn.hidden = true;
 }
 
 // ---------- rendering ----------
@@ -147,6 +165,7 @@ function render() {
   handle.setAttribute("aria-label", t("sheetResize"));
   locateBtn.setAttribute("aria-label", t("myLocation"));
   mapEl.setAttribute("aria-label", t("mapLabel"));
+  mapNote.textContent = t("noMap");
   // MapLibre makes its canvas a second "Map" landmark: inside ours it's the part you pan with the keys.
   const canvas = mapEl.querySelector(".maplibregl-canvas");
   canvas?.setAttribute("role", "application");
