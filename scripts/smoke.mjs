@@ -4,8 +4,9 @@
 // worker from before). The page's clock is pinned to 10:00, so results don't
 // depend on when the check runs (the Trambus starts at 6:00).
 //
-//   node scripts/smoke.mjs [site] [--cdp=http://127.0.0.1:9222] [--only=phone|desktop] [--styles=out.json]
+//   node scripts/smoke.mjs [site] [--cdp=http://127.0.0.1:9222] [--only=phone|desktop] [--step=words] [--styles=out.json]
 //
+// --step runs only the checks with these words in their name.
 // --styles records the computed style and box of every element in the sheet and
 // the map buttons on the phone's main screens; scripts/style-diff.mjs compares two.
 const args = process.argv.slice(2);
@@ -14,6 +15,7 @@ const SITE = args.find((a) => !a.startsWith("--")) ?? "http://127.0.0.1:4173/";
 const CDP = opt("cdp", "http://127.0.0.1:9222");
 const STYLES = opt("styles");
 const ONLY = opt("only");
+const STEP = opt("step");
 
 // The accessibility checker (axe, WCAG 2.2 AA rules plus best practices), put into the page on demand.
 const { readFileSync } = await import("node:fs");
@@ -190,11 +192,37 @@ async function runProfile(P) {
     el.click();
     return true;
   }, sel, text);
+  /** A real tap (not a scripted click) on part of the time field: how often its wheel opened, and was refused. */
+  const tapTime = async (sel) => {
+    const at = await until(sel, (sel) => {
+      const el = [...document.querySelectorAll(sel)].find((e) => e.getClientRects().length);
+      if (!el) return;
+      el.scrollIntoView({ block: "center" });
+      const seen = (window.__wheel = { opened: 0, refused: 0 });
+      const show = HTMLInputElement.prototype.showPicker;
+      HTMLInputElement.prototype.showPicker = function () {
+        // What a browser does: opening uses up the tap, and a second try with the same tap is refused.
+        if (seen.opened) {
+          seen.refused++;
+          throw new DOMException("showPicker() requires user activation", "NotAllowedError");
+        }
+        seen.opened++;
+      };
+      window.__wheelBack = () => (HTMLInputElement.prototype.showPicker = show);
+      const r = el.getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    }, 20000, sel);
+    await sleep(200);
+    for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, ...at, button: "left", clickCount: 1 }, s);
+    await sleep(300);
+    return run(() => (window.__wheelBack(), window.__wheel));
+  };
   const text = (sel) => run((sel) => [...document.querySelectorAll(sel)].map((e) => e.textContent.trim()).join(" | "), sel);
   const ok = (cond, msg) => {
     if (!cond) throw new Error(msg);
   };
   async function step(name, fn) {
+    if (STEP && !name.includes(STEP)) return;
     const before = problems.length;
     try {
       await fn();
@@ -245,6 +273,11 @@ async function runProfile(P) {
   const optionLines = () => run(() => [...document.querySelectorAll(".option")].map((o) => [...o.querySelectorAll(".badge")].map((b) => (b.getAttribute("aria-label") ?? b.textContent.trim()))));
 
   // ---------- the scenarios ----------
+  if (STEP) {
+    // The first check, which pins French, may be left out.
+    await open(SITE);
+    await setLang("fr");
+  }
   await step("home: map, rows, no sideways scroll", async () => {
     // A fresh profile follows the browser's language: pin French, the default the checks read.
     await open(SITE);
@@ -546,6 +579,10 @@ async function runProfile(P) {
       return starts.length && starts.every((x) => x >= "07:30" && x < "08:30");
     });
     ok(/Départ.*07:30.*Demain/.test(await text(".trip-chip")), `chip says "${await text(".trip-chip")}"`);
+    // The little arrow beside the time is part of it: a real tap there opens the phone's wheel, once.
+    await openWhenMenu();
+    const taps = await tapTime(".trip-panel:not([hidden]) .time-caret");
+    ok(taps.opened === 1 && !taps.refused, `the arrow by the time opened the wheel ${taps.opened} time(s), refused ${taps.refused}`);
     await setWhen(2, "08:00");
     await until("leave-before times", () => document.querySelector(".opt-clock") && [...document.querySelectorAll(".opt-clock")].every((e) => /Partez avant/.test(e.textContent)));
     await openWhenMenu();
@@ -1068,6 +1105,77 @@ async function runProfile(P) {
       await sleep(1500);
     } finally {
       await send("Emulation.setCPUThrottlingRate", { rate: 1 }, s);
+    }
+  });
+
+  await step("a slow connection: Settings, or the browser's install offer, before the lines are here", async () => {
+    const { identifier } = await send("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
+      const f = window.fetch;
+      window.fetch = async (u, ...a) => {
+        if (/data\\/agadir\\.json/.test(String(u?.url ?? u))) await new Promise((r) => (window.__linesArrive = r));
+        return f(u, ...a);
+      };
+    })();` }, s);
+    try {
+      for (const [what, early, then] of [
+        ["install", () => (dispatchEvent(new Event("beforeinstallprompt", { cancelable: true })), true), ".sheet-body .planner"],
+        ["settings", () => (document.querySelector(".map-btn").click(), true), ".sheet-body .view-head"],
+      ]) {
+        await run(() => ((window.__smokeOld = true), true));
+        await send("Page.navigate", { url: `${SITE}?early=${what}` }, s);
+        await until("the lines being asked for", () => !window.__smokeOld && window.__linesArrive);
+        await run(early);
+        await sleep(300);
+        ok(/Chargement des lignes/.test(await text(".sheet-body")), `${what}: the panel says "${await text(".sheet-body")}" while the lines load`);
+        await run(() => (window.__linesArrive(), true));
+        await until(`${what}: the screen, once the lines are here`, (sel) => document.querySelector(sel), 20000, then);
+      }
+    } finally {
+      await send("Page.removeScriptToEvaluateOnNewDocument", { identifier }, s);
+    }
+  });
+
+  await step("a device that can't draw the map: it says so, and trips, lines and Settings work without it", async () => {
+    const { identifier } = await send("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
+      const get = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (kind, ...a) {
+        return /webgl/.test(kind) ? null : get.call(this, kind, ...a);
+      };
+    })();` }, s);
+    const sent = broke.length;
+    try {
+      await open(SITE + "?nomap");
+      const note = await until("the note where the map would be", () => document.querySelector("#map .map-note")?.textContent);
+      ok(/carte/.test(note), `the note says "${note}"`);
+      // In the open, not under the panel or the menu button.
+      const hidden = await run(() => {
+        const r = document.querySelector(".map-note").getBoundingClientRect();
+        const over = [...document.querySelectorAll(".sheet, .map-btn")].map((e) => e.getBoundingClientRect()).filter((b) => b.width && b.left < r.right && r.left < b.right && b.top < r.bottom && r.top < b.bottom);
+        return over.length || r.left < 0 || r.right > innerWidth;
+      });
+      ok(!hidden, "the note is covered or runs off the side");
+      ok(!(await run(() => [...document.querySelectorAll(".fab-locate")].some((e) => e.getClientRects().length))), "the map's location button shows with no map");
+      await audit("no map, home");
+      await openSearch();
+      ok(!/Point sur la carte/.test(await text(".sheet-body")), "search offers to pick a point on a map that isn't there");
+      await open(SITE + "?nomaptrip" + TRIP);
+      await tripOptions();
+      await run(() => (document.querySelector(".option").click(), true));
+      await until("the trip's steps", () => document.querySelectorAll(".tl").length > 1);
+      await open(SITE + "?nomapsettings");
+      await until("the note", () => document.querySelector(".map-note"));
+      await run(() => (document.querySelector(".map-btn").click(), true));
+      await until("Settings", () => document.querySelector(".sheet.view-about .setting-list"));
+      await setLang("en");
+      await open(SITE + "?nomapen");
+      ok(/map/.test(await until("the note in English", () => document.querySelector(".map-note")?.textContent)), "the note stays French in English");
+      // Counted once, in words that say what it is.
+      for (let i = 0; i < 25 && broke.length === sent; i++) await sleep(200);
+      const mine = broke.splice(sent);
+      ok(mine.length === 1 && mine[0].e === "Error: no WebGL, so no map" && mine[0].at === "start", `counted ${JSON.stringify(mine)}`);
+    } finally {
+      await setLang("fr");
+      await send("Page.removeScriptToEvaluateOnNewDocument", { identifier }, s);
     }
   });
 
