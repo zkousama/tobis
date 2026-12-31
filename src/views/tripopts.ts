@@ -128,7 +128,12 @@ function whenBody() {
     "aria-label": t("time"),
     value: hhmm,
     step: 300,
-    onclick: () => (time as HTMLInputElement).showPicker?.(),
+    // A tap on the arrow beside it comes here too (it's in the field's label), so the wheel opens once.
+    onclick: () => {
+      try {
+        (time as HTMLInputElement).showPicker?.();
+      } catch {} // refused without a tap of the rider's own: the field still has the focus
+    },
     // "change", not "input": the phone's wheels send it once, when they close.
     onchange: () => {
       const [hh, mm] = time.value.split(":").map(Number);
@@ -182,7 +187,7 @@ function whenBody() {
         "div",
         { class: "when-time" },
         h("button", { class: "step-btn", type: "button", "aria-label": t("earlier"), onclick: step(-15) }, icon.back()),
-        h("label", { class: "time-tap" }, time, h("span", { class: "time-caret", "aria-hidden": "true", onclick: () => (time as HTMLInputElement).showPicker?.() }, icon.caretDown())),
+        h("label", { class: "time-tap" }, time, h("span", { class: "time-caret", "aria-hidden": "true" }, icon.caretDown())),
         h("button", { class: "step-btn", type: "button", "aria-label": t("later15"), onclick: step(15) }, icon.chevron()),
       ),
       h(
